@@ -36,6 +36,61 @@ def _est_tokens(text: str) -> float:
     return len(text) / 4
 
 
+# ---------- YouTube ----------
+
+_YT_ID_RE = re.compile(
+    r"(?:youtube\.com/(?:watch\?v=|embed/|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})"
+)
+
+
+def youtube_id(url: str) -> str:
+    """Pull the 11-char video id out of any common YouTube URL form."""
+    m = _YT_ID_RE.search(url.strip())
+    if not m:
+        # bare id pasted directly
+        bare = url.strip()
+        if re.fullmatch(r"[A-Za-z0-9_-]{11}", bare):
+            return bare
+        raise ExtractionError("That doesn't look like a YouTube link.")
+    return m.group(1)
+
+
+def ingest_youtube(url: str) -> tuple[str, list["PreparedChunk"]]:
+    """Fetch a video's transcript and chunk it. Each chunk's `page_number`
+    holds the start-second of its first line, so the UI can cite a timestamp
+    (and deep-link to that moment) exactly like a PDF page.
+
+    Returns (video_id, chunks). Raises ExtractionError with a user-facing
+    message when no usable transcript exists.
+    """
+    from youtube_transcript_api import YouTubeTranscriptApi  # local: heavy import
+
+    vid = youtube_id(url)
+    try:
+        fetched = YouTubeTranscriptApi().fetch(vid)
+    except Exception as exc:
+        raise ExtractionError(
+            "Couldn't get a transcript for this video — it may have captions "
+            f"disabled or be region-locked. ({type(exc).__name__})"
+        ) from exc
+
+    # Each transcript snippet becomes a (start_second, text) "page"; the shared
+    # chunker accumulates them into ~650-token chunks tagged with the second
+    # they begin at.
+    segments: list[tuple[int, str]] = [
+        (int(getattr(s, "start", 0)), (getattr(s, "text", "") or "").replace("\n", " ").strip())
+        for s in fetched
+    ]
+    segments = [(sec, txt) for sec, txt in segments if txt]
+    if not segments:
+        raise ExtractionError("This video's transcript was empty.")
+
+    chunks = chunk_pages(segments)
+    if not chunks:
+        raise ExtractionError("Couldn't build any study text from this transcript.")
+    return vid, chunks
+
+
 def extract_pdf_pages(data: bytes) -> list[tuple[int, str]]:
     """Return [(page_number, raw_text), ...] for a PDF file."""
     try:
