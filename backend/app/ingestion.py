@@ -1,11 +1,15 @@
-"""PDF/text → cleaned pages → chunks. See docs/pdf-pipeline.md for the why.
+"""PDF/text/YouTube → cleaned pages → chunks. See docs/pdf-pipeline.md for the why.
 
-Pure functions over data — no database, no HTTP — so this whole module is
-unit-testable without any infrastructure.
+No database access anywhere in here, so the whole chunking pipeline is
+unit-testable without infrastructure. The YouTube helpers are the only
+functions that touch the network (to fetch a transcript and a title).
 """
 
 import io
+import json
 import re
+import urllib.parse
+import urllib.request
 from dataclasses import dataclass
 
 from pypdf import PdfReader
@@ -53,6 +57,24 @@ def youtube_id(url: str) -> str:
             return bare
         raise ExtractionError("That doesn't look like a YouTube link.")
     return m.group(1)
+
+
+def youtube_title(video_id: str) -> str | None:
+    """The video's real title via YouTube's public oEmbed endpoint (no API key).
+
+    Best-effort: a list of "YouTube: dQw4w9WgXcQ" rows is useless to study
+    from, but a missing title is never worth failing an ingest over, so every
+    error here returns None and the caller falls back to the id.
+    """
+    endpoint = "https://www.youtube.com/oembed?" + urllib.parse.urlencode(
+        {"url": f"https://www.youtube.com/watch?v={video_id}", "format": "json"}
+    )
+    try:
+        with urllib.request.urlopen(endpoint, timeout=5) as response:
+            title = json.load(response).get("title")
+    except Exception:
+        return None
+    return title.strip()[:200] if isinstance(title, str) and title.strip() else None
 
 
 def ingest_youtube(url: str) -> tuple[str, list["PreparedChunk"]]:

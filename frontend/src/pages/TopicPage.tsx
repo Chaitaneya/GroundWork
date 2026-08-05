@@ -5,6 +5,7 @@ import FlashcardsSection from "../components/FlashcardsSection";
 import NotesSection from "../components/NotesSection";
 import QuizzesSection from "../components/QuizzesSection";
 import {
+  addYouTube,
   ApiError,
   deleteDocument,
   getTopic,
@@ -38,6 +39,8 @@ export default function TopicPage() {
   const [topic, setTopic] = useState<Topic | null>(null);
   const [documents, setDocuments] = useState<Document[] | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [videoUrl, setVideoUrl] = useState("");
+  const [addingVideo, setAddingVideo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -73,6 +76,23 @@ export default function TopicPage() {
       setError(err instanceof ApiError ? err.message : "Could not reach the server");
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function onAddVideo(e: FormEvent) {
+    e.preventDefault();
+    const url = videoUrl.trim();
+    if (!url) return;
+    setError(null);
+    setAddingVideo(true);
+    try {
+      await addYouTube(id, url);
+      setVideoUrl("");
+      await refreshDocuments();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not reach the server");
+    } finally {
+      setAddingVideo(false);
     }
   }
 
@@ -137,6 +157,31 @@ export default function TopicPage() {
           </button>
           <span className="text-xs text-dust/80">PDF, TXT, or MD · max 25 MB</span>
         </form>
+
+        <form
+          onSubmit={onAddVideo}
+          className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-edge bg-lamp p-4 shadow-sm"
+        >
+          <input
+            type="url"
+            value={videoUrl}
+            onChange={(e) => setVideoUrl(e.target.value)}
+            placeholder="https://youtube.com/watch?v=…"
+            required
+            className="min-w-0 flex-1 rounded-lg border border-edge bg-lamp px-3 py-1.5 text-sm text-ink placeholder:text-dust/70 focus:border-blue/60 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={addingVideo}
+            className="rounded-lg bg-blue px-4 py-1.5 text-sm font-medium text-white hover:bg-bluedark disabled:opacity-50"
+          >
+            {addingVideo ? "Adding…" : "Add video"}
+          </button>
+          <span className="w-full text-xs text-dust/80">
+            A YouTube lecture — its transcript joins this topic's material, cited by timestamp.
+            Needs captions available.
+          </span>
+        </form>
         {error && <p className="mb-3 text-sm text-[#B4231F]">{error}</p>}
 
         {documents === null && <p className="text-dust">Loading…</p>}
@@ -151,12 +196,32 @@ export default function TopicPage() {
             <li key={d.id} className="rounded-lg border border-edge bg-lamp shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                 <div className="min-w-0">
-                  <p className="flex items-center gap-2 font-medium text-ink">
-                    {d.title} <StatusBadge status={d.status} />
+                  <p className="flex flex-wrap items-center gap-2 font-medium text-ink">
+                    {d.title}
+                    {d.source_type === "youtube" && (
+                      <span className="rounded-full bg-blue/10 px-2 py-0.5 font-mono text-[10px] tracking-wide text-blue uppercase">
+                        Video
+                      </span>
+                    )}
+                    <StatusBadge status={d.status} />
                   </p>
-                  <p className="text-xs text-dust">
-                    {d.original_filename}
-                    {d.status === "ready" && ` · ${d.page_count} page${d.page_count === 1 ? "" : "s"}`}
+                  <p className="truncate text-xs text-dust">
+                    {d.source_type === "youtube" && d.source_url ? (
+                      <a
+                        href={d.source_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="hover:text-blue hover:underline"
+                      >
+                        {d.source_url}
+                      </a>
+                    ) : (
+                      d.original_filename
+                    )}
+                    {d.status === "ready" &&
+                      (d.source_type === "youtube"
+                        ? ` · ${d.page_count} transcript segment${d.page_count === 1 ? "" : "s"}`
+                        : ` · ${d.page_count} page${d.page_count === 1 ? "" : "s"}`)}
                   </p>
                   {d.status === "failed" && d.error && (
                     <p className="mt-1 text-sm text-[#B4231F]">{d.error}</p>

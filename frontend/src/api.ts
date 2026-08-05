@@ -90,23 +90,33 @@ export interface Topic {
   created_at: string;
 }
 
+export type SourceType = "pdf" | "text" | "youtube";
+
 export interface Document {
   id: number;
   topic_id: number;
   title: string;
   original_filename: string;
   status: "processing" | "ready" | "failed";
+  /** Pages for files; transcript segments for videos. */
   page_count: number;
   error: string | null;
   created_at: string;
   chunk_count: number;
+  source_type: SourceType;
+  /** The video URL, on youtube sources only. */
+  source_url: string | null;
 }
 
 export interface Chunk {
   id: number;
   chunk_index: number;
+  /** A page number for files, a start-second for video transcripts —
+   *  source_type says which. Format it with locatorLabel(). */
   page_number: number;
   content: string;
+  source_type: SourceType;
+  source_url: string | null;
 }
 
 export interface HealthResponse {
@@ -176,6 +186,12 @@ export function uploadDocument(topicId: number, file: File): Promise<Document> {
     body: form,
   });
 }
+
+/** Add a YouTube video as a source. Returns immediately with
+ *  status "processing" — the transcript is fetched in the background, exactly
+ *  like an upload. */
+export const addYouTube = (topicId: number, url: string) =>
+  postJson<Document>(`/api/topics/${topicId}/youtube`, { url });
 
 export const listDocuments = (topicId: number) =>
   request<Document[]>(`/api/topics/${topicId}/documents`);

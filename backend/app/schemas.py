@@ -83,6 +83,12 @@ class DocumentOut(BaseModel):
     error: str | None = None
     created_at: datetime
     chunk_count: int = 0
+    source_type: str = "pdf"  # pdf | text | youtube
+    source_url: str | None = None
+
+
+class YouTubeRequest(BaseModel):
+    url: str = Field(min_length=5, max_length=500)
 
 
 class ChunkOut(BaseModel):
@@ -90,8 +96,10 @@ class ChunkOut(BaseModel):
 
     id: int
     chunk_index: int
-    page_number: int
+    page_number: int  # page for files, start-second for video transcripts
     content: str
+    source_type: str = "pdf"
+    source_url: str | None = None
 
 
 # ---------- notes ----------
