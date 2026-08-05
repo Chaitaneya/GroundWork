@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { XIcon } from "../components/icons";
 import { Link, useParams } from "react-router-dom";
+import ChatPanel from "../components/ChatPanel";
 import FlashcardsSection from "../components/FlashcardsSection";
 import NotesSection from "../components/NotesSection";
 import QuizzesSection from "../components/QuizzesSection";
 import {
   addYouTube,
   ApiError,
+  chatWithTopic,
   deleteDocument,
   getTopic,
   listDocuments,
@@ -28,7 +30,7 @@ function StatusBadge({ status }: { status: Document["status"] }) {
   );
 }
 
-const TABS = ["Documents", "Notes", "Flashcards", "Quizzes"] as const;
+const TABS = ["Documents", "Notes", "Flashcards", "Quizzes", "Chat"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function TopicPage() {
@@ -133,6 +135,19 @@ export default function TopicPage() {
       {tab === "Notes" && <NotesSection topicId={id} />}
       {tab === "Flashcards" && <FlashcardsSection topicId={id} />}
       {tab === "Quizzes" && <QuizzesSection topicId={id} />}
+      {tab === "Chat" && (
+        <div className="h-[32rem]">
+          <ChatPanel
+            className="h-full"
+            title="Ask this topic"
+            subtitle="Answers draw from every source in this topic — files and videos alike."
+            placeholder="Ask anything about this topic"
+            emptyHint='Try: "What are the key ideas across my sources?" or "How do the video and the reading connect?"'
+            thinkingText="Searching your material…"
+            onSend={(question, history) => chatWithTopic(id, question, history)}
+          />
+        </div>
+      )}
 
       <section className={tab === "Documents" ? "" : "hidden"}>
         <h3 className="mb-4 text-lg font-semibold text-ink">Reading material</h3>

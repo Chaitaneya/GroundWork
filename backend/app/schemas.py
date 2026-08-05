@@ -284,8 +284,10 @@ class ChatRequest(BaseModel):
 
 
 class ChatSource(BaseModel):
-    page_number: int
+    page_number: int  # page for files, start-second for video transcripts
     snippet: str
+    source_type: str = "pdf"
+    source_url: str | None = None
 
 
 class ChatResponse(BaseModel):

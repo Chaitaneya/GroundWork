@@ -281,16 +281,22 @@ def answer_about_document(
     history: list[tuple[str, str]],  # (role, content), oldest first
     chunks: list[DocumentChunk],
 ) -> ChatReply:
-    """Answer a question about one document, grounded in its chunks."""
+    """Answer a question grounded strictly in the given chunks.
+
+    Deliberately agnostic about how many sources the chunks came from — one
+    document's chat passes chunks from that document alone, topic chat passes
+    chunks pooled across every source in the topic. Same grounding, same
+    citation contract, either way.
+    """
     context = build_context(chunks)
     convo = "\n".join(f"{role.upper()}: {content}" for role, content in history[-8:])
-    prompt = f"""You are a study assistant answering questions about ONE source the
-student added — a document they uploaded, or a video whose transcript is below.
-Use ONLY the excerpts below. If the answer is not in them, say so plainly — do
-not invent anything. Keep answers concise and clear. Cite the chunk ids you used
-in source_chunk_ids (integers from the [chunk N] labels).
+    prompt = f"""You are a study assistant answering questions using the student's own
+study material — one or more documents and video transcripts they added. Use
+ONLY the excerpts below. If the answer is not in them, say so plainly — do not
+invent anything. Keep answers concise and clear. Cite the chunk ids you used in
+source_chunk_ids (integers from the [chunk N] labels).
 
-SOURCE EXCERPTS:
+STUDY MATERIAL:
 {context}
 
 {"CONVERSATION SO FAR:" + chr(10) + convo if convo else ""}

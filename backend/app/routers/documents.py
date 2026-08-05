@@ -283,8 +283,55 @@ def chat_with_document(
 
     by_id = {c.id: c for c in chunks}
     sources = [
-        ChatSource(page_number=by_id[cid].page_number, snippet=by_id[cid].content[:300])
+        ChatSource(
+            page_number=by_id[cid].page_number,
+            snippet=by_id[cid].content[:300],
+            source_type=by_id[cid].source_type,
+            source_url=by_id[cid].source_url,
+        )
         for cid in dict.fromkeys(reply.source_chunk_ids)  # dedupe, keep order
+        if cid in by_id
+    ]
+    return ChatResponse(answer=reply.answer, sources=sources)
+
+
+@router.post("/topics/{topic_id}/chat", response_model=ChatResponse)
+def chat_with_topic(topic_id: int, body: ChatRequest, user: CurrentUser, db: DbSession):
+    """Grounded Q&A across EVERY source in a topic — PDFs and video transcripts
+    pooled together. Same shape as document chat, wider retrieval."""
+    get_owned_topic(db, user.id, topic_id)
+
+    try:
+        ai.ensure_chunk_embeddings(db, topic_id)
+        query_vector = ai.embed_query(body.question)
+        chunks = list(
+            db.scalars(
+                select(DocumentChunk)
+                .join(Document)
+                .where(Document.topic_id == topic_id, DocumentChunk.embedding.is_not(None))
+                .order_by(DocumentChunk.embedding.cosine_distance(query_vector))
+                .limit(8)
+            ).all()
+        )
+        if not chunks:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST, "No indexed text in this topic yet"
+            )
+        reply = ai.answer_about_document(
+            body.question, [(t.role, t.content) for t in body.history], chunks
+        )
+    except ai.AIConfigError as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
+
+    by_id = {c.id: c for c in chunks}
+    sources = [
+        ChatSource(
+            page_number=by_id[cid].page_number,
+            snippet=by_id[cid].content[:300],
+            source_type=by_id[cid].source_type,
+            source_url=by_id[cid].source_url,
+        )
+        for cid in dict.fromkeys(reply.source_chunk_ids)
         if cid in by_id
     ]
     return ChatResponse(answer=reply.answer, sources=sources)

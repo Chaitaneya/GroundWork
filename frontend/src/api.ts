@@ -207,8 +207,11 @@ export async function fetchDocumentFileUrl(id: number): Promise<string> {
 }
 
 export interface ChatSource {
+  /** A page number for files, a start-second for video transcripts. */
   page_number: number;
   snippet: string;
+  source_type: SourceType;
+  source_url: string | null;
 }
 
 export interface ChatReply {
@@ -221,6 +224,14 @@ export const chatWithDocument = (
   question: string,
   history: { role: "user" | "assistant"; content: string }[],
 ) => postJson<ChatReply>(`/api/documents/${id}/chat`, { question, history });
+
+/** Same shape as document chat, but retrieval spans every source (PDFs and
+ *  videos) added to the topic. */
+export const chatWithTopic = (
+  topicId: number,
+  question: string,
+  history: { role: "user" | "assistant"; content: string }[],
+) => postJson<ChatReply>(`/api/topics/${topicId}/chat`, { question, history });
 export const deleteDocument = (id: number) =>
   request<void>(`/api/documents/${id}`, { method: "DELETE" });
 export const listDocumentChunks = (documentId: number) =>
