@@ -153,6 +153,17 @@ export async function login(email: string, password: string): Promise<void> {
 
 export const fetchMe = () => request<User>("/api/auth/me");
 
+export const updateProfile = (displayName: string) =>
+  patchJson<User>("/api/auth/me", { display_name: displayName });
+
+export const changePassword = (currentPassword: string, newPassword: string) =>
+  postJson<void>("/api/auth/change-password", {
+    current_password: currentPassword,
+    new_password: newPassword,
+  });
+
+export const deleteAccount = () => request<void>("/api/auth/me", { method: "DELETE" });
+
 // ---------- subjects & topics ----------
 
 export const listSubjects = () => request<Subject[]>("/api/subjects");

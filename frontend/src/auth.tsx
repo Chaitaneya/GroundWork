@@ -13,6 +13,8 @@ interface AuthContextValue {
   initializing: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => void;
+  /** Re-fetch /me — call after a profile edit so the header updates without a reload. */
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -42,8 +44,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }
 
+  async function refreshUser() {
+    setUser(await fetchMe());
+  }
+
   return (
-    <AuthContext.Provider value={{ user, initializing, signIn, signOut }}>
+    <AuthContext.Provider value={{ user, initializing, signIn, signOut, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

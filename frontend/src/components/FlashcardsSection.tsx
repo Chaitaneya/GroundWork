@@ -9,9 +9,11 @@ import {
   updateFlashcard,
   type Flashcard,
 } from "../api";
+import EmptyState from "./EmptyState";
 import GenerateBar from "./GenerateBar";
 import PendingBanner from "./PendingBanner";
 import SourcesView from "./SourcesView";
+import { useToast } from "./Toast";
 import { PencilIcon, XIcon } from "./icons";
 
 function dueLabel(card: Flashcard): string {
@@ -25,6 +27,7 @@ function dueLabel(card: Flashcard): string {
 }
 
 export default function FlashcardsSection({ topicId }: { topicId: number }) {
+  const toast = useToast();
   const [cards, setCards] = useState<Flashcard[] | null>(null);
   const [editing, setEditing] = useState<{ id: number; front: string; back: string } | null>(null);
   const [front, setFront] = useState("");
@@ -52,6 +55,7 @@ export default function FlashcardsSection({ topicId }: { topicId: number }) {
       setCards((prev) => [...(prev ?? []), card]);
       setFront("");
       setBack("");
+      toast.success("Flashcard added");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not reach the server");
     }
@@ -60,18 +64,27 @@ export default function FlashcardsSection({ topicId }: { topicId: number }) {
   async function onSaveEdit(e: FormEvent) {
     e.preventDefault();
     if (!editing) return;
-    const updated = await updateFlashcard(editing.id, {
-      front: editing.front.trim(),
-      back: editing.back.trim(),
-    });
-    setCards((prev) => (prev ?? []).map((c) => (c.id === updated.id ? updated : c)));
-    setEditing(null);
+    try {
+      const updated = await updateFlashcard(editing.id, {
+        front: editing.front.trim(),
+        back: editing.back.trim(),
+      });
+      setCards((prev) => (prev ?? []).map((c) => (c.id === updated.id ? updated : c)));
+      setEditing(null);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not save this flashcard");
+    }
   }
 
   async function onDelete(id: number) {
     if (!confirm("Delete this flashcard and its review history?")) return;
-    await deleteFlashcard(id);
-    setCards((prev) => (prev ?? []).filter((c) => c.id !== id));
+    try {
+      await deleteFlashcard(id);
+      setCards((prev) => (prev ?? []).filter((c) => c.id !== id));
+      toast.success("Flashcard deleted");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not delete this flashcard");
+    }
   }
 
   return (
@@ -86,9 +99,7 @@ export default function FlashcardsSection({ topicId }: { topicId: number }) {
       />
       {cards === null && <p className="text-dust">Loading…</p>}
       {cards !== null && cards.length === 0 && (
-        <p className="rounded-lg border border-dashed border-edge p-6 text-center text-dust">
-          No flashcards yet — add one below, then review it from the Review page.
-        </p>
+        <EmptyState message="No flashcards yet — add one below, then review it from the Review page." />
       )}
       <ul className="space-y-2">
         {(cards ?? []).map((c) => (

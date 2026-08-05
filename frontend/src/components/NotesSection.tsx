@@ -10,12 +10,15 @@ import {
   updateNote,
   type Note,
 } from "../api";
+import EmptyState from "./EmptyState";
 import GenerateBar from "./GenerateBar";
 import PendingBanner from "./PendingBanner";
 import SourcesView from "./SourcesView";
+import { useToast } from "./Toast";
 import { PencilIcon, XIcon } from "./icons";
 
 export default function NotesSection({ topicId }: { topicId: number }) {
+  const toast = useToast();
   const [notes, setNotes] = useState<Note[] | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const [editing, setEditing] = useState<{ id: number; title: string; content: string } | null>(null);
@@ -44,6 +47,7 @@ export default function NotesSection({ topicId }: { topicId: number }) {
       setNotes((prev) => [...(prev ?? []), note]);
       setTitle("");
       setContent("");
+      toast.success("Note added");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not reach the server");
     }
@@ -52,18 +56,27 @@ export default function NotesSection({ topicId }: { topicId: number }) {
   async function onSaveEdit(e: FormEvent) {
     e.preventDefault();
     if (!editing) return;
-    const updated = await updateNote(editing.id, {
-      title: editing.title.trim(),
-      content_md: editing.content,
-    });
-    setNotes((prev) => (prev ?? []).map((n) => (n.id === updated.id ? updated : n)));
-    setEditing(null);
+    try {
+      const updated = await updateNote(editing.id, {
+        title: editing.title.trim(),
+        content_md: editing.content,
+      });
+      setNotes((prev) => (prev ?? []).map((n) => (n.id === updated.id ? updated : n)));
+      setEditing(null);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not save this note");
+    }
   }
 
   async function onDelete(id: number) {
     if (!confirm("Delete this note?")) return;
-    await deleteNote(id);
-    setNotes((prev) => (prev ?? []).filter((n) => n.id !== id));
+    try {
+      await deleteNote(id);
+      setNotes((prev) => (prev ?? []).filter((n) => n.id !== id));
+      toast.success("Note deleted");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not delete this note");
+    }
   }
 
   return (
@@ -78,9 +91,7 @@ export default function NotesSection({ topicId }: { topicId: number }) {
       />
       {notes === null && <p className="text-dust">Loading…</p>}
       {notes !== null && notes.length === 0 && (
-        <p className="rounded-lg border border-dashed border-edge p-6 text-center text-dust">
-          No notes yet — write your first note below.
-        </p>
+        <EmptyState message="No notes yet — write your first note below." />
       )}
       <ul className="space-y-2">
         {(notes ?? []).map((n) => (

@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { PencilIcon, XIcon } from "../components/icons";
 import { Link, useParams } from "react-router-dom";
+import EmptyState from "../components/EmptyState";
+import { useToast } from "../components/Toast";
 import {
   ApiError,
   createTopic,
@@ -22,6 +24,7 @@ export default function SubjectPage() {
   const { subjectId } = useParams();
   const id = Number(subjectId);
 
+  const toast = useToast();
   const [subject, setSubject] = useState<Subject | null>(null);
   const [topics, setTopics] = useState<Topic[] | null>(null);
   const [name, setName] = useState("");
@@ -46,6 +49,7 @@ export default function SubjectPage() {
       setTopics((prev) => [...(prev ?? []), topic]);
       setName("");
       setDescription("");
+      toast.success(`Added "${topic.name}"`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not reach the server");
     }
@@ -53,8 +57,13 @@ export default function SubjectPage() {
 
   async function onDelete(topicId: number) {
     if (!confirm("Delete this topic?")) return;
-    await deleteTopic(topicId);
-    setTopics((prev) => (prev ?? []).filter((t) => t.id !== topicId));
+    try {
+      await deleteTopic(topicId);
+      setTopics((prev) => (prev ?? []).filter((t) => t.id !== topicId));
+      toast.success("Topic deleted");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not delete this topic");
+    }
   }
 
   async function onSaveEdit(e: FormEvent) {
@@ -94,9 +103,7 @@ export default function SubjectPage() {
         <h3 className="mb-4 text-lg font-semibold text-ink">Topics</h3>
         {topics === null && <p className="text-dust">Loading…</p>}
         {topics !== null && topics.length === 0 && (
-          <p className="rounded-lg border border-dashed border-edge p-6 text-center text-dust">
-            No topics yet — this is where your syllabus entries go.
-          </p>
+          <EmptyState message="No topics yet — this is where your syllabus entries go." />
         )}
         <ul className="space-y-2">
           {(topics ?? []).map((t) => (

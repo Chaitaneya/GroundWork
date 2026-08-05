@@ -2,9 +2,12 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { XIcon } from "../components/icons";
 import { Link, useParams } from "react-router-dom";
 import ChatPanel from "../components/ChatPanel";
+import EmptyState from "../components/EmptyState";
 import FlashcardsSection from "../components/FlashcardsSection";
 import NotesSection from "../components/NotesSection";
 import QuizzesSection from "../components/QuizzesSection";
+import Skeleton from "../components/Skeleton";
+import { useToast } from "../components/Toast";
 import {
   addYouTube,
   ApiError,
@@ -36,6 +39,7 @@ type Tab = (typeof TABS)[number];
 export default function TopicPage() {
   const { topicId } = useParams();
   const id = Number(topicId);
+  const toast = useToast();
 
   const [tab, setTab] = useState<Tab>("Documents");
   const [topic, setTopic] = useState<Topic | null>(null);
@@ -68,14 +72,14 @@ export default function TopicPage() {
     e.preventDefault();
     const file = fileInput.current?.files?.[0];
     if (!file) return;
-    setError(null);
     setUploading(true);
     try {
       await uploadDocument(id, file);
       if (fileInput.current) fileInput.current.value = "";
       await refreshDocuments();
+      toast.success(`Uploaded "${file.name}" — processing…`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not reach the server");
+      toast.error(err instanceof ApiError ? err.message : "Could not reach the server");
     } finally {
       setUploading(false);
     }
@@ -85,14 +89,14 @@ export default function TopicPage() {
     e.preventDefault();
     const url = videoUrl.trim();
     if (!url) return;
-    setError(null);
     setAddingVideo(true);
     try {
       await addYouTube(id, url);
       setVideoUrl("");
       await refreshDocuments();
+      toast.success("Video added — fetching its transcript…");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not reach the server");
+      toast.error(err instanceof ApiError ? err.message : "Could not reach the server");
     } finally {
       setAddingVideo(false);
     }
@@ -100,20 +104,32 @@ export default function TopicPage() {
 
   async function onDelete(docId: number) {
     if (!confirm("Delete this document?")) return;
-    await deleteDocument(docId);
-    await refreshDocuments();
+    try {
+      await deleteDocument(docId);
+      await refreshDocuments();
+      toast.success("Document deleted");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not delete this document");
+    }
   }
 
   return (
     <div className="space-y-8">
       <div>
-        {topic && (
-          <Link to={`/subjects/${topic.subject_id}`} className="text-sm text-blue hover:underline">
-            ← Back to subject
-          </Link>
+        {topic ? (
+          <>
+            <Link to={`/subjects/${topic.subject_id}`} className="text-sm text-blue hover:underline">
+              ← Back to subject
+            </Link>
+            <h2 className="mt-2 text-2xl font-bold text-ink">{topic.name}</h2>
+            {topic.description && <p className="mt-1 text-dust">{topic.description}</p>}
+          </>
+        ) : (
+          <>
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="mt-3 h-7 w-56" />
+          </>
         )}
-        <h2 className="mt-2 text-2xl font-bold text-ink">{topic?.name ?? "…"}</h2>
-        {topic?.description && <p className="mt-1 text-dust">{topic.description}</p>}
       </div>
 
       <nav className="flex gap-1 overflow-x-auto border-b border-edge [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -199,11 +215,18 @@ export default function TopicPage() {
         </form>
         {error && <p className="mb-3 text-sm text-[#B4231F]">{error}</p>}
 
-        {documents === null && <p className="text-dust">Loading…</p>}
+        {documents === null && (
+          <ul className="space-y-2">
+            {[0, 1, 2].map((i) => (
+              <li key={i} className="rounded-lg border border-edge bg-lamp px-4 py-3 shadow-sm">
+                <Skeleton className="h-4 w-2/3 max-w-xs" />
+                <Skeleton className="mt-2 h-3 w-1/3 max-w-40" />
+              </li>
+            ))}
+          </ul>
+        )}
         {documents !== null && documents.length === 0 && (
-          <p className="rounded-lg border border-dashed border-edge p-6 text-center text-dust">
-            No documents yet — upload the reading material for this topic.
-          </p>
+          <EmptyState message="No documents yet — upload the reading material for this topic." />
         )}
 
         <ul className="space-y-2">

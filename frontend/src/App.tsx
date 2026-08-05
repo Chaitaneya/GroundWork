@@ -1,7 +1,8 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes } from "react-router-dom";
 import { AuthProvider, RequireAuth, useAuth } from "./auth";
-import { BookIcon, HomeIcon, ZapIcon } from "./components/icons";
+import { BookIcon, GearIcon, HomeIcon, ZapIcon } from "./components/icons";
+import { ToastProvider } from "./components/Toast";
 import Wordmark from "./components/Wordmark";
 
 // Route-level code splitting: each page loads only when visited.
@@ -16,6 +17,7 @@ const TopicPage = lazy(() => import("./pages/TopicPage"));
 const QuizPage = lazy(() => import("./pages/QuizPage"));
 const ReviewPage = lazy(() => import("./pages/ReviewPage"));
 const DocumentPage = lazy(() => import("./pages/DocumentPage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 
 function NotFoundPage() {
   return (
@@ -64,18 +66,29 @@ function Layout() {
                 {n.label}
               </NavLink>
             ))}
-            <span className="text-dust/80">{user?.display_name}</span>
+            <Link to="/settings" className="text-dust/80 hover:text-ink" title="Settings">
+              {user?.display_name}
+            </Link>
+            <NavLink
+              to="/settings"
+              className={({ isActive }) => (isActive ? "text-blue" : "text-dust/80 hover:text-ink")}
+              title="Settings"
+            >
+              <GearIcon className="h-4 w-4" />
+            </NavLink>
             <button onClick={signOut} className="text-dust/80 hover:text-ink">
               Sign out
             </button>
           </div>
-          {/* mobile: just a sign-out affordance up top */}
-          <button
-            onClick={signOut}
-            className="text-sm font-medium text-dust hover:text-ink sm:hidden"
-          >
-            Sign out
-          </button>
+          {/* mobile: settings + sign-out up top */}
+          <div className="flex items-center gap-4 sm:hidden">
+            <Link to="/settings" className="text-dust hover:text-ink" title="Settings">
+              <GearIcon className="h-5 w-5" />
+            </Link>
+            <button onClick={signOut} className="text-sm font-medium text-dust hover:text-ink">
+              Sign out
+            </button>
+          </div>
         </div>
       </header>
 
@@ -109,33 +122,36 @@ function Layout() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Suspense fallback={<div className="p-8 text-sm text-dust/80">Loading…</div>}>
-          <Routes>
-            <Route path="/" element={<HomeGate />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/status" element={<StatusPage />} />
-            <Route
-              element={
-                <RequireAuth>
-                  <Layout />
-                </RequireAuth>
-              }
-            >
-              <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/subjects" element={<SubjectsPage />} />
-              <Route path="/subjects/:subjectId" element={<SubjectPage />} />
-              <Route path="/topics/:topicId" element={<TopicPage />} />
-              <Route path="/quizzes/:quizId" element={<QuizPage />} />
-              <Route path="/review" element={<ReviewPage />} />
-              <Route path="/documents/:documentId" element={<DocumentPage />} />
-            </Route>
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </Suspense>
-      </BrowserRouter>
-    </AuthProvider>
+    <ToastProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <Suspense fallback={<div className="p-8 text-sm text-dust/80">Loading…</div>}>
+            <Routes>
+              <Route path="/" element={<HomeGate />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/status" element={<StatusPage />} />
+              <Route
+                element={
+                  <RequireAuth>
+                    <Layout />
+                  </RequireAuth>
+                }
+              >
+                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/subjects" element={<SubjectsPage />} />
+                <Route path="/subjects/:subjectId" element={<SubjectPage />} />
+                <Route path="/topics/:topicId" element={<TopicPage />} />
+                <Route path="/quizzes/:quizId" element={<QuizPage />} />
+                <Route path="/review" element={<ReviewPage />} />
+                <Route path="/documents/:documentId" element={<DocumentPage />} />
+                <Route path="/settings" element={<SettingsPage />} />
+              </Route>
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Suspense>
+        </BrowserRouter>
+      </AuthProvider>
+    </ToastProvider>
   );
 }

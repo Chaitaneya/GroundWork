@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { chatWithDocument, fetchDocumentFileUrl, getDocument, type Document } from "../api";
 import ChatPanel from "../components/ChatPanel";
+import Skeleton from "../components/Skeleton";
 import { youtubeEmbedUrl, youtubeId } from "../format";
 
 export default function DocumentPage() {
@@ -56,9 +57,13 @@ export default function DocumentPage() {
         >
           ← Back
         </button>
-        <p className="min-w-0 truncate font-display text-lg font-semibold text-ink">
-          {doc?.title ?? "Loading"}
-        </p>
+        {doc ? (
+          <p className="min-w-0 truncate font-display text-lg font-semibold text-ink">
+            {doc.title}
+          </p>
+        ) : (
+          <Skeleton className="h-5 w-48" />
+        )}
         {doc && (
           <span className="ml-auto shrink-0 font-mono text-xs text-dust/80">
             {isVideo
@@ -72,6 +77,13 @@ export default function DocumentPage() {
       {/* viewer */}
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-edge bg-lamp">
         <div className="min-h-64 flex-1 bg-[#EAEEF3]">
+          {!doc && !viewerError && (
+            <div className="space-y-3 p-6">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <Skeleton key={i} className={`h-3.5 ${i % 3 === 2 ? "w-2/3" : "w-full"}`} />
+              ))}
+            </div>
+          )}
           {viewerError && <p className="p-6 text-sm text-dust">{viewerError}</p>}
           {videoId && (
             <iframe

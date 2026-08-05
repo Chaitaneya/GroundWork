@@ -1,4 +1,5 @@
-import { acceptAllPending, discardAllPending, type GenerationKind } from "../api";
+import { ApiError, acceptAllPending, discardAllPending, type GenerationKind } from "../api";
+import { useToast } from "./Toast";
 
 /** One-click bulk review for AI-generated items (the standard low-friction
  *  companion to per-item accept/discard). */
@@ -15,17 +16,29 @@ export default function PendingBanner({
   label: string; // e.g. "flashcards"
   onChanged: () => void;
 }) {
+  const toast = useToast();
+
   if (count === 0) return null;
 
   async function keepAll() {
-    await acceptAllPending(topicId, kind);
-    onChanged();
+    try {
+      await acceptAllPending(topicId, kind);
+      onChanged();
+      toast.success(`Kept all ${count} ${label}`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : `Could not keep these ${label}`);
+    }
   }
 
   async function discardAll() {
     if (!confirm(`Discard all ${count} AI-generated ${label}?`)) return;
-    await discardAllPending(topicId, kind);
-    onChanged();
+    try {
+      await discardAllPending(topicId, kind);
+      onChanged();
+      toast.success(`Discarded ${count} ${label}`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : `Could not discard these ${label}`);
+    }
   }
 
   return (

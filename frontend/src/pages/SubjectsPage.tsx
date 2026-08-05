@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { PencilIcon, XIcon } from "../components/icons";
 import { Link } from "react-router-dom";
+import EmptyState from "../components/EmptyState";
+import { useToast } from "../components/Toast";
 import {
   ApiError,
   createSubject,
@@ -17,6 +19,7 @@ interface Draft {
 }
 
 export default function SubjectsPage() {
+  const toast = useToast();
   const [subjects, setSubjects] = useState<Subject[] | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -35,6 +38,7 @@ export default function SubjectsPage() {
       setSubjects((prev) => [...(prev ?? []), subject]);
       setName("");
       setDescription("");
+      toast.success(`Added "${subject.name}"`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not reach the server");
     }
@@ -42,8 +46,13 @@ export default function SubjectsPage() {
 
   async function onDelete(id: number) {
     if (!confirm("Delete this subject and all its topics?")) return;
-    await deleteSubject(id);
-    setSubjects((prev) => (prev ?? []).filter((s) => s.id !== id));
+    try {
+      await deleteSubject(id);
+      setSubjects((prev) => (prev ?? []).filter((s) => s.id !== id));
+      toast.success("Subject deleted");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not delete this subject");
+    }
   }
 
   async function onSaveEdit(e: FormEvent) {
@@ -74,9 +83,7 @@ export default function SubjectsPage() {
         {subjects === null && !error && <p className="text-dust">Loading…</p>}
         {error && <p className="mb-3 text-sm text-[#B4231F]">{error}</p>}
         {subjects !== null && subjects.length === 0 && (
-          <p className="rounded-lg border border-dashed border-edge p-6 text-center text-dust">
-            No subjects yet — create your first one below.
-          </p>
+          <EmptyState message="No subjects yet — create your first one below." />
         )}
         <ul className="grid gap-4 sm:grid-cols-2">
           {(subjects ?? []).map((s) => (
