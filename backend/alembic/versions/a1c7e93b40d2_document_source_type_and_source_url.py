@@ -36,6 +36,15 @@ def upgrade() -> None:
         'documents',
         sa.Column('source_url', sa.String(length=500), nullable=True),
     )
+    # The server_default calls every pre-existing row a PDF; the .txt/.md
+    # uploads among them are 'text'. Nothing branches on that distinction
+    # today (only 'youtube' is special-cased), but backfilling wrong data is
+    # how you end up debugging it a year later.
+    op.execute(
+        "UPDATE documents SET source_type = 'text' "
+        "WHERE lower(original_filename) LIKE '%.txt' "
+        "   OR lower(original_filename) LIKE '%.md'"
+    )
 
 
 def downgrade() -> None:
