@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes } from "react-router-dom";
 import { AuthProvider, RequireAuth, useAuth } from "./auth";
-import { BookIcon, GearIcon, HomeIcon, PlusIcon, ZapIcon } from "./components/icons";
+import { BookIcon, GearIcon, HomeIcon, LogOutIcon, PlusIcon, ZapIcon } from "./components/icons";
 import { QuickAddProvider, useQuickAdd } from "./components/QuickAdd";
 import { ToastProvider } from "./components/Toast";
 import Wordmark from "./components/Wordmark";
@@ -46,7 +46,7 @@ const NAV_ITEMS = [
 ];
 
 function Layout() {
-  const { user, signOut } = useAuth();
+  const { signOut } = useAuth();
   const quickAdd = useQuickAdd();
 
   // The header is glass over content, not a hard bar — its edge only
@@ -70,47 +70,55 @@ function Layout() {
           <Link to="/dashboard">
             <Wordmark />
           </Link>
-          {/* desktop inline nav */}
-          <div className="hidden items-center gap-5 text-sm sm:flex">
-            {NAV_ITEMS.map((n) => (
-              <NavLink
-                key={n.to}
-                to={n.to}
-                className={({ isActive }) =>
-                  `font-medium transition ${isActive ? "text-blue" : "text-dust hover:text-ink"}`
-                }
+          {/* desktop: navigation and account actions read as two distinct
+              groups (a divider between them), not one flat row of seven
+              things — each item now appears exactly once. */}
+          <div className="hidden items-center text-sm sm:flex">
+            <nav className="flex items-center gap-5">
+              {NAV_ITEMS.map((n) => (
+                <NavLink
+                  key={n.to}
+                  to={n.to}
+                  className={({ isActive }) =>
+                    `font-medium transition ${isActive ? "text-blue" : "text-dust hover:text-ink"}`
+                  }
+                >
+                  {n.label}
+                </NavLink>
+              ))}
+            </nav>
+            <div className="mx-4 h-5 w-px bg-edge" />
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => quickAdd.open()}
+                className="btn-marker mr-2 flex items-center gap-1.5 !py-1.5 !text-[13px]"
               >
-                {n.label}
+                <PlusIcon className="h-3.5 w-3.5" />
+                Add
+              </button>
+              <NavLink
+                to="/settings"
+                className={({ isActive }) => `btn-icon ${isActive ? "text-blue" : ""}`}
+                title="Settings"
+              >
+                <GearIcon className="h-4 w-4" />
               </NavLink>
-            ))}
-            <button
-              onClick={() => quickAdd.open()}
-              className="btn-marker flex items-center gap-1.5 !py-1.5 !text-[13px]"
-            >
-              <PlusIcon className="h-3.5 w-3.5" />
-              Add
-            </button>
-            <Link to="/settings" className="text-dust/80 hover:text-ink" title="Settings">
-              {user?.display_name}
-            </Link>
-            <NavLink
-              to="/settings"
-              className={({ isActive }) => (isActive ? "text-blue" : "text-dust/80 hover:text-ink")}
-              title="Settings"
-            >
-              <GearIcon className="h-4 w-4" />
-            </NavLink>
-            <button onClick={signOut} className="text-dust/80 hover:text-ink">
-              Sign out
-            </button>
+              <button onClick={signOut} className="btn-icon" title="Sign out">
+                <LogOutIcon className="h-4 w-4" />
+              </button>
+            </div>
           </div>
           {/* mobile: settings + sign-out up top (Add lives in the FAB) */}
-          <div className="flex items-center gap-4 sm:hidden">
-            <Link to="/settings" className="text-dust hover:text-ink" title="Settings">
+          <div className="flex items-center gap-1 sm:hidden">
+            <NavLink
+              to="/settings"
+              className={({ isActive }) => `btn-icon ${isActive ? "text-blue" : ""}`}
+              title="Settings"
+            >
               <GearIcon className="h-5 w-5" />
-            </Link>
-            <button onClick={signOut} className="text-sm font-medium text-dust hover:text-ink">
-              Sign out
+            </NavLink>
+            <button onClick={signOut} className="btn-icon" title="Sign out">
+              <LogOutIcon className="h-5 w-5" />
             </button>
           </div>
         </div>

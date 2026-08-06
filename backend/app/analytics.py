@@ -16,8 +16,9 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import and_, case, func, select
-from sqlalchemy.orm import Session
 
+from .concurrency import run_parallel
+from .db import SessionLocal, get_engine
 from .models import (
     AttemptAnswer,
     Flashcard,
@@ -51,81 +52,102 @@ class TopicStat:
     weakness: float | None        # 0-100, None = no data yet
 
 
-def topic_stats(db: Session, user_id: int) -> list[TopicStat]:
-    topics = db.execute(
-        select(Topic.id, Topic.name, Subject.name)
-        .join(Subject)
-        .where(Subject.user_id == user_id)
-        .order_by(Subject.name, Topic.position)
-    ).all()
+def _topic_rows(user_id: int):
+    with SessionLocal(bind=get_engine()) as db:
+        return db.execute(
+            select(Topic.id, Topic.name, Subject.name)
+            .join(Subject)
+            .where(Subject.user_id == user_id)
+            .order_by(Subject.name, Topic.position)
+        ).all()
 
-    # --- flashcard state per topic (accepted cards only) ---
-    card_rows = db.execute(
-        select(
-            Flashcard.topic_id,
-            func.count(Flashcard.id),
-            func.avg(Flashcard.ease_factor),
-            func.count(
-                case(
-                    (
-                        and_(
-                            Flashcard.due_at <= func.now(),
-                            Flashcard.suspended.is_(False),
-                        ),
-                        1,
+
+def _card_rows(user_id: int):
+    # flashcard state per topic (accepted cards only)
+    with SessionLocal(bind=get_engine()) as db:
+        return db.execute(
+            select(
+                Flashcard.topic_id,
+                func.count(Flashcard.id),
+                func.avg(Flashcard.ease_factor),
+                func.count(
+                    case(
+                        (
+                            and_(
+                                Flashcard.due_at <= func.now(),
+                                Flashcard.suspended.is_(False),
+                            ),
+                            1,
+                        )
                     )
-                )
-            ),
-        )
-        .join(Topic)
-        .join(Subject)
-        .where(Subject.user_id == user_id, Flashcard.pending.is_(False))
-        .group_by(Flashcard.topic_id)
-    ).all()
+                ),
+            )
+            .join(Topic)
+            .join(Subject)
+            .where(Subject.user_id == user_id, Flashcard.pending.is_(False))
+            .group_by(Flashcard.topic_id)
+        ).all()
+
+
+def _review_rows(user_id: int):
+    # review history per topic, from the append-only log
+    with SessionLocal(bind=get_engine()) as db:
+        return db.execute(
+            select(
+                Flashcard.topic_id,
+                func.count(Review.id),
+                func.sum(case((Review.rating == 1, 1), else_=0)),
+            )
+            .join(Flashcard, Review.flashcard_id == Flashcard.id)
+            .join(Topic)
+            .join(Subject)
+            .where(Subject.user_id == user_id)
+            .group_by(Flashcard.topic_id)
+        ).all()
+
+
+def _quiz_rows(user_id: int):
+    # recent quiz accuracy per topic — window function ranks each topic's
+    # attempts newest-first, keeps the last N, then aggregates their answers.
+    with SessionLocal(bind=get_engine()) as db:
+        recent = (
+            select(
+                QuizAttempt.id.label("attempt_id"),
+                Quiz.topic_id.label("topic_id"),
+                func.row_number()
+                .over(partition_by=Quiz.topic_id, order_by=QuizAttempt.started_at.desc())
+                .label("rn"),
+            )
+            .join(Quiz, QuizAttempt.quiz_id == Quiz.id)
+            .join(Topic)
+            .join(Subject)
+            .where(Subject.user_id == user_id, QuizAttempt.completed_at.is_not(None))
+        ).subquery()
+        return db.execute(
+            select(
+                recent.c.topic_id,
+                func.count(func.distinct(recent.c.attempt_id)),
+                func.count(AttemptAnswer.id),
+                func.sum(case((AttemptAnswer.is_correct, 1), else_=0)),
+            )
+            .join(AttemptAnswer, AttemptAnswer.attempt_id == recent.c.attempt_id)
+            .where(recent.c.rn <= RECENT_ATTEMPTS_PER_TOPIC)
+            .group_by(recent.c.topic_id)
+        ).all()
+
+
+def topic_stats(user_id: int) -> list[TopicStat]:
+    # Four independent SELECTs, none depending on another's result — run
+    # them concurrently instead of paying Neon's round-trip latency 4 times.
+    topic_rows, card_rows, review_rows, quiz_rows = run_parallel(
+        lambda: _topic_rows(user_id),
+        lambda: _card_rows(user_id),
+        lambda: _review_rows(user_id),
+        lambda: _quiz_rows(user_id),
+    )
+    topics = topic_rows
     cards = {r[0]: r for r in card_rows}
-
-    # --- review history per topic (from the append-only log) ---
-    review_rows = db.execute(
-        select(
-            Flashcard.topic_id,
-            func.count(Review.id),
-            func.sum(case((Review.rating == 1, 1), else_=0)),
-        )
-        .join(Flashcard, Review.flashcard_id == Flashcard.id)
-        .join(Topic)
-        .join(Subject)
-        .where(Subject.user_id == user_id)
-        .group_by(Flashcard.topic_id)
-    ).all()
     reviews = {r[0]: r for r in review_rows}
-
-    # --- recent quiz accuracy per topic ---
-    # Window function: rank each topic's attempts newest-first, keep the
-    # last N, then aggregate the answers belonging to those attempts.
-    recent = (
-        select(
-            QuizAttempt.id.label("attempt_id"),
-            Quiz.topic_id.label("topic_id"),
-            func.row_number()
-            .over(partition_by=Quiz.topic_id, order_by=QuizAttempt.started_at.desc())
-            .label("rn"),
-        )
-        .join(Quiz, QuizAttempt.quiz_id == Quiz.id)
-        .join(Topic)
-        .join(Subject)
-        .where(Subject.user_id == user_id, QuizAttempt.completed_at.is_not(None))
-    ).subquery()
-    quiz_rows = db.execute(
-        select(
-            recent.c.topic_id,
-            func.count(func.distinct(recent.c.attempt_id)),
-            func.count(AttemptAnswer.id),
-            func.sum(case((AttemptAnswer.is_correct, 1), else_=0)),
-        )
-        .join(AttemptAnswer, AttemptAnswer.attempt_id == recent.c.attempt_id)
-        .where(recent.c.rn <= RECENT_ATTEMPTS_PER_TOPIC)
-        .group_by(recent.c.topic_id)
-    ).all()
     quizzes = {r[0]: r for r in quiz_rows}
 
     stats: list[TopicStat] = []
@@ -172,22 +194,23 @@ def topic_stats(db: Session, user_id: int) -> list[TopicStat]:
     return stats
 
 
-def weakness_by_topic(db: Session, user_id: int) -> dict[int, float]:
+def weakness_by_topic(user_id: int) -> dict[int, float]:
     """topic_id -> weakness, for ordering the review queue."""
-    return {s.topic_id: s.weakness for s in topic_stats(db, user_id) if s.weakness is not None}
+    return {s.topic_id: s.weakness for s in topic_stats(user_id) if s.weakness is not None}
 
 
-def reviews_by_day(db: Session, user_id: int, days: int = 7) -> list[tuple[date, int]]:
+def reviews_by_day(user_id: int, days: int = 7) -> list[tuple[date, int]]:
     """Review counts for the last `days` days, zero-filled."""
     since = datetime.now(timezone.utc) - timedelta(days=days - 1)
-    rows = db.execute(
-        select(func.date(Review.reviewed_at), func.count(Review.id))
-        .join(Flashcard, Review.flashcard_id == Flashcard.id)
-        .join(Topic)
-        .join(Subject)
-        .where(Subject.user_id == user_id, Review.reviewed_at >= since)
-        .group_by(func.date(Review.reviewed_at))
-    ).all()
+    with SessionLocal(bind=get_engine()) as db:
+        rows = db.execute(
+            select(func.date(Review.reviewed_at), func.count(Review.id))
+            .join(Flashcard, Review.flashcard_id == Flashcard.id)
+            .join(Topic)
+            .join(Subject)
+            .where(Subject.user_id == user_id, Review.reviewed_at >= since)
+            .group_by(func.date(Review.reviewed_at))
+        ).all()
     counts = {r[0]: r[1] for r in rows}
     today = datetime.now(timezone.utc).date()
     return [

@@ -3,6 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Wordmark from "../components/Wordmark";
 
+// The one settle curve used everywhere on this page — critically damped,
+// no overshoot, same token as the rest of the app (index.css --ease-out).
+// Cursor-tilt on the hero card is the one exception: that's a continuous,
+// grabbable interaction, which is exactly what a spring is for.
+const EASE_OUT = [0.16, 1, 0.3, 1] as const;
+
 const DEMO_CARDS = [
   { tag: "Operating Systems", q: "What is the convoy effect in FCFS scheduling?", a: "Short processes pile up behind one long CPU-bound process, so average waiting time balloons.", page: 3 },
   { tag: "DBMS", q: "Which normal form removes partial dependencies?", a: "2NF — every non-key attribute must depend on the whole candidate key, not just part of it.", page: 12 },
@@ -65,7 +71,7 @@ function IndexCardStack() {
         <div className="absolute inset-0 -translate-x-3 translate-y-2 -rotate-2 rounded-lg bg-[#F1F4F8]" />
         <motion.div
           animate={{ rotateY: flipped ? 180 : 0 }}
-          transition={{ duration: 0.6, ease: [0.3, 0, 0.2, 1] }}
+          transition={{ duration: 0.6, ease: EASE_OUT }}
           className="relative h-full w-full [transform-style:preserve-3d]"
         >
           <div className={face}>
@@ -96,7 +102,7 @@ const rise = {
   initial: { opacity: 0, y: 16 },
   whileInView: { opacity: 1, y: 0 },
   viewport: { once: true, margin: "-60px" },
-  transition: { duration: 0.5, ease: "easeOut" as const },
+  transition: { duration: 0.5, ease: EASE_OUT },
 };
 
 const STEPS = [
@@ -129,7 +135,7 @@ export default function LandingPage() {
           <motion.p
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 0.5 }}
+            transition={{ duration: 0.5, ease: EASE_OUT }}
             className="font-mono text-xs tracking-[0.2em] text-dust uppercase"
           >
             For students who study from real material
@@ -137,7 +143,7 @@ export default function LandingPage() {
           <motion.h1
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.08 }}
+            transition={{ duration: 0.6, delay: 0.08, ease: EASE_OUT }}
             className="mt-4 font-display text-[2.6rem] leading-[1.08] font-bold tracking-tight text-ink sm:text-6xl"
           >
             Flashcards with <span className="mark rounded-sm">receipts.</span>
@@ -145,7 +151,7 @@ export default function LandingPage() {
           <motion.p
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.18 }}
+            transition={{ duration: 0.6, delay: 0.18, ease: EASE_OUT }}
             className="mt-5 max-w-md text-lg leading-relaxed text-dust"
           >
             Upload your reading. GroundWork writes the cards, cites the exact page,
@@ -155,7 +161,7 @@ export default function LandingPage() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.28 }}
+            transition={{ duration: 0.6, delay: 0.28, ease: EASE_OUT }}
             className="mt-8 flex flex-wrap items-center gap-3"
           >
             <Link to="/register" className="btn-marker px-6 py-3">
@@ -168,7 +174,7 @@ export default function LandingPage() {
           <motion.p
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 0.6, delay: 0.4 }}
+            transition={{ duration: 0.6, delay: 0.4, ease: EASE_OUT }}
             className="mt-6 font-mono text-xs text-dust/80"
           >
             no card without a citation
@@ -242,18 +248,20 @@ export default function LandingPage() {
           </p>
           <div className="mt-6 flex items-end gap-3">
             {[["1d", 12], ["6d", 36], ["15d", 60], ["38d", 96]].map(([label, h]) => (
-              <motion.div
-                key={label}
-                initial={{ height: 0 }}
-                whileInView={{ height: Number(h) }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.55, ease: "easeOut" }}
-                className="flex w-14 flex-col justify-end rounded-t bg-blue"
-              >
-                <span className="pb-1 text-center font-mono text-xs font-medium text-ink">{label}</span>
-              </motion.div>
+              <div key={label} className="flex w-14 flex-col items-center gap-1.5">
+                <motion.div
+                  initial={{ height: 0 }}
+                  whileInView={{ height: Number(h) }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+                  className="w-full rounded-t bg-blue"
+                />
+                <span className="font-mono text-xs font-medium text-chalk">{label}</span>
+              </div>
             ))}
-            <p className="pb-1 font-mono text-xs text-dust/80">one card, rated "Good" four times</p>
+            <p className="self-end pb-[1.625rem] font-mono text-xs text-dust/80">
+              one card, rated "Good" four times
+            </p>
           </div>
         </motion.div>
       </section>

@@ -1,9 +1,11 @@
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from .config import settings
-from .db import get_engine
+from .db import get_engine, warm_pool
 from .routers import (
     analytics,
     auth,
@@ -37,6 +39,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.on_event("startup")
+def _warm_db_pool() -> None:
+    # Pay the cost of establishing connections to Neon once, at boot —
+    # not on whichever user's request happens to be first.
+    if not settings.database_url:
+        return
+    try:
+        warm_pool()
+    except Exception as exc:
+        logging.getLogger(__name__).warning("Could not warm the DB pool at startup: %s", exc)
 
 
 @app.get("/api/health")
