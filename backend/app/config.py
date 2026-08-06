@@ -28,5 +28,9 @@ class Settings(BaseSettings):
     embedding_model: str = "gemini-embedding-001"
     embedding_dim: int = 768  # changing this means re-embedding every chunk
 
+    # Google "Continue with Google" sign-in. Empty = the feature is cleanly
+    # disabled server-side (same pattern as gemini_api_key above).
+    google_client_id: str = ""
+
 
 settings = Settings()

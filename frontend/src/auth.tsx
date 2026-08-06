@@ -6,12 +6,20 @@ import {
   type ReactNode,
 } from "react";
 import { Navigate } from "react-router-dom";
-import { fetchMe, hasToken, login as apiLogin, setToken, type User } from "./api";
+import {
+  fetchMe,
+  hasToken,
+  login as apiLogin,
+  loginWithGoogle,
+  setToken,
+  type User,
+} from "./api";
 
 interface AuthContextValue {
   user: User | null;
   initializing: boolean;
   signIn: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: (credential: string) => Promise<void>;
   signOut: () => void;
   /** Re-fetch /me — call after a profile edit so the header updates without a reload. */
   refreshUser: () => Promise<void>;
@@ -39,6 +47,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(await fetchMe());
   }
 
+  async function signInWithGoogle(credential: string) {
+    await loginWithGoogle(credential);
+    setUser(await fetchMe());
+  }
+
   function signOut() {
     setToken(null);
     setUser(null);
@@ -49,7 +62,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, initializing, signIn, signOut, refreshUser }}>
+    <AuthContext.Provider
+      value={{ user, initializing, signIn, signInWithGoogle, signOut, refreshUser }}
+    >
       {children}
     </AuthContext.Provider>
   );

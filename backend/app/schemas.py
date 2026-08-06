@@ -23,6 +23,7 @@ class UserOut(BaseModel):
     id: int
     email: EmailStr
     display_name: str
+    auth_provider: str  # "password" | "google" — never password_hash itself
 
 
 class Token(BaseModel):
@@ -37,6 +38,10 @@ class ProfileUpdate(BaseModel):
 class ChangePasswordRequest(BaseModel):
     current_password: str
     new_password: str = Field(min_length=8, max_length=128)
+
+
+class GoogleLoginRequest(BaseModel):
+    credential: str  # the ID token Google Identity Services hands back
 
 
 class SubjectCreate(BaseModel):

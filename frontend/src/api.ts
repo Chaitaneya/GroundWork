@@ -71,6 +71,7 @@ export interface User {
   id: number;
   email: string;
   display_name: string;
+  auth_provider: "password" | "google";
 }
 
 export interface Subject {
@@ -152,6 +153,11 @@ export async function login(email: string, password: string): Promise<void> {
 }
 
 export const fetchMe = () => request<User>("/api/auth/me");
+
+export async function loginWithGoogle(credential: string): Promise<void> {
+  const data = await postJson<{ access_token: string }>("/api/auth/google", { credential });
+  setToken(data.access_token);
+}
 
 export const updateProfile = (displayName: string) =>
   patchJson<User>("/api/auth/me", { display_name: displayName });

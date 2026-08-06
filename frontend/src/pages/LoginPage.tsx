@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ApiError } from "../api";
 import { useAuth } from "../auth";
 import Button from "../components/Button";
+import GoogleSignInButton from "../components/GoogleSignInButton";
 import PasswordInput from "../components/PasswordInput";
 
 export default function LoginPage() {
@@ -55,6 +56,12 @@ export default function LoginPage() {
           <Button type="submit" disabled={busy} className="w-full">
             {busy ? "Signing in…" : "Sign in"}
           </Button>
+          <div className="flex items-center gap-3 text-xs text-dust">
+            <div className="h-px flex-1 bg-edge" />
+            or
+            <div className="h-px flex-1 bg-edge" />
+          </div>
+          <GoogleSignInButton />
         </form>
         <p className="mt-4 text-center text-sm text-dust">
           New here?{" "}
