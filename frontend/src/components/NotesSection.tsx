@@ -10,6 +10,7 @@ import {
   updateNote,
   type Note,
 } from "../api";
+import Button from "./Button";
 import EmptyState from "./EmptyState";
 import GenerateBar from "./GenerateBar";
 import PendingBanner from "./PendingBanner";
@@ -95,12 +96,7 @@ export default function NotesSection({ topicId }: { topicId: number }) {
       )}
       <ul className="space-y-2">
         {(notes ?? []).map((n) => (
-          <li
-            key={n.id}
-            className={`rounded-lg border bg-lamp shadow-sm ${
-              n.pending ? "border-blue/30" : "border-edge"
-            }`}
-          >
+          <li key={n.id} className={`card ${n.pending ? "!border-blue/30" : ""}`}>
             {editing?.id === n.id ? (
               <form onSubmit={onSaveEdit} className="space-y-2 p-4">
                 <input
@@ -116,9 +112,9 @@ export default function NotesSection({ topicId }: { topicId: number }) {
                   className="w-full rounded-lg border border-edge px-3 py-2 font-mono text-sm focus:border-blue/60 focus:outline-none"
                 />
                 <div className="flex gap-2">
-                  <button type="submit" className="rounded-lg bg-blue px-3 py-1.5 text-sm font-medium text-white hover:bg-bluedark">
+                  <Button type="submit" className="!px-3 !py-1.5 !text-[13px]">
                     Save
-                  </button>
+                  </Button>
                   <button type="button" onClick={() => setEditing(null)} className="px-3 py-1.5 text-sm text-dust hover:text-ink">
                     Cancel
                   </button>
@@ -138,13 +134,17 @@ export default function NotesSection({ topicId }: { topicId: number }) {
                       </span>
                     )}
                   </button>
-                  <div className="ml-3 flex gap-2">
-                    <button
+                  <div className="ml-3 flex gap-1">
+                    <Button
+                      variant="icon"
                       onClick={() => setEditing({ id: n.id, title: n.title, content: n.content_md })}
-                      className="text-sm text-dust/80 hover:text-bluedark"
                       title="Edit note"
-                    ><PencilIcon /></button>
-                    <button onClick={() => onDelete(n.id)} className="text-sm text-dust/80 hover:text-[#B4231F]" title="Delete note"><XIcon /></button>
+                    >
+                      <PencilIcon className="h-4 w-4" />
+                    </Button>
+                    <Button variant="icon" danger onClick={() => onDelete(n.id)} title="Delete note">
+                      <XIcon className="h-4 w-4" />
+                    </Button>
                   </div>
                 </div>
                 {openId === n.id && (
@@ -159,16 +159,10 @@ export default function NotesSection({ topicId }: { topicId: number }) {
                     )}
                     {n.pending && (
                       <div className="mt-3 flex gap-2">
-                        <button
-                          onClick={() => onAccept(n.id)}
-                          className="rounded-lg bg-[#4c7a4f] px-3 py-1 text-xs font-semibold text-white hover:bg-[#5b8f5e]"
-                        >
+                        <button onClick={() => onAccept(n.id)} className="btn-mini btn-mini-accept">
                           Accept
                         </button>
-                        <button
-                          onClick={() => onDelete(n.id)}
-                          className="rounded-lg bg-lamp px-3 py-1 text-xs font-medium text-[#B4231F] ring-1 ring-rule/40 hover:bg-rule/15"
-                        >
+                        <button onClick={() => onDelete(n.id)} className="btn-mini btn-mini-discard">
                           Discard
                         </button>
                       </div>
@@ -181,7 +175,7 @@ export default function NotesSection({ topicId }: { topicId: number }) {
         ))}
       </ul>
 
-      <form onSubmit={onCreate} className="max-w-xl space-y-3 rounded-xl border border-edge bg-lamp p-5 shadow-sm">
+      <form onSubmit={onCreate} className="card max-w-xl space-y-3 p-5">
         <h4 className="font-semibold text-ink">Add a note</h4>
         <input
           required
@@ -199,9 +193,7 @@ export default function NotesSection({ topicId }: { topicId: number }) {
           className="w-full rounded-lg border border-edge px-3 py-2 font-mono text-sm focus:border-blue/60 focus:outline-none"
         />
         {error && <p className="text-sm text-[#B4231F]">{error}</p>}
-        <button type="submit" className="rounded-lg bg-blue px-4 py-2 font-medium text-white hover:bg-bluedark">
-          Add note
-        </button>
+        <Button type="submit">Add note</Button>
       </form>
     </div>
   );

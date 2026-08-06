@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { acceptQuiz, ApiError, createQuiz, deleteQuiz, listQuizzes, type Quiz } from "../api";
+import Button from "./Button";
 import EmptyState from "./EmptyState";
 import GenerateBar from "./GenerateBar";
 import PendingBanner from "./PendingBanner";
@@ -68,8 +69,8 @@ export default function QuizzesSection({ topicId }: { topicId: number }) {
         {(quizzes ?? []).map((q) => (
           <li
             key={q.id}
-            className={`flex items-center justify-between rounded-lg border bg-lamp px-4 py-3 shadow-sm ${
-              q.pending ? "border-blue/30 bg-blue/5" : "border-edge"
+            className={`card card-interactive flex items-center justify-between px-4 py-3 ${
+              q.pending ? "!border-blue/30 !bg-blue/5" : ""
             }`}
           >
             <Link to={`/quizzes/${q.id}`} className="min-w-0 flex-1">
@@ -85,22 +86,21 @@ export default function QuizzesSection({ topicId }: { topicId: number }) {
                 {q.question_count} {q.question_count === 1 ? "question" : "questions"}
               </p>
             </Link>
-            <div className="ml-3 flex items-center gap-2">
+            <div className="ml-3 flex items-center gap-1">
               {q.pending && (
-                <button
-                  onClick={() => onAccept(q.id)}
-                  className="rounded-lg bg-[#4c7a4f] px-3 py-1 text-xs font-semibold text-white hover:bg-[#5b8f5e]"
-                >
+                <button onClick={() => onAccept(q.id)} className="btn-mini btn-mini-accept">
                   Accept
                 </button>
               )}
-              <button onClick={() => onDelete(q.id)} className="text-sm text-dust/80 hover:text-[#B4231F]" title="Delete quiz"><XIcon /></button>
+              <Button variant="icon" danger onClick={() => onDelete(q.id)} title="Delete quiz">
+                <XIcon className="h-4 w-4" />
+              </Button>
             </div>
           </li>
         ))}
       </ul>
 
-      <form onSubmit={onCreate} className="flex max-w-xl gap-3 rounded-xl border border-edge bg-lamp p-5 shadow-sm">
+      <form onSubmit={onCreate} className="card flex max-w-xl gap-3 p-5">
         <input
           required
           maxLength={255}
@@ -109,9 +109,7 @@ export default function QuizzesSection({ topicId }: { topicId: number }) {
           onChange={(e) => setTitle(e.target.value)}
           className="flex-1 rounded-lg border border-edge px-3 py-2 focus:border-blue/60 focus:outline-none"
         />
-        <button type="submit" className="rounded-lg bg-blue px-4 py-2 font-medium text-white hover:bg-bluedark">
-          Create
-        </button>
+        <Button type="submit">Create</Button>
         {error && <p className="text-sm text-[#B4231F]">{error}</p>}
       </form>
     </div>

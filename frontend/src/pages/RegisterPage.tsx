@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, registerUser } from "../api";
 import { useAuth } from "../auth";
+import Button from "../components/Button";
 import PasswordInput from "../components/PasswordInput";
 
 export default function RegisterPage() {
@@ -40,7 +41,7 @@ export default function RegisterPage() {
       <div className="w-full max-w-sm">
         <h1 className="mb-1 text-center text-2xl font-bold text-ink">Groundwork</h1>
         <p className="mb-6 text-center text-dust">Create your account</p>
-        <form onSubmit={onSubmit} className="space-y-4 rounded-xl border border-edge bg-lamp p-6 shadow-sm">
+        <form onSubmit={onSubmit} className="card space-y-4 p-6">
           <label className="block">
             <span className="mb-1 block text-sm font-medium text-chalk">Name</span>
             <input
@@ -85,13 +86,9 @@ export default function RegisterPage() {
             )}
           </label>
           {error && <p className="text-sm text-[#B4231F]">{error}</p>}
-          <button
-            type="submit"
-            disabled={busy || mismatch}
-            className="w-full rounded-lg bg-blue py-2 font-medium text-white hover:bg-bluedark disabled:opacity-50"
-          >
+          <Button type="submit" disabled={busy || mismatch} className="w-full">
             {busy ? "Creating…" : "Create account"}
-          </button>
+          </Button>
         </form>
         <p className="mt-4 text-center text-sm text-dust">
           Already have an account?{" "}

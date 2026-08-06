@@ -46,7 +46,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             role="status"
-            className={`pointer-events-auto flex w-full max-w-sm items-start gap-2 rounded-xl border px-4 py-3 text-sm shadow-[0_10px_28px_rgba(23,39,59,0.14)] ${
+            className={`pointer-events-auto flex w-full max-w-sm items-start gap-2 rounded-xl border px-4 py-3 text-sm shadow-[var(--sh-3)] ${
               t.kind === "success"
                 ? "border-[#1A7F37]/25 bg-[#ECF7EF] text-[#175C2C]"
                 : "border-rule/30 bg-[#FBEDEC] text-[#8A2621]"

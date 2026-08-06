@@ -229,6 +229,70 @@
     transform: translateY(-2px);
   }
 
+  /* the accept/discard pair on a pending AI-generated item — repeats across
+     Notes, Flashcards, and the bulk PendingBanner, so it earns its own class
+     rather than three copies of the same hex codes. */
+  .btn-mini {
+    @apply rounded-lg px-3 py-1.5 text-xs font-semibold;
+    transition:
+      transform 150ms var(--ease-out),
+      filter 150ms var(--ease-out),
+      background-color 150ms var(--ease-out);
+  }
+  .btn-mini:active {
+    transition: transform 60ms var(--ease-press);
+    transform: scale(0.95);
+  }
+  .btn-mini-accept {
+    @apply text-white;
+    background: linear-gradient(180deg, #5b8f5e, #4c7a4f);
+    box-shadow: var(--sh-1);
+  }
+  .btn-mini-accept:hover {
+    filter: brightness(1.05);
+  }
+  .btn-mini-discard {
+    @apply bg-lamp font-medium text-[#B4231F] ring-1 ring-rule/40;
+  }
+  .btn-mini-discard:hover {
+    background-color: rgba(217, 83, 74, 0.15);
+  }
+
+  /* the four SM-2 rating buttons on the review card — fixed, color-coded
+     meanings, so they get their own small palette rather than the generic
+     Button variants. Same press language as everything else: compress
+     instantly, settle without bounce. */
+  .btn-rate {
+    @apply flex flex-col items-center gap-0.5 rounded-xl py-3 font-semibold text-white;
+    box-shadow: var(--sh-2);
+    transition:
+      transform 150ms var(--ease-out),
+      box-shadow 150ms var(--ease-out),
+      filter 150ms var(--ease-out);
+  }
+  .btn-rate:hover {
+    filter: brightness(1.06);
+    box-shadow: var(--sh-3);
+  }
+  .btn-rate:active {
+    transition: transform 60ms var(--ease-press);
+    transform: scale(0.96);
+    box-shadow: var(--sh-1);
+  }
+  .btn-rate-again {
+    background: linear-gradient(180deg, #c2564a, #a83e33);
+  }
+  .btn-rate-hard {
+    color: #241a06;
+    background: linear-gradient(180deg, #d9a748, #bd8a2e);
+  }
+  .btn-rate-good {
+    background: linear-gradient(180deg, #5a9160, #3f7346);
+  }
+  .btn-rate-easy {
+    background: linear-gradient(180deg, #5c85ab, #416a8f);
+  }
+
   /* blueprint title-block label */
   .label {
     @apply font-mono text-[11px] tracking-[0.14em] text-blue uppercase;

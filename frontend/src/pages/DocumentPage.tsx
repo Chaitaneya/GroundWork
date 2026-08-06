@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { chatWithDocument, fetchDocumentFileUrl, getDocument, type Document } from "../api";
+import Button from "../components/Button";
 import ChatPanel from "../components/ChatPanel";
 import Skeleton from "../components/Skeleton";
 import { youtubeEmbedUrl, youtubeId } from "../format";
@@ -51,12 +52,13 @@ export default function DocumentPage() {
     <div className="flex h-[calc(100vh-8.5rem)] flex-col lg:h-[calc(100vh-7rem)]">
       {/* page header with a clear way back */}
       <div className="mb-3 flex items-center gap-3">
-        <button
+        <Button
+          variant="quiet"
           onClick={() => (doc ? navigate(`/topics/${doc.topic_id}`) : navigate(-1))}
-          className="btn-quiet shrink-0 px-3 py-1.5 text-sm"
+          className="shrink-0 !py-1.5 !text-[13px]"
         >
           ← Back
-        </button>
+        </Button>
         {doc ? (
           <p className="min-w-0 truncate font-display text-lg font-semibold text-ink">
             {doc.title}
@@ -75,7 +77,7 @@ export default function DocumentPage() {
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
       {/* viewer */}
-      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-edge bg-lamp">
+      <section className="card flex min-h-0 flex-1 flex-col overflow-hidden !rounded-2xl">
         <div className="min-h-64 flex-1 bg-[#EAEEF3]">
           {!doc && !viewerError && (
             <div className="space-y-3 p-6">

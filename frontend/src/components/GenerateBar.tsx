@@ -7,6 +7,7 @@ import {
   type GenerationKind,
   type QuizDifficulty,
 } from "../api";
+import Button from "./Button";
 
 const KIND_LABEL: Record<GenerationKind, string> = {
   notes: "notes",
@@ -93,13 +94,9 @@ export default function GenerateBar({
   return (
     <div className="rounded-xl border border-blue/20 bg-blue/10 p-4">
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          onClick={onGenerate}
-          disabled={active}
-          className="rounded-lg bg-blue px-4 py-2 text-sm font-medium text-white hover:bg-bluedark disabled:opacity-50"
-        >
+        <Button onClick={onGenerate} disabled={active} className="!py-2 !text-[13px]">
           {active ? "Generating…" : `Generate ${KIND_LABEL[kind]} from documents`}
-        </button>
+        </Button>
         {kind === "quiz" && !active && (
           <select
             value={difficulty}

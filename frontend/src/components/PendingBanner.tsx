@@ -43,21 +43,15 @@ export default function PendingBanner({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue/30 bg-blue/10 px-4 py-3">
-      <p className="text-sm text-[#ffe070]">
-        <span className="font-semibold">{count}</span> AI-generated {label} awaiting review —
+      <p className="text-sm text-chalk">
+        <span className="font-semibold text-ink">{count}</span> AI-generated {label} awaiting review —
         check them below, or handle them all at once.
       </p>
       <div className="flex gap-2">
-        <button
-          onClick={keepAll}
-          className="rounded-lg bg-[#4c7a4f] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#5b8f5e]"
-        >
+        <button onClick={keepAll} className="btn-mini btn-mini-accept !px-3 !py-1.5 !text-sm">
           Keep all
         </button>
-        <button
-          onClick={discardAll}
-          className="rounded-lg bg-lamp px-3 py-1.5 text-sm font-medium text-[#B4231F] ring-1 ring-rule/40 hover:bg-rule/15"
-        >
+        <button onClick={discardAll} className="btn-mini btn-mini-discard !px-3 !py-1.5 !text-sm">
           Discard all
         </button>
       </div>

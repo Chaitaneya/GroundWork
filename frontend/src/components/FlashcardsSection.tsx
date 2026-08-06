@@ -9,6 +9,7 @@ import {
   updateFlashcard,
   type Flashcard,
 } from "../api";
+import Button from "./Button";
 import EmptyState from "./EmptyState";
 import GenerateBar from "./GenerateBar";
 import PendingBanner from "./PendingBanner";
@@ -103,12 +104,7 @@ export default function FlashcardsSection({ topicId }: { topicId: number }) {
       )}
       <ul className="space-y-2">
         {(cards ?? []).map((c) => (
-          <li
-            key={c.id}
-            className={`rounded-lg border bg-lamp px-4 py-3 shadow-sm ${
-              c.pending ? "border-blue/30 bg-blue/5" : "border-edge"
-            }`}
-          >
+          <li key={c.id} className={`card px-4 py-3 ${c.pending ? "!border-blue/30 !bg-blue/5" : ""}`}>
             {editing?.id === c.id ? (
               <form onSubmit={onSaveEdit} className="space-y-2">
                 <textarea
@@ -126,9 +122,9 @@ export default function FlashcardsSection({ topicId }: { topicId: number }) {
                   className="w-full rounded-lg border border-edge px-3 py-1.5 text-sm focus:border-blue/60 focus:outline-none"
                 />
                 <div className="flex gap-2">
-                  <button type="submit" className="rounded-lg bg-blue px-3 py-1.5 text-sm font-medium text-white hover:bg-bluedark">
+                  <Button type="submit" className="!px-3 !py-1.5 !text-[13px]">
                     Save
-                  </button>
+                  </Button>
                   <button type="button" onClick={() => setEditing(null)} className="px-3 py-1.5 text-sm text-dust hover:text-ink">
                     Cancel
                   </button>
@@ -153,28 +149,26 @@ export default function FlashcardsSection({ topicId }: { topicId: number }) {
                   )}
                   {c.pending && (
                     <div className="flex gap-2 pt-1">
-                      <button
-                        onClick={() => onAccept(c.id)}
-                        className="rounded-lg bg-[#4c7a4f] px-3 py-1 text-xs font-semibold text-white hover:bg-[#5b8f5e]"
-                      >
+                      <button onClick={() => onAccept(c.id)} className="btn-mini btn-mini-accept">
                         Accept
                       </button>
-                      <button
-                        onClick={() => onDelete(c.id)}
-                        className="rounded-lg bg-lamp px-3 py-1 text-xs font-medium text-[#B4231F] ring-1 ring-rule/40 hover:bg-rule/15"
-                      >
+                      <button onClick={() => onDelete(c.id)} className="btn-mini btn-mini-discard">
                         Discard
                       </button>
                     </div>
                   )}
                 </div>
-                <div className="flex shrink-0 gap-2">
-                  <button
+                <div className="flex shrink-0 gap-1">
+                  <Button
+                    variant="icon"
                     onClick={() => setEditing({ id: c.id, front: c.front, back: c.back })}
-                    className="text-sm text-dust/80 hover:text-bluedark"
                     title="Edit card"
-                  ><PencilIcon /></button>
-                  <button onClick={() => onDelete(c.id)} className="text-sm text-dust/80 hover:text-[#B4231F]" title="Delete card"><XIcon /></button>
+                  >
+                    <PencilIcon className="h-4 w-4" />
+                  </Button>
+                  <Button variant="icon" danger onClick={() => onDelete(c.id)} title="Delete card">
+                    <XIcon className="h-4 w-4" />
+                  </Button>
                 </div>
               </div>
             )}
@@ -182,7 +176,7 @@ export default function FlashcardsSection({ topicId }: { topicId: number }) {
         ))}
       </ul>
 
-      <form onSubmit={onCreate} className="max-w-xl space-y-3 rounded-xl border border-edge bg-lamp p-5 shadow-sm">
+      <form onSubmit={onCreate} className="card max-w-xl space-y-3 p-5">
         <h4 className="font-semibold text-ink">Add a flashcard</h4>
         <textarea
           required
@@ -203,9 +197,7 @@ export default function FlashcardsSection({ topicId }: { topicId: number }) {
           className="w-full rounded-lg border border-edge px-3 py-2 text-sm focus:border-blue/60 focus:outline-none"
         />
         {error && <p className="text-sm text-[#B4231F]">{error}</p>}
-        <button type="submit" className="rounded-lg bg-blue px-4 py-2 font-medium text-white hover:bg-bluedark">
-          Add card
-        </button>
+        <Button type="submit">Add card</Button>
       </form>
     </div>
   );

@@ -112,7 +112,7 @@ export default function ChatPanel({
   }
 
   return (
-    <section className={`flex min-h-0 flex-col overflow-hidden rounded-2xl border border-edge bg-lamp ${className}`}>
+    <section className={`card flex min-h-0 flex-col overflow-hidden !rounded-2xl ${className}`}>
       <div className="border-b border-edge px-4 py-2.5">
         <p className="text-sm font-medium text-ink">{title}</p>
         <p className="text-xs text-dust/80">{subtitle}</p>
@@ -156,7 +156,7 @@ export default function ChatPanel({
         <button
           type="submit"
           disabled={thinking || !input.trim()}
-          className="rounded-xl bg-blue px-3.5 text-white transition hover:bg-bluedark disabled:opacity-40"
+          className="rounded-xl bg-blue px-3.5 text-white transition-[background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-bluedark active:scale-90 active:duration-75 active:ease-[var(--ease-press)] disabled:opacity-40"
           title="Send"
         >
           <SendIcon />

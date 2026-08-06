@@ -1,4 +1,4 @@
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Link, type LinkProps } from "react-router-dom";
 
 type Variant = "primary" | "quiet" | "danger" | "icon";
@@ -28,7 +28,7 @@ type NativeButtonProps = CommonProps &
 /** The same visual button, but a router Link — for actions that navigate
  *  (e.g. "Open", "Start reviewing") rather than run a handler. */
 type LinkButtonProps = CommonProps &
-  Omit<LinkProps, "className" | "children"> & {
+  Omit<LinkProps, "to" | "className" | "children"> & {
     href: string;
   };
 
@@ -40,33 +40,18 @@ function classes(variant: Variant, danger: boolean | undefined, className: strin
   return [base, dangerTint, className].filter(Boolean).join(" ");
 }
 
-const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonProps>(function Button(
-  { variant = "primary", danger, className, children, href, ...rest },
-  ref,
-) {
+export default function Button({ variant = "primary", danger, className, children, href, ...rest }: ButtonProps) {
   const cls = classes(variant, danger, className);
   if (href !== undefined) {
     return (
-      <Link
-        ref={ref as React.Ref<HTMLAnchorElement>}
-        to={href}
-        className={cls}
-        {...(rest as Omit<LinkProps, "to" | "className">)}
-      >
+      <Link to={href} className={cls} {...(rest as Omit<LinkProps, "to" | "className">)}>
         {children}
       </Link>
     );
   }
   return (
-    <button
-      ref={ref as React.Ref<HTMLButtonElement>}
-      type="button"
-      className={cls}
-      {...(rest as ButtonHTMLAttributes<HTMLButtonElement>)}
-    >
+    <button type="button" className={cls} {...(rest as ButtonHTMLAttributes<HTMLButtonElement>)}>
       {children}
     </button>
   );
-});
-
-export default Button;
+}

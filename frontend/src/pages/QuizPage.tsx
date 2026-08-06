@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { XIcon } from "../components/icons";
 import { Link, useParams } from "react-router-dom";
+import Button from "../components/Button";
+import EmptyState from "../components/EmptyState";
 import SourcesView from "../components/SourcesView";
 import {
   addQuestion,
@@ -88,7 +90,7 @@ function QuestionForm({ quizId, onAdded }: { quizId: number; onAdded: (q: Questi
     "w-full rounded-lg border border-edge px-3 py-2 text-sm focus:border-blue/60 focus:outline-none";
 
   return (
-    <form onSubmit={onSubmit} className="space-y-3 rounded-xl border border-edge bg-lamp p-5 shadow-sm">
+    <form onSubmit={onSubmit} className="card space-y-3 p-5">
       <h4 className="font-semibold text-ink">Add a question</h4>
       <div className="flex gap-2">
         {(["mcq", "true_false", "short_answer"] as const).map((t) => (
@@ -146,9 +148,9 @@ function QuestionForm({ quizId, onAdded }: { quizId: number; onAdded: (q: Questi
 
       <input placeholder="Explanation shown after answering (optional)" value={explanation} onChange={(e) => setExplanation(e.target.value)} className={inputCls} />
       {error && <p className="text-sm text-[#B4231F]">{error}</p>}
-      <button type="submit" className="rounded-lg bg-blue px-4 py-2 text-sm font-medium text-white hover:bg-bluedark">
+      <Button type="submit" className="!text-[13px]">
         Add question
-      </button>
+      </Button>
     </form>
   );
 }
@@ -219,30 +221,13 @@ export default function QuizPage() {
           <div className="flex gap-2">
             {mode === "overview" && (
               <>
-                {quiz.questions.length > 0 && (
-                  <button
-                    onClick={startTaking}
-                    className="rounded-lg bg-blue px-4 py-2 font-medium text-white hover:bg-bluedark"
-                  >
-                    Take quiz
-                  </button>
-                )}
-                <button
-                  onClick={() => setMode("edit")}
-                  className="rounded-lg border border-edge bg-lamp px-4 py-2 font-medium text-chalk hover:bg-[#E4E9F0]"
-                >
+                {quiz.questions.length > 0 && <Button onClick={startTaking}>Take quiz</Button>}
+                <Button variant="quiet" onClick={() => setMode("edit")}>
                   Edit
-                </button>
+                </Button>
               </>
             )}
-            {mode === "edit" && (
-              <button
-                onClick={() => setMode("overview")}
-                className="rounded-lg bg-blue px-4 py-2 font-medium text-white hover:bg-bluedark"
-              >
-                Done editing
-              </button>
-            )}
+            {mode === "edit" && <Button onClick={() => setMode("overview")}>Done editing</Button>}
             {mode === "take" && (
               <button onClick={() => setMode("overview")} className="text-sm text-dust hover:text-ink">
                 Cancel
@@ -250,18 +235,10 @@ export default function QuizPage() {
             )}
             {mode === "result" && (
               <div className="flex gap-2">
-                <button
-                  onClick={startTaking}
-                  className="rounded-lg border border-edge bg-lamp px-4 py-2 font-medium text-chalk hover:bg-[#E4E9F0]"
-                >
+                <Button variant="quiet" onClick={startTaking}>
                   Retake
-                </button>
-                <button
-                  onClick={() => setMode("overview")}
-                  className="rounded-lg bg-blue px-4 py-2 font-medium text-white hover:bg-bluedark"
-                >
-                  Done
-                </button>
+                </Button>
+                <Button onClick={() => setMode("overview")}>Done</Button>
               </div>
             )}
           </div>
@@ -274,32 +251,33 @@ export default function QuizPage() {
       </div>
 
       {quiz.questions.length === 0 && mode !== "edit" && (
-        <p className="rounded-lg border border-dashed border-edge p-6 text-center text-dust">
-          This quiz has no questions yet — hit Edit to add some.
-        </p>
+        <EmptyState message="This quiz has no questions yet — hit Edit to add some." />
       )}
 
       <ol className="space-y-4">
         {quiz.questions.map((q, qi) => {
           const r = resultFor(q.id);
           return (
-            <li key={q.id} className={`rounded-xl border bg-lamp p-5 shadow-sm ${
-              r ? (r.is_correct ? "border-[#1A7F37]/40" : "border-rule/50") : "border-edge"
+            <li key={q.id} className={`card p-5 ${
+              r ? (r.is_correct ? "!border-[#1A7F37]/40" : "!border-rule/50") : ""
             }`}>
               <div className="flex items-start justify-between gap-3">
                 <p className="font-medium text-ink">
                   {qi + 1}. {q.prompt}
                 </p>
                 {mode === "edit" && (
-                  <button
+                  <Button
+                    variant="icon"
+                    danger
                     onClick={async () => {
                       if (!confirm("Delete this question?")) return;
                       await deleteQuestion(q.id);
                       reload();
                     }}
-                    className="text-sm text-dust/80 hover:text-[#B4231F]"
                     title="Delete question"
-                  ><XIcon /></button>
+                  >
+                    <XIcon className="h-4 w-4" />
+                  </Button>
                 )}
               </div>
 
@@ -369,9 +347,9 @@ export default function QuizPage() {
       </ol>
 
       {mode === "take" && (
-        <button onClick={onSubmitAttempt} className="w-full max-w-md rounded-xl bg-blue py-3 font-medium text-white hover:bg-bluedark">
+        <Button onClick={onSubmitAttempt} className="w-full max-w-md !py-3">
           Submit answers
-        </button>
+        </Button>
       )}
 
       {mode === "edit" && <QuestionForm quizId={id} onAdded={() => reload()} />}

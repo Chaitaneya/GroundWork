@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError, changePassword, deleteAccount, updateProfile } from "../api";
 import { useAuth } from "../auth";
+import Button from "../components/Button";
 import PasswordInput from "../components/PasswordInput";
 import { useToast } from "../components/Toast";
 
@@ -78,7 +79,7 @@ export default function SettingsPage() {
     <div className="max-w-xl space-y-8">
       <h2 className="text-xl font-semibold text-ink">Settings</h2>
 
-      <section className="rounded-xl border border-edge bg-lamp p-5 shadow-sm">
+      <section className="card p-5">
         <h3 className="font-semibold text-ink">Profile</h3>
         <p className="mt-0.5 text-xs text-dust/80">{user?.email}</p>
         <form onSubmit={onSaveName} className="mt-4 flex flex-wrap items-end gap-3">
@@ -92,17 +93,13 @@ export default function SettingsPage() {
               className="w-full rounded-lg border border-edge px-3 py-2 focus:border-blue/60 focus:outline-none"
             />
           </label>
-          <button
-            type="submit"
-            disabled={savingName || displayName.trim() === user?.display_name}
-            className="rounded-lg bg-blue px-4 py-2 font-medium text-white hover:bg-bluedark disabled:opacity-50"
-          >
+          <Button type="submit" disabled={savingName || displayName.trim() === user?.display_name}>
             {savingName ? "Saving…" : "Save"}
-          </button>
+          </Button>
         </form>
       </section>
 
-      <section className="rounded-xl border border-edge bg-lamp p-5 shadow-sm">
+      <section className="card p-5">
         <h3 className="font-semibold text-ink">Change password</h3>
         <form onSubmit={onChangePassword} className="mt-4 space-y-3">
           <label className="block">
@@ -117,36 +114,28 @@ export default function SettingsPage() {
             <span className="mb-1 block text-sm font-medium text-chalk">Confirm new password</span>
             <PasswordInput value={confirmPassword} onChange={setConfirmPassword} minLength={8} autoComplete="new-password" />
           </label>
-          <button
-            type="submit"
-            disabled={changingPassword}
-            className="rounded-lg bg-blue px-4 py-2 font-medium text-white hover:bg-bluedark disabled:opacity-50"
-          >
+          <Button type="submit" disabled={changingPassword}>
             {changingPassword ? "Changing…" : "Change password"}
-          </button>
+          </Button>
         </form>
       </section>
 
-      <section className="rounded-xl border border-edge bg-lamp p-5 shadow-sm">
+      <section className="card p-5">
         <h3 className="font-semibold text-ink">Session</h3>
-        <button onClick={signOut} className="btn-quiet mt-4 px-4 py-2 text-sm">
+        <Button variant="quiet" onClick={signOut} className="mt-4 !py-2 !text-sm">
           Sign out
-        </button>
+        </Button>
       </section>
 
-      <section className="rounded-xl border border-rule/30 bg-lamp p-5 shadow-sm">
+      <section className="card !border-rule/30 p-5">
         <h3 className="font-semibold text-[#B4231F]">Danger zone</h3>
         <p className="mt-1 text-sm text-dust">
           Permanently delete your account and everything in it — subjects, topics, documents,
           notes, flashcards, and quizzes. This cannot be undone.
         </p>
-        <button
-          onClick={onDeleteAccount}
-          disabled={deleting}
-          className="mt-4 rounded-lg bg-lamp px-4 py-2 text-sm font-medium text-[#B4231F] ring-1 ring-rule/40 hover:bg-rule/15 disabled:opacity-50"
-        >
+        <Button variant="danger" onClick={onDeleteAccount} disabled={deleting} className="mt-4 !py-2 !text-sm">
           {deleting ? "Deleting…" : "Delete account"}
-        </button>
+        </Button>
       </section>
     </div>
   );

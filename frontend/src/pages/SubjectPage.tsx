@@ -118,10 +118,7 @@ export default function SubjectPage() {
         )}
         <ul className="space-y-2">
           {(topics ?? []).map((t) => (
-            <li
-              key={t.id}
-              className="rounded-lg border border-edge bg-lamp px-4 py-3 shadow-sm"
-            >
+            <li key={t.id} className="card card-interactive px-4 py-3">
               {draft?.id === t.id ? (
                 <form onSubmit={onSaveEdit} className="space-y-2">
                   <input
@@ -139,12 +136,9 @@ export default function SubjectPage() {
                     className="w-full rounded-lg border border-edge px-3 py-1.5 focus:border-blue/60 focus:outline-none"
                   />
                   <div className="flex gap-2">
-                    <button
-                      type="submit"
-                      className="rounded-lg bg-blue px-3 py-1.5 text-sm font-medium text-white hover:bg-bluedark"
-                    >
+                    <Button type="submit" className="!px-3 !py-1.5 !text-[13px]">
                       Save
-                    </button>
+                    </Button>
                     <button
                       type="button"
                       onClick={() => setDraft(null)}
@@ -162,19 +156,17 @@ export default function SubjectPage() {
                       <p className="truncate text-sm text-dust">{t.description}</p>
                     )}
                   </Link>
-                  <div className="ml-3 flex gap-2">
-                    <button
-                      onClick={() =>
-                        setDraft({ id: t.id, name: t.name, description: t.description })
-                      }
-                      className="text-sm text-dust/80 hover:text-bluedark"
+                  <div className="ml-3 flex gap-1">
+                    <Button
+                      variant="icon"
+                      onClick={() => setDraft({ id: t.id, name: t.name, description: t.description })}
                       title="Edit topic"
-                    ><PencilIcon /></button>
-                    <button
-                      onClick={() => onDelete(t.id)}
-                      className="text-sm text-dust/80 hover:text-[#B4231F]"
-                      title="Delete topic"
-                    ><XIcon /></button>
+                    >
+                      <PencilIcon className="h-4 w-4" />
+                    </Button>
+                    <Button variant="icon" danger onClick={() => onDelete(t.id)} title="Delete topic">
+                      <XIcon className="h-4 w-4" />
+                    </Button>
                   </div>
                 </div>
               )}
@@ -185,7 +177,7 @@ export default function SubjectPage() {
 
       <section className="max-w-md">
         <h3 className="mb-4 text-lg font-semibold text-ink">Add a topic</h3>
-        <form onSubmit={onCreate} className="space-y-3 rounded-xl border border-edge bg-lamp p-5 shadow-sm">
+        <form onSubmit={onCreate} className="card space-y-3 p-5">
           <input
             required
             maxLength={200}
@@ -202,12 +194,7 @@ export default function SubjectPage() {
             className="w-full rounded-lg border border-edge px-3 py-2 focus:border-blue/60 focus:outline-none"
           />
           {error && <p className="text-sm text-[#B4231F]">{error}</p>}
-          <button
-            type="submit"
-            className="rounded-lg bg-blue px-4 py-2 font-medium text-white hover:bg-bluedark"
-          >
-            Add topic
-          </button>
+          <Button type="submit">Add topic</Button>
         </form>
       </section>
     </div>

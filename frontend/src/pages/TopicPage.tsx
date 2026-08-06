@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { XIcon } from "../components/icons";
 import { Link, useParams } from "react-router-dom";
+import Button from "../components/Button";
 import ChatPanel from "../components/ChatPanel";
 import EmptyState from "../components/EmptyState";
 import FlashcardsSection from "../components/FlashcardsSection";
@@ -168,10 +169,7 @@ export default function TopicPage() {
       <section className={tab === "Documents" ? "" : "hidden"}>
         <h3 className="mb-4 text-lg font-semibold text-ink">Reading material</h3>
 
-        <form
-          onSubmit={onUpload}
-          className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-edge bg-lamp p-4 shadow-sm"
-        >
+        <form onSubmit={onUpload} className="card mb-4 flex flex-wrap items-center gap-3 p-4">
           <input
             ref={fileInput}
             type="file"
@@ -179,20 +177,13 @@ export default function TopicPage() {
             required
             className="text-sm text-dust file:mr-3 file:rounded-lg file:border-0 file:bg-[#E4E9F0] file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-blue hover:file:bg-[#DDE3EB]"
           />
-          <button
-            type="submit"
-            disabled={uploading}
-            className="rounded-lg bg-blue px-4 py-1.5 text-sm font-medium text-white hover:bg-bluedark disabled:opacity-50"
-          >
+          <Button type="submit" disabled={uploading} className="!py-1.5 !text-[13px]">
             {uploading ? "Uploading…" : "Upload"}
-          </button>
+          </Button>
           <span className="text-xs text-dust/80">PDF, TXT, or MD · max 25 MB</span>
         </form>
 
-        <form
-          onSubmit={onAddVideo}
-          className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-edge bg-lamp p-4 shadow-sm"
-        >
+        <form onSubmit={onAddVideo} className="card mb-4 flex flex-wrap items-center gap-3 p-4">
           <input
             type="url"
             value={videoUrl}
@@ -201,13 +192,9 @@ export default function TopicPage() {
             required
             className="min-w-0 flex-1 rounded-lg border border-edge bg-lamp px-3 py-1.5 text-sm text-ink placeholder:text-dust/70 focus:border-blue/60 focus:outline-none"
           />
-          <button
-            type="submit"
-            disabled={addingVideo}
-            className="rounded-lg bg-blue px-4 py-1.5 text-sm font-medium text-white hover:bg-bluedark disabled:opacity-50"
-          >
+          <Button type="submit" disabled={addingVideo} className="!py-1.5 !text-[13px]">
             {addingVideo ? "Adding…" : "Add video"}
-          </button>
+          </Button>
           <span className="w-full text-xs text-dust/80">
             A YouTube lecture — its transcript joins this topic's material, cited by timestamp.
             Needs captions available.
@@ -218,7 +205,7 @@ export default function TopicPage() {
         {documents === null && (
           <ul className="space-y-2">
             {[0, 1, 2].map((i) => (
-              <li key={i} className="rounded-lg border border-edge bg-lamp px-4 py-3 shadow-sm">
+              <li key={i} className="card px-4 py-3">
                 <Skeleton className="h-4 w-2/3 max-w-xs" />
                 <Skeleton className="mt-2 h-3 w-1/3 max-w-40" />
               </li>
@@ -231,7 +218,7 @@ export default function TopicPage() {
 
         <ul className="space-y-2">
           {(documents ?? []).map((d) => (
-            <li key={d.id} className="rounded-lg border border-edge bg-lamp shadow-sm">
+            <li key={d.id} className="card card-interactive">
               <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 font-medium text-ink">
@@ -265,20 +252,15 @@ export default function TopicPage() {
                     <p className="mt-1 text-sm text-[#B4231F]">{d.error}</p>
                   )}
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1">
                   {d.status === "ready" && (
-                    <Link
-                      to={`/documents/${d.id}`}
-                      className="rounded-lg border border-blue/30 bg-blue/10 px-3 py-1 text-sm font-medium text-blue transition hover:bg-blue/15"
-                    >
+                    <Button href={`/documents/${d.id}`} variant="quiet" className="!px-3 !py-1 !text-[13px]">
                       Open
-                    </Link>
+                    </Button>
                   )}
-                  <button
-                    onClick={() => onDelete(d.id)}
-                    className="text-sm text-dust/80 hover:text-[#B4231F]"
-                    title="Delete document"
-                  ><XIcon /></button>
+                  <Button variant="icon" danger onClick={() => onDelete(d.id)} title="Delete document">
+                    <XIcon className="h-4 w-4" />
+                  </Button>
                 </div>
               </div>
             </li>

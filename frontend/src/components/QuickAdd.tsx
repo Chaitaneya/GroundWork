@@ -216,7 +216,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
           if (e.target === dialogRef.current) close();
         }}
         onCancel={close}
-        className="qa-dialog w-full max-w-md rounded-2xl border border-edge bg-lamp p-0 text-ink backdrop:bg-ink/25 backdrop:backdrop-blur-sm"
+        className="qa-dialog w-full max-w-md rounded-2xl border border-edge bg-lamp p-0 text-ink shadow-[var(--sh-3)] backdrop:bg-ink/25 backdrop:backdrop-blur-sm"
       >
         <form onSubmit={onSubmit} className="flex flex-col">
           <div className="flex items-center justify-between border-b border-edge px-5 py-4">
