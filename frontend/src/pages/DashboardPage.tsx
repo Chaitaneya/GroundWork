@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchDashboard, type Dashboard, type TopicStat } from "../api";
+import Button from "../components/Button";
+import EmptyState from "../components/EmptyState";
+import { PlusIcon } from "../components/icons";
+import { useQuickAdd } from "../components/QuickAdd";
 import Skeleton from "../components/Skeleton";
 
 function DashboardSkeleton() {
@@ -83,6 +87,7 @@ function WeaknessRow({ t }: { t: TopicStat }) {
 }
 
 export default function DashboardPage() {
+  const quickAdd = useQuickAdd();
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -92,6 +97,23 @@ export default function DashboardPage() {
 
   if (error) return <p className="text-[#B4231F]">{error}</p>;
   if (!data) return <DashboardSkeleton />;
+
+  if (data.topics.length === 0) {
+    return (
+      <div className="space-y-8">
+        <h2 className="text-xl font-semibold text-ink">Dashboard</h2>
+        <EmptyState
+          message="Add your first PDF or paste a lecture link — GroundWork turns it into source-cited flashcards, notes, and quizzes."
+          action={
+            <Button onClick={() => quickAdd.open()} className="flex items-center gap-1.5">
+              <PlusIcon className="h-4 w-4" />
+              Add material
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
 
   const ranked = data.topics
     .filter((t) => t.weakness !== null)

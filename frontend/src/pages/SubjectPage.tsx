@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { PencilIcon, XIcon } from "../components/icons";
+import Button from "../components/Button";
+import { PencilIcon, PlusIcon, XIcon } from "../components/icons";
 import { Link, useParams } from "react-router-dom";
 import EmptyState from "../components/EmptyState";
+import { useQuickAdd } from "../components/QuickAdd";
 import { useToast } from "../components/Toast";
 import {
   ApiError,
@@ -25,6 +27,7 @@ export default function SubjectPage() {
   const id = Number(subjectId);
 
   const toast = useToast();
+  const quickAdd = useQuickAdd();
   const [subject, setSubject] = useState<Subject | null>(null);
   const [topics, setTopics] = useState<Topic[] | null>(null);
   const [name, setName] = useState("");
@@ -103,7 +106,15 @@ export default function SubjectPage() {
         <h3 className="mb-4 text-lg font-semibold text-ink">Topics</h3>
         {topics === null && <p className="text-dust">Loading…</p>}
         {topics !== null && topics.length === 0 && (
-          <EmptyState message="No topics yet — this is where your syllabus entries go." />
+          <EmptyState
+            message="No topics yet — this is where your syllabus entries go."
+            action={
+              <Button onClick={() => quickAdd.open({ subjectId: id })} className="flex items-center gap-1.5">
+                <PlusIcon className="h-4 w-4" />
+                Add material
+              </Button>
+            }
+          />
         )}
         <ul className="space-y-2">
           {(topics ?? []).map((t) => (

@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { PencilIcon, XIcon } from "../components/icons";
+import Button from "../components/Button";
+import { PencilIcon, PlusIcon, XIcon } from "../components/icons";
 import { Link } from "react-router-dom";
 import EmptyState from "../components/EmptyState";
+import { useQuickAdd } from "../components/QuickAdd";
 import { useToast } from "../components/Toast";
 import {
   ApiError,
@@ -20,6 +22,7 @@ interface Draft {
 
 export default function SubjectsPage() {
   const toast = useToast();
+  const quickAdd = useQuickAdd();
   const [subjects, setSubjects] = useState<Subject[] | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -83,7 +86,15 @@ export default function SubjectsPage() {
         {subjects === null && !error && <p className="text-dust">Loading…</p>}
         {error && <p className="mb-3 text-sm text-[#B4231F]">{error}</p>}
         {subjects !== null && subjects.length === 0 && (
-          <EmptyState message="No subjects yet — create your first one below." />
+          <EmptyState
+            message="No subjects yet — create your first one below, or drop in a file and we'll set one up for you."
+            action={
+              <Button onClick={() => quickAdd.open()} className="flex items-center gap-1.5">
+                <PlusIcon className="h-4 w-4" />
+                Add material
+              </Button>
+            }
+          />
         )}
         <ul className="grid gap-4 sm:grid-cols-2">
           {(subjects ?? []).map((s) => (
