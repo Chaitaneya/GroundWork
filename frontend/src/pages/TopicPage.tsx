@@ -149,22 +149,29 @@ export default function TopicPage() {
         ))}
       </nav>
 
-      {tab === "Notes" && <NotesSection topicId={id} />}
-      {tab === "Flashcards" && <FlashcardsSection topicId={id} />}
-      {tab === "Quizzes" && <QuizzesSection topicId={id} />}
-      {tab === "Chat" && (
-        <div className="h-[32rem]">
-          <ChatPanel
-            className="h-full"
-            title="Ask this topic"
-            subtitle="Answers draw from every source in this topic — files and videos alike."
-            placeholder="Ask anything about this topic"
-            emptyHint='Try: "What are the key ideas across my sources?" or "How do the video and the reading connect?"'
-            thinkingText="Searching your material…"
-            onSend={(question, history) => chatWithTopic(id, question, history)}
-          />
-        </div>
-      )}
+      {/* Every tab stays mounted once visited — switching away just hides it
+          (matches the Documents section below), so its data fetch runs once
+          per page visit instead of refiring on every tab click. */}
+      <div className={tab === "Notes" ? "" : "hidden"}>
+        <NotesSection topicId={id} />
+      </div>
+      <div className={tab === "Flashcards" ? "" : "hidden"}>
+        <FlashcardsSection topicId={id} />
+      </div>
+      <div className={tab === "Quizzes" ? "" : "hidden"}>
+        <QuizzesSection topicId={id} />
+      </div>
+      <div className={tab === "Chat" ? "h-[32rem]" : "hidden"}>
+        <ChatPanel
+          className="h-full"
+          title="Ask this topic"
+          subtitle="Answers draw from every source in this topic — files and videos alike."
+          placeholder="Ask anything about this topic"
+          emptyHint='Try: "What are the key ideas across my sources?" or "How do the video and the reading connect?"'
+          thinkingText="Searching your material…"
+          onSend={(question, history) => chatWithTopic(id, question, history)}
+        />
+      </div>
 
       <section className={tab === "Documents" ? "" : "hidden"}>
         <h3 className="mb-4 text-lg font-semibold text-ink">Reading material</h3>
