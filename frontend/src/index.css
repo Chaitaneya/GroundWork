@@ -42,6 +42,26 @@
   --color-edge: #d9e0e8;
   --color-blue: #24409a;
   --color-bluedark: #1a3178;
+  --color-bluelight: #3455b8;
+}
+
+/* ------------------------------------------------------------------
+   Elevation + motion tokens — layered, ink-tinted shadows (never flat
+   grey) and two easing curves used everywhere something responds to a
+   press or a hover:
+     --ease-out    critically damped settle — the default for everything.
+                   No bounce: overshoot is reserved for things a user
+                   actually flicks or drags, and nothing here is that.
+     --ease-press  the compress-on-contact curve — fast, so feedback
+                   lands on pointer-down, not after.
+------------------------------------------------------------------- */
+:root {
+  --sh-1: 0 1px 2px rgba(23, 39, 59, 0.06), 0 1px 1px rgba(23, 39, 59, 0.04);
+  --sh-2: 0 2px 5px rgba(23, 39, 59, 0.07), 0 8px 20px rgba(23, 39, 59, 0.07);
+  --sh-3: 0 6px 16px rgba(23, 39, 59, 0.1), 0 20px 40px rgba(23, 39, 59, 0.12);
+  --sh-card: 0 10px 24px rgba(35, 30, 15, 0.1), 0 2px 6px rgba(35, 30, 15, 0.08);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-press: cubic-bezier(0.4, 0, 1, 1);
 }
 
 @layer base {
@@ -86,9 +106,12 @@
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;
   }
-  /* ruled index card (red top rule + faint blue lines) */
+  /* ruled index card (red top rule + faint blue lines) — a warmer,
+     deeper shadow than a plain panel so it reads as card stock sitting
+     above the desk, not a rectangle with a red line. */
   .index-card {
-    @apply rounded-lg border border-edge bg-card text-ink shadow-[0_10px_28px_rgba(23,39,59,0.10)];
+    @apply rounded-lg border border-edge bg-card text-ink;
+    box-shadow: var(--sh-card);
   }
   .ruled {
     background-image:
@@ -99,12 +122,113 @@
   .panel {
     @apply rounded-xl border border-edge bg-lamp shadow-[0_1px_3px_rgba(23,39,59,0.06)];
   }
+  /* primary action — a raised key, not a flat fill: two-stop gradient,
+     an inset top highlight for a little physical sheen, a real shadow
+     that compresses flat on press. No bounce on release — see the
+     --ease-* tokens above. */
   .btn-marker {
-    @apply rounded-lg bg-blue px-4 py-2 font-semibold text-white transition hover:bg-bluedark;
+    @apply rounded-[10px] px-4 py-2.5 text-[14px] font-medium text-white;
+    background: linear-gradient(180deg, var(--color-bluelight), var(--color-blue) 60%, var(--color-bluedark));
+    box-shadow: var(--sh-2), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    transition:
+      transform 150ms var(--ease-out),
+      box-shadow 150ms var(--ease-out),
+      filter 150ms var(--ease-out);
   }
+  .btn-marker:hover {
+    box-shadow: var(--sh-3), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  }
+  .btn-marker:active {
+    transition: transform 60ms var(--ease-press), box-shadow 60ms var(--ease-press);
+    transform: translateY(1px) scale(0.975);
+    box-shadow: var(--sh-1);
+  }
+  .btn-marker:disabled {
+    @apply cursor-not-allowed opacity-50;
+    box-shadow: var(--sh-1);
+  }
+
   .btn-quiet {
-    @apply rounded-lg border border-edge bg-lamp px-4 py-2 font-medium text-chalk transition hover:border-blue/40 hover:text-blue;
+    @apply rounded-[10px] border border-edge bg-lamp px-4 py-2.5 text-[14px] font-medium text-chalk;
+    box-shadow: var(--sh-1);
+    transition:
+      transform 150ms var(--ease-out),
+      box-shadow 150ms var(--ease-out),
+      color 150ms var(--ease-out),
+      border-color 150ms var(--ease-out);
   }
+  .btn-quiet:hover {
+    @apply border-blue/35 text-blue;
+    box-shadow: var(--sh-2);
+  }
+  .btn-quiet:active {
+    transition: transform 60ms var(--ease-press), box-shadow 60ms var(--ease-press);
+    transform: translateY(1px) scale(0.975);
+    box-shadow: none;
+  }
+  .btn-quiet:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+
+  /* destructive rectangular action — delete account, discard all */
+  .btn-danger {
+    @apply rounded-[10px] border px-4 py-2.5 text-[14px] font-medium;
+    color: #b4231f;
+    border-color: rgba(180, 35, 31, 0.32);
+    background: var(--color-lamp);
+    box-shadow: var(--sh-1);
+    transition:
+      transform 150ms var(--ease-out),
+      box-shadow 150ms var(--ease-out),
+      background-color 150ms var(--ease-out);
+  }
+  .btn-danger:hover {
+    background-color: rgba(180, 35, 31, 0.08);
+  }
+  .btn-danger:active {
+    transition: transform 60ms var(--ease-press);
+    transform: translateY(1px) scale(0.975);
+  }
+  .btn-danger:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+
+  /* a small tappable icon — pencil, delete, close */
+  .btn-icon {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-[9px] text-dust;
+    transition:
+      background-color 150ms var(--ease-out),
+      color 150ms var(--ease-out),
+      transform 150ms var(--ease-out);
+  }
+  .btn-icon:hover {
+    @apply bg-blue/8 text-blue;
+  }
+  .btn-icon.danger:hover {
+    @apply text-[#B4231F];
+    background-color: rgba(180, 35, 31, 0.08);
+  }
+  .btn-icon:active {
+    transition: transform 60ms var(--ease-press);
+    transform: scale(0.9);
+  }
+
+  /* a liftable surface — subjects, topics, documents: rest shallow,
+     hover deep + a couple px up, telling you it can be picked up */
+  .card {
+    @apply rounded-[14px] border border-edge bg-lamp;
+    box-shadow: var(--sh-1);
+    transition:
+      box-shadow 220ms var(--ease-out),
+      transform 220ms var(--ease-out),
+      border-color 220ms var(--ease-out);
+  }
+  .card-interactive:hover {
+    @apply border-blue/20;
+    box-shadow: var(--sh-3);
+    transform: translateY(-2px);
+  }
+
   /* blueprint title-block label */
   .label {
     @apply font-mono text-[11px] tracking-[0.14em] text-blue uppercase;

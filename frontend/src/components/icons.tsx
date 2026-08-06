@@ -70,6 +70,14 @@ export function FileIcon({ className = "h-4 w-4" }: P) {
   );
 }
 
+export function PlusIcon({ className = "h-5 w-5" }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
 export function GearIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} className={className}>

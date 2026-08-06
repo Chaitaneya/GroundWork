@@ -1,7 +1,8 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes } from "react-router-dom";
 import { AuthProvider, RequireAuth, useAuth } from "./auth";
-import { BookIcon, GearIcon, HomeIcon, ZapIcon } from "./components/icons";
+import { BookIcon, GearIcon, HomeIcon, PlusIcon, ZapIcon } from "./components/icons";
+import { QuickAddProvider, useQuickAdd } from "./components/QuickAdd";
 import { ToastProvider } from "./components/Toast";
 import Wordmark from "./components/Wordmark";
 
@@ -46,9 +47,25 @@ const NAV_ITEMS = [
 
 function Layout() {
   const { user, signOut } = useAuth();
+  const quickAdd = useQuickAdd();
+
+  // The header is glass over content, not a hard bar — its edge only
+  // sharpens once something is actually passing underneath it.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   return (
     <div className="min-h-screen bg-transparent">
-      <header className="sticky top-0 z-40 border-b border-edge bg-lamp backdrop-blur-xl">
+      <header
+        className={`sticky top-0 z-40 border-b bg-lamp/70 backdrop-blur-xl backdrop-saturate-150 transition-[border-color,box-shadow] duration-200 ${
+          scrolled ? "border-edge shadow-[0_10px_24px_-18px_rgba(23,39,59,0.35)]" : "border-transparent"
+        }`}
+      >
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
           <Link to="/dashboard">
             <Wordmark />
@@ -66,6 +83,13 @@ function Layout() {
                 {n.label}
               </NavLink>
             ))}
+            <button
+              onClick={() => quickAdd.open()}
+              className="btn-marker flex items-center gap-1.5 !py-1.5 !text-[13px]"
+            >
+              <PlusIcon className="h-3.5 w-3.5" />
+              Add
+            </button>
             <Link to="/settings" className="text-dust/80 hover:text-ink" title="Settings">
               {user?.display_name}
             </Link>
@@ -80,7 +104,7 @@ function Layout() {
               Sign out
             </button>
           </div>
-          {/* mobile: settings + sign-out up top */}
+          {/* mobile: settings + sign-out up top (Add lives in the FAB) */}
           <div className="flex items-center gap-4 sm:hidden">
             <Link to="/settings" className="text-dust hover:text-ink" title="Settings">
               <GearIcon className="h-5 w-5" />
@@ -96,6 +120,16 @@ function Layout() {
       <main className="mx-auto max-w-4xl px-4 pt-6 pb-28 sm:py-8">
         <Outlet />
       </main>
+
+      {/* mobile: floating "add" action, independent of the tab bar's own
+          3-column layout — sits just above it */}
+      <button
+        onClick={() => quickAdd.open()}
+        aria-label="Add material"
+        className="btn-marker fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 !rounded-full !p-3.5 sm:hidden"
+      >
+        <PlusIcon className="h-5 w-5" />
+      </button>
 
       {/* mobile bottom tab bar */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-edge bg-lamp backdrop-blur-xl sm:hidden">
@@ -134,7 +168,9 @@ export default function App() {
               <Route
                 element={
                   <RequireAuth>
-                    <Layout />
+                    <QuickAddProvider>
+                      <Layout />
+                    </QuickAddProvider>
                   </RequireAuth>
                 }
               >
