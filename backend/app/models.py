@@ -22,7 +22,12 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
-    password_hash: Mapped[str] = mapped_column(String(255))
+    # NULL for accounts created via Google sign-in — there's no password to
+    # hash. auth_provider says which login path is valid for this account.
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    auth_provider: Mapped[str] = mapped_column(
+        String(20), default="password", server_default="password"
+    )
     display_name: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -30,6 +35,23 @@ class User(Base):
 
     subjects: Mapped[list["Subject"]] = relationship(
         back_populates="owner", cascade="all, delete-orphan"
+    )
+
+
+class PasswordResetToken(Base):
+    """A single-use, short-lived reset link. Stores only the token's hash —
+    the raw token (mailed to the user) is never persisted, same principle
+    as a password hash. Deleted on use rather than flagged 'used', so a
+    lookup by hash alone is proof the link hasn't already been redeemed."""
+
+    __tablename__ = "password_reset_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
     )
 
 
@@ -74,8 +96,9 @@ class Topic(Base):
 
 
 class Document(Base):
-    """An uploaded reading-material file: extracted text lives in chunks,
-    and the original bytes are kept for the in-app viewer."""
+    """A piece of reading material: an uploaded file, or a YouTube video's
+    transcript. Extracted text lives in chunks either way; uploads also keep
+    their original bytes for the in-app viewer."""
 
     __tablename__ = "documents"
 
@@ -91,6 +114,14 @@ class Document(Base):
     # Original upload, kept for the in-app document viewer. NULL on docs
     # uploaded before this column existed.
     file_data: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    # 'pdf' | 'text' | 'youtube' — how to read this document AND its chunks.
+    # For 'youtube', a chunk's page_number is a start-second, not a page.
+    # server_default backfills the rows that predate this column.
+    source_type: Mapped[str] = mapped_column(
+        String(10), default="pdf", server_default="pdf"
+    )
+    # YouTube only: the video URL, so the UI can deep-link to a timestamp.
+    source_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -263,12 +294,25 @@ class DocumentChunk(Base):
         ForeignKey("documents.id", ondelete="CASCADE"), index=True
     )
     chunk_index: Mapped[int] = mapped_column()
+    # A page number for files; a start-second for video transcripts. Which one
+    # it is depends on the parent document's source_type.
     page_number: Mapped[int] = mapped_column()
     content: Mapped[str] = mapped_column(Text)
     # 768-dim Gemini embedding; NULL until embedded (backfilled lazily).
     embedding = mapped_column(Vector(768), nullable=True)
 
     document: Mapped[Document] = relationship(back_populates="chunks")
+
+    # Mirrored from the parent so a chunk can be rendered (page vs timestamp)
+    # without every caller joining back to documents. Pydantic's
+    # from_attributes reads these like columns.
+    @property
+    def source_type(self) -> str:
+        return self.document.source_type
+
+    @property
+    def source_url(self) -> str | None:
+        return self.document.source_url
 
 
 # ---------- AI traceability ----------

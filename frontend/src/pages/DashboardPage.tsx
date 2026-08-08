@@ -1,6 +1,56 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchDashboard, type Dashboard, type TopicStat } from "../api";
+import Button from "../components/Button";
+import EmptyState from "../components/EmptyState";
+import { PlusIcon } from "../components/icons";
+import { useQuickAdd } from "../components/QuickAdd";
+import Skeleton from "../components/Skeleton";
+
+function DashboardSkeleton() {
+  return (
+    <div className="space-y-8">
+      <Skeleton className="h-6 w-32" />
+      <div className="grid gap-4 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="rounded-xl border border-edge bg-lamp p-5 shadow-sm">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="mt-2 h-8 w-16" />
+          </div>
+        ))}
+      </div>
+      <div className="rounded-xl border border-edge bg-lamp p-5 shadow-sm">
+        <Skeleton className="h-4 w-40" />
+        <div className="mt-4 space-y-4">
+          {[0, 1, 2].map((i) => (
+            <div key={i}>
+              <Skeleton className="h-4 w-full max-w-xs" />
+              <Skeleton className="mt-2 h-2.5 w-full" />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-xl border border-edge bg-lamp p-5 shadow-sm">
+          <Skeleton className="h-4 w-48" />
+          <div className="mt-4 flex h-32 items-end gap-2">
+            {[40, 70, 30, 90, 50, 20, 60].map((h, i) => (
+              <Skeleton key={i} className="w-full" style={{ height: `${h}%` }} />
+            ))}
+          </div>
+        </div>
+        <div className="rounded-xl border border-edge bg-lamp p-5 shadow-sm">
+          <Skeleton className="h-4 w-40" />
+          <div className="mt-4 space-y-3">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-4 w-full" />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function StatTile({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -37,6 +87,7 @@ function WeaknessRow({ t }: { t: TopicStat }) {
 }
 
 export default function DashboardPage() {
+  const quickAdd = useQuickAdd();
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,7 +96,24 @@ export default function DashboardPage() {
   }, []);
 
   if (error) return <p className="text-[#B4231F]">{error}</p>;
-  if (!data) return <p className="text-dust">Loading your dashboard…</p>;
+  if (!data) return <DashboardSkeleton />;
+
+  if (data.topics.length === 0) {
+    return (
+      <div className="space-y-8">
+        <h2 className="text-xl font-semibold text-ink">Dashboard</h2>
+        <EmptyState
+          message="Add your first PDF or paste a lecture link — GroundWork turns it into source-cited flashcards, notes, and quizzes."
+          action={
+            <Button onClick={() => quickAdd.open()} className="flex items-center gap-1.5">
+              <PlusIcon className="h-4 w-4" />
+              Add material
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
 
   const ranked = data.topics
     .filter((t) => t.weakness !== null)

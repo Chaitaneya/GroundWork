@@ -7,6 +7,7 @@ import {
   type GenerationKind,
   type QuizDifficulty,
 } from "../api";
+import Button from "./Button";
 
 const KIND_LABEL: Record<GenerationKind, string> = {
   notes: "notes",
@@ -93,13 +94,9 @@ export default function GenerateBar({
   return (
     <div className="rounded-xl border border-blue/20 bg-blue/10 p-4">
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          onClick={onGenerate}
-          disabled={active}
-          className="rounded-lg bg-blue px-4 py-2 text-sm font-medium text-white hover:bg-bluedark disabled:opacity-50"
-        >
+        <Button onClick={onGenerate} disabled={active} className="!py-2 !text-[13px]">
           {active ? "Generating…" : `Generate ${KIND_LABEL[kind]} from documents`}
-        </button>
+        </Button>
         {kind === "quiz" && !active && (
           <select
             value={difficulty}
@@ -122,10 +119,12 @@ export default function GenerateBar({
       {active && (
         <div className="mt-3">
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E4E9F0]">
-            <div className="h-full w-1/3 animate-[slide_1.2s_ease-in-out_infinite] rounded-full bg-blue" />
+            <div className="h-full w-1/3 animate-[slide_1.2s_ease-in-out_infinite] rounded-full bg-blue will-change-transform" />
           </div>
           <p className="mt-2 text-sm text-blue">{stage}</p>
-          <style>{`@keyframes slide { 0% { margin-left: -33% } 100% { margin-left: 100% } }`}</style>
+          {/* transform, not margin-left — margin animates layout every frame
+              (visibly janky); transform is GPU-composited and stays smooth. */}
+          <style>{`@keyframes slide { 0% { transform: translateX(-100%) } 100% { transform: translateX(400%) } }`}</style>
         </div>
       )}
 

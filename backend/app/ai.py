@@ -160,9 +160,19 @@ class GenQuiz(BaseModel):
 # ---------- prompts ----------
 
 
+def locator(chunk: DocumentChunk) -> str:
+    """Where a chunk came from, in the units its source actually uses: a page
+    for files, a timestamp for video transcripts (whose page_number is a
+    start-second). Without this the model is told a video passage is on
+    "page 372" and dutifully cites pages that don't exist."""
+    if chunk.source_type == "youtube":
+        return f"timestamp {chunk.page_number // 60}:{chunk.page_number % 60:02d}"
+    return f"page {chunk.page_number}"
+
+
 def build_context(chunks: list[DocumentChunk]) -> str:
     return "\n\n".join(
-        f"[chunk {c.id}] (page {c.page_number})\n{c.content}" for c in chunks
+        f"[chunk {c.id}] ({locator(c)})\n{c.content}" for c in chunks
     )
 
 
@@ -271,15 +281,22 @@ def answer_about_document(
     history: list[tuple[str, str]],  # (role, content), oldest first
     chunks: list[DocumentChunk],
 ) -> ChatReply:
-    """Answer a question about one document, grounded in its chunks."""
+    """Answer a question grounded strictly in the given chunks.
+
+    Deliberately agnostic about how many sources the chunks came from — one
+    document's chat passes chunks from that document alone, topic chat passes
+    chunks pooled across every source in the topic. Same grounding, same
+    citation contract, either way.
+    """
     context = build_context(chunks)
     convo = "\n".join(f"{role.upper()}: {content}" for role, content in history[-8:])
-    prompt = f"""You are a study assistant answering questions about ONE document the
-student uploaded. Use ONLY the document excerpts below. If the answer is not in
-them, say so plainly — do not invent anything. Keep answers concise and clear.
-Cite the chunk ids you used in source_chunk_ids (integers from the [chunk N] labels).
+    prompt = f"""You are a study assistant answering questions using the student's own
+study material — one or more documents and video transcripts they added. Use
+ONLY the excerpts below. If the answer is not in them, say so plainly — do not
+invent anything. Keep answers concise and clear. Cite the chunk ids you used in
+source_chunk_ids (integers from the [chunk N] labels).
 
-DOCUMENT EXCERPTS:
+STUDY MATERIAL:
 {context}
 
 {"CONVERSATION SO FAR:" + chr(10) + convo if convo else ""}

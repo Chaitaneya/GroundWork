@@ -1,12 +1,20 @@
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response, UploadFile, status
 from sqlalchemy import func, select
 
 from .. import ai
 from ..db import SessionLocal, get_engine
 from ..deps import CurrentUser, DbSession
-from ..ingestion import ExtractionError, ingest_file
+from ..ingestion import ExtractionError, ingest_file, ingest_youtube, youtube_id, youtube_title
 from ..models import Document, DocumentChunk, Subject, Topic
-from ..schemas import ChatRequest, ChatResponse, ChatSource, ChunkOut, DocumentOut
+from ..ratelimit import limiter
+from ..schemas import (
+    ChatRequest,
+    ChatResponse,
+    ChatSource,
+    ChunkOut,
+    DocumentOut,
+    YouTubeRequest,
+)
 from .topics import get_owned_topic
 
 router = APIRouter(prefix="/api", tags=["documents"])
@@ -62,6 +70,83 @@ def process_document(document_id: int, filename: str, data: bytes) -> None:
         db.commit()
 
 
+def process_youtube(document_id: int, url: str) -> None:
+    """The video twin of process_document: fetch the transcript, chunk it, and
+    land the document in 'ready' or 'failed' — never stuck in 'processing'.
+
+    Chunks carry a start-second in page_number; the parent's source_type is
+    what tells everything downstream to read it as a timestamp.
+    """
+    with SessionLocal(bind=get_engine()) as db:
+        document = db.get(Document, document_id)
+        if document is None:  # deleted while we were queued
+            return
+        try:
+            video_id, chunks = ingest_youtube(url)
+            for chunk in chunks:
+                db.add(
+                    DocumentChunk(
+                        document_id=document_id,
+                        chunk_index=chunk.index,
+                        page_number=chunk.page_number,
+                        content=chunk.content,
+                    )
+                )
+            # A transcript has no pages; the segment count is the honest
+            # equivalent and is what the UI already knows how to show.
+            document.page_count = len(chunks)
+            title = youtube_title(video_id)
+            if title:
+                document.title = title
+            document.status = "ready"
+            document.error = None
+        except ExtractionError as exc:
+            document.status = "failed"
+            document.error = str(exc)[:500]
+        except Exception as exc:  # unexpected bug — still don't strand the doc
+            document.status = "failed"
+            document.error = f"Unexpected processing error: {exc}"[:500]
+        db.commit()
+
+
+@router.post(
+    "/topics/{topic_id}/youtube",
+    response_model=DocumentOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_youtube(
+    topic_id: int,
+    body: YouTubeRequest,
+    background_tasks: BackgroundTasks,
+    user: CurrentUser,
+    db: DbSession,
+):
+    """Add a YouTube video as reading material for a topic."""
+    get_owned_topic(db, user.id, topic_id)
+    # Validate the URL before creating a row — a typo should be a 400, not a
+    # document that shows up in the list only to fail a second later.
+    try:
+        video_id = youtube_id(body.url)
+    except ExtractionError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc))
+
+    document = Document(
+        topic_id=topic_id,
+        title=f"YouTube: {video_id}",  # replaced with the real title once fetched
+        original_filename=body.url[:255],
+        status="processing",
+        source_type="youtube",
+        source_url=body.url[:500],
+    )
+    db.add(document)
+    db.commit()
+
+    # Same shape as upload: respond now, fetch the transcript after. The
+    # client's existing status polling covers it.
+    background_tasks.add_task(process_youtube, document.id, body.url)
+    return document
+
+
 @router.post(
     "/topics/{topic_id}/documents",
     response_model=DocumentOut,
@@ -95,6 +180,7 @@ def upload_document(
         original_filename=filename[:255],
         status="processing",
         file_data=data,  # kept for the in-app viewer
+        source_type="pdf" if filename.lower().endswith(".pdf") else "text",
     )
     db.add(document)
     db.commit()
@@ -145,6 +231,11 @@ def list_chunks(document_id: int, user: CurrentUser, db: DbSession):
 @router.get("/documents/{document_id}/file")
 def get_document_file(document_id: int, user: CurrentUser, db: DbSession):
     document = get_owned_document(db, user.id, document_id)
+    if document.source_type == "youtube":
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            "This source is a video — it plays from YouTube, there's no stored file.",
+        )
     if document.file_data is None:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
@@ -160,8 +251,9 @@ def get_document_file(document_id: int, user: CurrentUser, db: DbSession):
 
 
 @router.post("/documents/{document_id}/chat", response_model=ChatResponse)
+@limiter.limit("30/hour")  # keyed by user — see ratelimit.py
 def chat_with_document(
-    document_id: int, body: ChatRequest, user: CurrentUser, db: DbSession
+    request: Request, document_id: int, body: ChatRequest, user: CurrentUser, db: DbSession
 ):
     """Grounded Q&A over one document: retrieve its most relevant chunks for
     the question, answer strictly from them, return the cited passages."""
@@ -193,8 +285,56 @@ def chat_with_document(
 
     by_id = {c.id: c for c in chunks}
     sources = [
-        ChatSource(page_number=by_id[cid].page_number, snippet=by_id[cid].content[:300])
+        ChatSource(
+            page_number=by_id[cid].page_number,
+            snippet=by_id[cid].content[:300],
+            source_type=by_id[cid].source_type,
+            source_url=by_id[cid].source_url,
+        )
         for cid in dict.fromkeys(reply.source_chunk_ids)  # dedupe, keep order
+        if cid in by_id
+    ]
+    return ChatResponse(answer=reply.answer, sources=sources)
+
+
+@router.post("/topics/{topic_id}/chat", response_model=ChatResponse)
+@limiter.limit("30/hour")  # keyed by user — see ratelimit.py
+def chat_with_topic(request: Request, topic_id: int, body: ChatRequest, user: CurrentUser, db: DbSession):
+    """Grounded Q&A across EVERY source in a topic — PDFs and video transcripts
+    pooled together. Same shape as document chat, wider retrieval."""
+    get_owned_topic(db, user.id, topic_id)
+
+    try:
+        ai.ensure_chunk_embeddings(db, topic_id)
+        query_vector = ai.embed_query(body.question)
+        chunks = list(
+            db.scalars(
+                select(DocumentChunk)
+                .join(Document)
+                .where(Document.topic_id == topic_id, DocumentChunk.embedding.is_not(None))
+                .order_by(DocumentChunk.embedding.cosine_distance(query_vector))
+                .limit(8)
+            ).all()
+        )
+        if not chunks:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST, "No indexed text in this topic yet"
+            )
+        reply = ai.answer_about_document(
+            body.question, [(t.role, t.content) for t in body.history], chunks
+        )
+    except ai.AIConfigError as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
+
+    by_id = {c.id: c for c in chunks}
+    sources = [
+        ChatSource(
+            page_number=by_id[cid].page_number,
+            snippet=by_id[cid].content[:300],
+            source_type=by_id[cid].source_type,
+            source_url=by_id[cid].source_url,
+        )
+        for cid in dict.fromkeys(reply.source_chunk_ids)
         if cid in by_id
     ]
     return ChatResponse(answer=reply.answer, sources=sources)

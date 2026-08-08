@@ -71,6 +71,7 @@ export interface User {
   id: number;
   email: string;
   display_name: string;
+  auth_provider: "password" | "google";
 }
 
 export interface Subject {
@@ -90,23 +91,33 @@ export interface Topic {
   created_at: string;
 }
 
+export type SourceType = "pdf" | "text" | "youtube";
+
 export interface Document {
   id: number;
   topic_id: number;
   title: string;
   original_filename: string;
   status: "processing" | "ready" | "failed";
+  /** Pages for files; transcript segments for videos. */
   page_count: number;
   error: string | null;
   created_at: string;
   chunk_count: number;
+  source_type: SourceType;
+  /** The video URL, on youtube sources only. */
+  source_url: string | null;
 }
 
 export interface Chunk {
   id: number;
   chunk_index: number;
+  /** A page number for files, a start-second for video transcripts —
+   *  source_type says which. Format it with locatorLabel(). */
   page_number: number;
   content: string;
+  source_type: SourceType;
+  source_url: string | null;
 }
 
 export interface HealthResponse {
@@ -143,6 +154,28 @@ export async function login(email: string, password: string): Promise<void> {
 
 export const fetchMe = () => request<User>("/api/auth/me");
 
+export async function loginWithGoogle(credential: string): Promise<void> {
+  const data = await postJson<{ access_token: string }>("/api/auth/google", { credential });
+  setToken(data.access_token);
+}
+
+export const updateProfile = (displayName: string) =>
+  patchJson<User>("/api/auth/me", { display_name: displayName });
+
+export const changePassword = (currentPassword: string, newPassword: string) =>
+  postJson<void>("/api/auth/change-password", {
+    current_password: currentPassword,
+    new_password: newPassword,
+  });
+
+export const deleteAccount = () => request<void>("/api/auth/me", { method: "DELETE" });
+
+export const forgotPassword = (email: string) =>
+  postJson<void>("/api/auth/forgot-password", { email });
+
+export const resetPassword = (token: string, newPassword: string) =>
+  postJson<void>("/api/auth/reset-password", { token, new_password: newPassword });
+
 // ---------- subjects & topics ----------
 
 export const listSubjects = () => request<Subject[]>("/api/subjects");
@@ -177,6 +210,12 @@ export function uploadDocument(topicId: number, file: File): Promise<Document> {
   });
 }
 
+/** Add a YouTube video as a source. Returns immediately with
+ *  status "processing" — the transcript is fetched in the background, exactly
+ *  like an upload. */
+export const addYouTube = (topicId: number, url: string) =>
+  postJson<Document>(`/api/topics/${topicId}/youtube`, { url });
+
 export const listDocuments = (topicId: number) =>
   request<Document[]>(`/api/topics/${topicId}/documents`);
 export const getDocument = (id: number) => request<Document>(`/api/documents/${id}`);
@@ -191,8 +230,11 @@ export async function fetchDocumentFileUrl(id: number): Promise<string> {
 }
 
 export interface ChatSource {
+  /** A page number for files, a start-second for video transcripts. */
   page_number: number;
   snippet: string;
+  source_type: SourceType;
+  source_url: string | null;
 }
 
 export interface ChatReply {
@@ -205,6 +247,14 @@ export const chatWithDocument = (
   question: string,
   history: { role: "user" | "assistant"; content: string }[],
 ) => postJson<ChatReply>(`/api/documents/${id}/chat`, { question, history });
+
+/** Same shape as document chat, but retrieval spans every source (PDFs and
+ *  videos) added to the topic. */
+export const chatWithTopic = (
+  topicId: number,
+  question: string,
+  history: { role: "user" | "assistant"; content: string }[],
+) => postJson<ChatReply>(`/api/topics/${topicId}/chat`, { question, history });
 export const deleteDocument = (id: number) =>
   request<void>(`/api/documents/${id}`, { method: "DELETE" });
 export const listDocumentChunks = (documentId: number) =>
@@ -218,7 +268,6 @@ export interface Note {
   title: string;
   content_md: string;
   origin: "manual" | "ai";
-  pending: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -244,7 +293,6 @@ export interface Flashcard {
   lapses: number;
   due_at: string;
   suspended: boolean;
-  pending: boolean;
   created_at: string;
 }
 
@@ -289,7 +337,6 @@ export interface Quiz {
   topic_id: number;
   title: string;
   origin: string;
-  pending: boolean;
   created_at: string;
   question_count: number;
 }
@@ -366,18 +413,6 @@ export const startGeneration = (
 ) => postJson<GenerationJob>(`/api/topics/${topicId}/generate`, { kind, count, difficulty });
 export const listGenerationJobs = (topicId: number) =>
   request<GenerationJob[]>(`/api/topics/${topicId}/generation-jobs`);
-
-export const acceptAllPending = (topicId: number, kind: GenerationKind) =>
-  postJson<void>(`/api/topics/${topicId}/pending/accept-all`, { kind });
-export const discardAllPending = (topicId: number, kind: GenerationKind) =>
-  postJson<void>(`/api/topics/${topicId}/pending/discard-all`, { kind });
-
-export const acceptFlashcard = (id: number) =>
-  request<void>(`/api/flashcards/${id}/accept`, { method: "POST" });
-export const acceptNote = (id: number) =>
-  request<void>(`/api/notes/${id}/accept`, { method: "POST" });
-export const acceptQuiz = (id: number) =>
-  request<void>(`/api/quizzes/${id}/accept`, { method: "POST" });
 
 export const fetchFlashcardSources = (id: number) =>
   request<Chunk[]>(`/api/flashcards/${id}/sources`);

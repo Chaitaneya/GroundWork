@@ -1,13 +1,17 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes } from "react-router-dom";
 import { AuthProvider, RequireAuth, useAuth } from "./auth";
-import { BookIcon, HomeIcon, ZapIcon } from "./components/icons";
+import { BookIcon, GearIcon, HomeIcon, LogOutIcon, PlusIcon, ZapIcon } from "./components/icons";
+import { QuickAddProvider, useQuickAdd } from "./components/QuickAdd";
+import { ToastProvider } from "./components/Toast";
 import Wordmark from "./components/Wordmark";
 
 // Route-level code splitting: each page loads only when visited.
 const LandingPage = lazy(() => import("./pages/LandingPage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const RegisterPage = lazy(() => import("./pages/RegisterPage"));
+const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
 const StatusPage = lazy(() => import("./pages/StatusPage"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const SubjectsPage = lazy(() => import("./pages/SubjectsPage"));
@@ -16,6 +20,7 @@ const TopicPage = lazy(() => import("./pages/TopicPage"));
 const QuizPage = lazy(() => import("./pages/QuizPage"));
 const ReviewPage = lazy(() => import("./pages/ReviewPage"));
 const DocumentPage = lazy(() => import("./pages/DocumentPage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 
 function NotFoundPage() {
   return (
@@ -43,46 +48,98 @@ const NAV_ITEMS = [
 ];
 
 function Layout() {
-  const { user, signOut } = useAuth();
+  const { signOut } = useAuth();
+  const quickAdd = useQuickAdd();
+
+  // The header is glass over content, not a hard bar — its edge only
+  // sharpens once something is actually passing underneath it.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   return (
     <div className="min-h-screen bg-transparent">
-      <header className="sticky top-0 z-40 border-b border-edge bg-lamp backdrop-blur-xl">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
+      <header
+        className={`sticky top-0 z-40 border-b bg-lamp/70 backdrop-blur-xl backdrop-saturate-150 transition-[border-color,box-shadow] duration-200 ${
+          scrolled ? "border-edge shadow-[0_10px_24px_-18px_rgba(23,39,59,0.35)]" : "border-transparent"
+        }`}
+      >
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
           <Link to="/dashboard">
             <Wordmark />
           </Link>
-          {/* desktop inline nav */}
-          <div className="hidden items-center gap-5 text-sm sm:flex">
-            {NAV_ITEMS.map((n) => (
-              <NavLink
-                key={n.to}
-                to={n.to}
-                className={({ isActive }) =>
-                  `font-medium transition ${isActive ? "text-blue" : "text-dust hover:text-ink"}`
-                }
+          {/* desktop: navigation and account actions read as two distinct
+              groups (a divider between them), not one flat row of seven
+              things — each item now appears exactly once. */}
+          <div className="hidden items-center text-sm sm:flex">
+            <nav className="flex items-center gap-5">
+              {NAV_ITEMS.map((n) => (
+                <NavLink
+                  key={n.to}
+                  to={n.to}
+                  className={({ isActive }) =>
+                    `font-medium transition ${isActive ? "text-blue" : "text-dust hover:text-ink"}`
+                  }
+                >
+                  {n.label}
+                </NavLink>
+              ))}
+            </nav>
+            <div className="mx-4 h-5 w-px bg-edge" />
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => quickAdd.open()}
+                className="btn-marker mr-2 flex items-center gap-1.5 !py-1.5 !text-[13px]"
               >
-                {n.label}
+                <PlusIcon className="h-3.5 w-3.5" />
+                Add
+              </button>
+              <NavLink
+                to="/settings"
+                className={({ isActive }) => `btn-icon ${isActive ? "text-blue" : ""}`}
+                title="Settings"
+              >
+                <GearIcon className="h-4 w-4" />
               </NavLink>
-            ))}
-            <span className="text-dust/80">{user?.display_name}</span>
-            <button onClick={signOut} className="text-dust/80 hover:text-ink">
-              Sign out
+              <button onClick={signOut} className="btn-icon" title="Sign out">
+                <LogOutIcon className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+          {/* mobile: settings + sign-out up top (Add lives in the FAB) */}
+          <div className="flex items-center gap-1 sm:hidden">
+            <NavLink
+              to="/settings"
+              className={({ isActive }) => `btn-icon ${isActive ? "text-blue" : ""}`}
+              title="Settings"
+            >
+              <GearIcon className="h-5 w-5" />
+            </NavLink>
+            <button onClick={signOut} className="btn-icon" title="Sign out">
+              <LogOutIcon className="h-5 w-5" />
             </button>
           </div>
-          {/* mobile: just a sign-out affordance up top */}
-          <button
-            onClick={signOut}
-            className="text-sm font-medium text-dust hover:text-ink sm:hidden"
-          >
-            Sign out
-          </button>
         </div>
       </header>
 
       {/* extra bottom padding on mobile so the tab bar never covers content */}
-      <main className="mx-auto max-w-4xl px-4 pt-6 pb-28 sm:py-8">
+      <main className="mx-auto max-w-7xl px-4 pt-6 pb-28 sm:px-6 sm:py-8">
         <Outlet />
       </main>
+
+      {/* mobile: floating "add" action, independent of the tab bar's own
+          3-column layout — sits just above it */}
+      <button
+        onClick={() => quickAdd.open()}
+        aria-label="Add material"
+        className="btn-marker fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 !rounded-full !p-3.5 sm:hidden"
+      >
+        <PlusIcon className="h-5 w-5" />
+      </button>
 
       {/* mobile bottom tab bar */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-edge bg-lamp backdrop-blur-xl sm:hidden">
@@ -109,33 +166,40 @@ function Layout() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Suspense fallback={<div className="p-8 text-sm text-dust/80">Loading…</div>}>
-          <Routes>
-            <Route path="/" element={<HomeGate />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/status" element={<StatusPage />} />
-            <Route
-              element={
-                <RequireAuth>
-                  <Layout />
-                </RequireAuth>
-              }
-            >
-              <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/subjects" element={<SubjectsPage />} />
-              <Route path="/subjects/:subjectId" element={<SubjectPage />} />
-              <Route path="/topics/:topicId" element={<TopicPage />} />
-              <Route path="/quizzes/:quizId" element={<QuizPage />} />
-              <Route path="/review" element={<ReviewPage />} />
-              <Route path="/documents/:documentId" element={<DocumentPage />} />
-            </Route>
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </Suspense>
-      </BrowserRouter>
-    </AuthProvider>
+    <ToastProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <Suspense fallback={<div className="p-8 text-sm text-dust/80">Loading…</div>}>
+            <Routes>
+              <Route path="/" element={<HomeGate />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/status" element={<StatusPage />} />
+              <Route
+                element={
+                  <RequireAuth>
+                    <QuickAddProvider>
+                      <Layout />
+                    </QuickAddProvider>
+                  </RequireAuth>
+                }
+              >
+                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/subjects" element={<SubjectsPage />} />
+                <Route path="/subjects/:subjectId" element={<SubjectPage />} />
+                <Route path="/topics/:topicId" element={<TopicPage />} />
+                <Route path="/quizzes/:quizId" element={<QuizPage />} />
+                <Route path="/review" element={<ReviewPage />} />
+                <Route path="/documents/:documentId" element={<DocumentPage />} />
+                <Route path="/settings" element={<SettingsPage />} />
+              </Route>
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Suspense>
+        </BrowserRouter>
+      </AuthProvider>
+    </ToastProvider>
   );
 }

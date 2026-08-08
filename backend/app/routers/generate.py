@@ -1,22 +1,13 @@
-from fastapi import APIRouter, BackgroundTasks, HTTPException, status
-from sqlalchemy import delete, select, update
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
+from sqlalchemy import select
 
 from ..deps import CurrentUser, DbSession
 from ..generation import run_generation_job
-from ..models import (
-    DocumentChunk,
-    Flashcard,
-    FlashcardSource,
-    GenerationJob,
-    Note,
-    NoteSource,
-    QuestionSource,
-    Quiz,
-)
-from ..schemas import ChunkOut, GenerateRequest, GenerationJobOut, PendingBulkRequest
+from ..models import DocumentChunk, FlashcardSource, GenerationJob, NoteSource, QuestionSource
+from ..ratelimit import limiter
+from ..schemas import ChunkOut, GenerateRequest, GenerationJobOut
 from .flashcards import get_owned_flashcard
 from .notes import get_owned_note
-from .quizzes import get_owned_quiz
 from .topics import get_owned_topic
 
 router = APIRouter(prefix="/api", tags=["ai"])
@@ -27,7 +18,12 @@ router = APIRouter(prefix="/api", tags=["ai"])
     response_model=GenerationJobOut,
     status_code=status.HTTP_202_ACCEPTED,
 )
+# Keyed by user (see ratelimit.py), not IP — this is what actually protects
+# the Gemini quota (a shared, limited resource) from one account burning
+# through it, regardless of which network they're on.
+@limiter.limit("20/hour")
 def start_generation(
+    request: Request,
     topic_id: int,
     body: GenerateRequest,
     background_tasks: BackgroundTasks,
@@ -62,57 +58,6 @@ def list_generation_jobs(topic_id: int, user: CurrentUser, db: DbSession):
         .order_by(GenerationJob.created_at.desc())
         .limit(10)
     ).all()
-
-
-# ---------- accept pending AI items ----------
-# Accept = pending -> False. Discard = the existing DELETE endpoints.
-
-_PENDING_MODELS = {"flashcards": Flashcard, "notes": Note, "quiz": Quiz}
-
-
-@router.post("/topics/{topic_id}/pending/accept-all", status_code=status.HTTP_204_NO_CONTENT)
-def accept_all_pending(
-    topic_id: int, body: PendingBulkRequest, user: CurrentUser, db: DbSession
-):
-    get_owned_topic(db, user.id, topic_id)
-    model = _PENDING_MODELS[body.kind]
-    db.execute(
-        update(model)
-        .where(model.topic_id == topic_id, model.pending.is_(True))
-        .values(pending=False)
-    )
-    db.commit()
-
-
-@router.post("/topics/{topic_id}/pending/discard-all", status_code=status.HTTP_204_NO_CONTENT)
-def discard_all_pending(
-    topic_id: int, body: PendingBulkRequest, user: CurrentUser, db: DbSession
-):
-    get_owned_topic(db, user.id, topic_id)
-    model = _PENDING_MODELS[body.kind]
-    db.execute(delete(model).where(model.topic_id == topic_id, model.pending.is_(True)))
-    db.commit()
-
-
-@router.post("/flashcards/{flashcard_id}/accept", status_code=status.HTTP_204_NO_CONTENT)
-def accept_flashcard(flashcard_id: int, user: CurrentUser, db: DbSession):
-    card = get_owned_flashcard(db, user.id, flashcard_id)
-    card.pending = False
-    db.commit()
-
-
-@router.post("/notes/{note_id}/accept", status_code=status.HTTP_204_NO_CONTENT)
-def accept_note(note_id: int, user: CurrentUser, db: DbSession):
-    note = get_owned_note(db, user.id, note_id)
-    note.pending = False
-    db.commit()
-
-
-@router.post("/quizzes/{quiz_id}/accept", status_code=status.HTTP_204_NO_CONTENT)
-def accept_quiz(quiz_id: int, user: CurrentUser, db: DbSession):
-    quiz = get_owned_quiz(db, user.id, quiz_id)
-    quiz.pending = False
-    db.commit()
 
 
 # ---------- source traceability ----------

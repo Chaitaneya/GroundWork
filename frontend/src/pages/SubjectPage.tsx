@@ -1,6 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { PencilIcon, XIcon } from "../components/icons";
+import Button from "../components/Button";
+import { ArrowLeftIcon, PencilIcon, PlusIcon, XIcon } from "../components/icons";
 import { Link, useParams } from "react-router-dom";
+import EmptyState from "../components/EmptyState";
+import { useQuickAdd } from "../components/QuickAdd";
+import Skeleton from "../components/Skeleton";
+import { useToast } from "../components/Toast";
 import {
   ApiError,
   createTopic,
@@ -22,6 +27,8 @@ export default function SubjectPage() {
   const { subjectId } = useParams();
   const id = Number(subjectId);
 
+  const toast = useToast();
+  const quickAdd = useQuickAdd();
   const [subject, setSubject] = useState<Subject | null>(null);
   const [topics, setTopics] = useState<Topic[] | null>(null);
   const [name, setName] = useState("");
@@ -46,6 +53,7 @@ export default function SubjectPage() {
       setTopics((prev) => [...(prev ?? []), topic]);
       setName("");
       setDescription("");
+      toast.success(`Added "${topic.name}"`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not reach the server");
     }
@@ -53,8 +61,13 @@ export default function SubjectPage() {
 
   async function onDelete(topicId: number) {
     if (!confirm("Delete this topic?")) return;
-    await deleteTopic(topicId);
-    setTopics((prev) => (prev ?? []).filter((t) => t.id !== topicId));
+    try {
+      await deleteTopic(topicId);
+      setTopics((prev) => (prev ?? []).filter((t) => t.id !== topicId));
+      toast.success("Topic deleted");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not delete this topic");
+    }
   }
 
   async function onSaveEdit(e: FormEvent) {
@@ -75,9 +88,16 @@ export default function SubjectPage() {
 
   if (error && !subject) {
     return (
-      <div>
+      <div className="space-y-3">
         <p className="text-[#B4231F]">{error}</p>
-        <Link to="/subjects" className="text-blue hover:underline">← Back to subjects</Link>
+        <Button
+          variant="quiet"
+          href="/subjects"
+          className="flex items-center gap-1.5 !py-1.5 !text-[13px]"
+        >
+          <ArrowLeftIcon className="h-3.5 w-3.5" />
+          Back to subjects
+        </Button>
       </div>
     );
   }
@@ -85,25 +105,43 @@ export default function SubjectPage() {
   return (
     <div className="space-y-8">
       <div>
-        <Link to="/subjects" className="text-sm text-blue hover:underline">← All subjects</Link>
+        <Button
+          variant="quiet"
+          href="/subjects"
+          className="flex items-center gap-1.5 !py-1.5 !text-[13px]"
+        >
+          <ArrowLeftIcon className="h-3.5 w-3.5" />
+          All subjects
+        </Button>
         <h2 className="mt-2 text-2xl font-bold text-ink">{subject?.name ?? "…"}</h2>
         {subject?.description && <p className="mt-1 text-dust">{subject.description}</p>}
       </div>
 
       <section>
         <h3 className="mb-4 text-lg font-semibold text-ink">Topics</h3>
-        {topics === null && <p className="text-dust">Loading…</p>}
+        {topics === null && (
+          <ul className="space-y-2">
+            {[0, 1, 2].map((i) => (
+              <li key={i} className="card px-4 py-3">
+                <Skeleton className="h-4 w-1/2 max-w-xs" />
+              </li>
+            ))}
+          </ul>
+        )}
         {topics !== null && topics.length === 0 && (
-          <p className="rounded-lg border border-dashed border-edge p-6 text-center text-dust">
-            No topics yet — this is where your syllabus entries go.
-          </p>
+          <EmptyState
+            message="No topics yet — this is where your syllabus entries go."
+            action={
+              <Button onClick={() => quickAdd.open({ subjectId: id })} className="flex items-center gap-1.5">
+                <PlusIcon className="h-4 w-4" />
+                Add material
+              </Button>
+            }
+          />
         )}
         <ul className="space-y-2">
           {(topics ?? []).map((t) => (
-            <li
-              key={t.id}
-              className="rounded-lg border border-edge bg-lamp px-4 py-3 shadow-sm"
-            >
+            <li key={t.id} className="card card-interactive px-4 py-3">
               {draft?.id === t.id ? (
                 <form onSubmit={onSaveEdit} className="space-y-2">
                   <input
@@ -121,12 +159,9 @@ export default function SubjectPage() {
                     className="w-full rounded-lg border border-edge px-3 py-1.5 focus:border-blue/60 focus:outline-none"
                   />
                   <div className="flex gap-2">
-                    <button
-                      type="submit"
-                      className="rounded-lg bg-blue px-3 py-1.5 text-sm font-medium text-white hover:bg-bluedark"
-                    >
+                    <Button type="submit" className="!px-3 !py-1.5 !text-[13px]">
                       Save
-                    </button>
+                    </Button>
                     <button
                       type="button"
                       onClick={() => setDraft(null)}
@@ -144,19 +179,17 @@ export default function SubjectPage() {
                       <p className="truncate text-sm text-dust">{t.description}</p>
                     )}
                   </Link>
-                  <div className="ml-3 flex gap-2">
-                    <button
-                      onClick={() =>
-                        setDraft({ id: t.id, name: t.name, description: t.description })
-                      }
-                      className="text-sm text-dust/80 hover:text-bluedark"
+                  <div className="ml-3 flex gap-1">
+                    <Button
+                      variant="icon"
+                      onClick={() => setDraft({ id: t.id, name: t.name, description: t.description })}
                       title="Edit topic"
-                    ><PencilIcon /></button>
-                    <button
-                      onClick={() => onDelete(t.id)}
-                      className="text-sm text-dust/80 hover:text-[#B4231F]"
-                      title="Delete topic"
-                    ><XIcon /></button>
+                    >
+                      <PencilIcon className="h-4 w-4" />
+                    </Button>
+                    <Button variant="icon" danger onClick={() => onDelete(t.id)} title="Delete topic">
+                      <XIcon className="h-4 w-4" />
+                    </Button>
                   </div>
                 </div>
               )}
@@ -167,7 +200,7 @@ export default function SubjectPage() {
 
       <section className="max-w-md">
         <h3 className="mb-4 text-lg font-semibold text-ink">Add a topic</h3>
-        <form onSubmit={onCreate} className="space-y-3 rounded-xl border border-edge bg-lamp p-5 shadow-sm">
+        <form onSubmit={onCreate} className="card space-y-3 p-5">
           <input
             required
             maxLength={200}
@@ -184,12 +217,7 @@ export default function SubjectPage() {
             className="w-full rounded-lg border border-edge px-3 py-2 focus:border-blue/60 focus:outline-none"
           />
           {error && <p className="text-sm text-[#B4231F]">{error}</p>}
-          <button
-            type="submit"
-            className="rounded-lg bg-blue px-4 py-2 font-medium text-white hover:bg-bluedark"
-          >
-            Add topic
-          </button>
+          <Button type="submit">Add topic</Button>
         </form>
       </section>
     </div>

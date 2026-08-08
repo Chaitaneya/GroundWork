@@ -5,6 +5,8 @@ from sqlalchemy import func, select
 
 from .. import sm2
 from ..analytics import weakness_by_topic
+from ..concurrency import run_parallel
+from ..db import SessionLocal, get_engine
 from ..deps import CurrentUser, DbSession
 from ..models import Flashcard, Review, Subject, Topic
 from ..schemas import (
@@ -107,24 +109,32 @@ def review_flashcard(
     return card
 
 
+def _due_rows(user_id: int):
+    with SessionLocal(bind=get_engine()) as db:
+        return db.execute(
+            select(Flashcard, Topic.name, Subject.name)
+            .join(Topic, Flashcard.topic_id == Topic.id)
+            .join(Subject, Topic.subject_id == Subject.id)
+            .where(
+                Subject.user_id == user_id,
+                Flashcard.due_at <= func.now(),
+                Flashcard.suspended.is_(False),
+                Flashcard.pending.is_(False),  # unaccepted AI cards don't get reviewed
+            )
+            .order_by(Flashcard.due_at)
+            .limit(QUEUE_LIMIT)
+        ).all()
+
+
 @router.get("/review/queue", response_model=list[QueueCard])
-def review_queue(user: CurrentUser, db: DbSession):
+def review_queue(user: CurrentUser):
     """All due cards across every subject — weakest topics first, then
     oldest due. Weakness comes from quiz accuracy + review history."""
-    rows = db.execute(
-        select(Flashcard, Topic.name, Subject.name)
-        .join(Topic, Flashcard.topic_id == Topic.id)
-        .join(Subject, Topic.subject_id == Subject.id)
-        .where(
-            Subject.user_id == user.id,
-            Flashcard.due_at <= func.now(),
-            Flashcard.suspended.is_(False),
-            Flashcard.pending.is_(False),  # unaccepted AI cards don't get reviewed
-        )
-        .order_by(Flashcard.due_at)
-        .limit(QUEUE_LIMIT)
-    ).all()
-    weakness = weakness_by_topic(db, user.id)
+    # Independent of each other — run concurrently (see concurrency.py).
+    rows, weakness = run_parallel(
+        lambda: _due_rows(user.id),
+        lambda: weakness_by_topic(user.id),
+    )
     ordered = sorted(
         rows, key=lambda r: (-weakness.get(r[0].topic_id, 0.0), r[0].due_at)
     )

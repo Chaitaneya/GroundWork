@@ -23,11 +23,34 @@ class UserOut(BaseModel):
     id: int
     email: EmailStr
     display_name: str
+    auth_provider: str  # "password" | "google" — never password_hash itself
 
 
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class ProfileUpdate(BaseModel):
+    display_name: str = Field(min_length=1, max_length=100)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class GoogleLoginRequest(BaseModel):
+    credential: str  # the ID token Google Identity Services hands back
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=512)
+    new_password: str = Field(min_length=8, max_length=128)
 
 
 class SubjectCreate(BaseModel):
@@ -83,6 +106,12 @@ class DocumentOut(BaseModel):
     error: str | None = None
     created_at: datetime
     chunk_count: int = 0
+    source_type: str = "pdf"  # pdf | text | youtube
+    source_url: str | None = None
+
+
+class YouTubeRequest(BaseModel):
+    url: str = Field(min_length=5, max_length=500)
 
 
 class ChunkOut(BaseModel):
@@ -90,8 +119,10 @@ class ChunkOut(BaseModel):
 
     id: int
     chunk_index: int
-    page_number: int
+    page_number: int  # page for files, start-second for video transcripts
     content: str
+    source_type: str = "pdf"
+    source_url: str | None = None
 
 
 # ---------- notes ----------
@@ -115,7 +146,6 @@ class NoteOut(BaseModel):
     title: str
     content_md: str
     origin: str
-    pending: bool
     created_at: datetime
     updated_at: datetime
 
@@ -148,7 +178,6 @@ class FlashcardOut(BaseModel):
     lapses: int
     due_at: datetime
     suspended: bool
-    pending: bool
     created_at: datetime
 
 
@@ -209,7 +238,6 @@ class QuizOut(BaseModel):
     topic_id: int
     title: str
     origin: str
-    pending: bool
     created_at: datetime
     question_count: int = 0
 
@@ -258,10 +286,6 @@ class GenerateRequest(BaseModel):
     difficulty: Literal["intro", "standard", "exam"] = "standard"  # quizzes only
 
 
-class PendingBulkRequest(BaseModel):
-    kind: Literal["notes", "flashcards", "quiz"]
-
-
 # ---------- document chat ----------
 
 
@@ -276,8 +300,10 @@ class ChatRequest(BaseModel):
 
 
 class ChatSource(BaseModel):
-    page_number: int
+    page_number: int  # page for files, start-second for video transcripts
     snippet: str
+    source_type: str = "pdf"
+    source_url: str | None = None
 
 
 class ChatResponse(BaseModel):

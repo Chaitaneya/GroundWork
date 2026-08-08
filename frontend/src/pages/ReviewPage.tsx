@@ -1,34 +1,46 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { fetchReviewQueue, reviewFlashcard, type QueueCard } from "../api";
+import { ApiError, fetchReviewQueue, reviewFlashcard, type QueueCard } from "../api";
+import Button from "../components/Button";
+import { EmptyIcon } from "../components/icons";
+import { useToast } from "../components/Toast";
 
 const RATINGS: { value: 1 | 2 | 3 | 4; label: string; key: string; classes: string }[] = [
-  { value: 1, label: "Again", key: "1", classes: "bg-[#b14a3e] text-white hover:bg-[#c25546]" },
-  { value: 2, label: "Hard", key: "2", classes: "bg-[#c9973a] text-ink hover:bg-[#d8a94e]" },
-  { value: 3, label: "Good", key: "3", classes: "bg-[#4c7a4f] text-white hover:bg-[#5b8f5e]" },
-  { value: 4, label: "Easy", key: "4", classes: "bg-[#4a6d8c] text-ink hover:bg-[#557da0]" },
+  { value: 1, label: "Again", key: "1", classes: "btn-rate-again" },
+  { value: 2, label: "Hard", key: "2", classes: "btn-rate-hard" },
+  { value: 3, label: "Good", key: "3", classes: "btn-rate-good" },
+  { value: 4, label: "Easy", key: "4", classes: "btn-rate-easy" },
 ];
 
 export default function ReviewPage() {
+  const toast = useToast();
   const [queue, setQueue] = useState<QueueCard[] | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [done, setDone] = useState(0);
 
   useEffect(() => {
-    fetchReviewQueue().then(setQueue);
-  }, []);
+    fetchReviewQueue()
+      .then(setQueue)
+      .catch((err) =>
+        toast.error(err instanceof ApiError ? err.message : "Could not load your review queue"),
+      );
+  }, [toast]);
 
   const card = queue?.[0] ?? null;
 
   const rate = useCallback(
     async (rating: 1 | 2 | 3 | 4) => {
       if (!card) return;
-      await reviewFlashcard(card.id, rating);
-      setQueue((prev) => (prev ?? []).slice(1));
-      setRevealed(false);
-      setDone((n) => n + 1);
+      try {
+        await reviewFlashcard(card.id, rating);
+        setQueue((prev) => (prev ?? []).slice(1));
+        setRevealed(false);
+        setDone((n) => n + 1);
+      } catch (err) {
+        toast.error(err instanceof ApiError ? err.message : "Couldn't save that review — try again");
+      }
     },
-    [card],
+    [card, toast],
   );
 
   // keyboard: space flips, 1-4 rates
@@ -53,7 +65,8 @@ export default function ReviewPage() {
   if (!card) {
     return (
       <div className="mx-auto max-w-md py-16 text-center">
-        <h2 className="font-display text-2xl font-semibold text-ink">
+        <EmptyIcon className="mx-auto h-10 w-10 text-dust/50" />
+        <h2 className="mt-3 font-display text-2xl font-semibold text-ink">
           {done > 0 ? `${done} card${done === 1 ? "" : "s"} reviewed.` : "Nothing due right now."}
         </h2>
         <p className="mt-2 text-dust">
@@ -76,8 +89,8 @@ export default function ReviewPage() {
         {done > 0 && <p className="font-mono text-xs text-dust/70">{done} done</p>}
       </div>
 
-      {/* the index card */}
-      <div className="ruled min-h-64 rounded-lg bg-card p-7 pt-4 text-ink shadow-[0_14px_36px_rgba(23,39,59,0.14)]">
+      {/* the index card — a real object resting on the desk, not a flat div */}
+      <div className="index-card ruled min-h-64 rotate-[-0.6deg] p-7 pt-4 transition-transform duration-200 ease-[var(--ease-out)] hover:rotate-0">
         <p className="font-mono text-[11px] tracking-wide text-[#9AA6B8] uppercase">Q</p>
         <p className="mt-3 font-display text-xl leading-relaxed font-semibold whitespace-pre-wrap">
           {card.front}
@@ -93,19 +106,15 @@ export default function ReviewPage() {
 
       <div className="mt-6">
         {!revealed ? (
-          <button onClick={() => setRevealed(true)} className="btn-marker w-full py-3">
+          <Button onClick={() => setRevealed(true)} className="w-full !py-3">
             Show answer
-          </button>
+          </Button>
         ) : (
           <div className="grid grid-cols-4 gap-3">
             {RATINGS.map((r) => (
-              <button
-                key={r.value}
-                onClick={() => rate(r.value)}
-                className={`rounded-lg py-3 font-semibold transition ${r.classes}`}
-              >
+              <button key={r.value} onClick={() => rate(r.value)} className={`btn-rate ${r.classes}`}>
                 {r.label}
-                <span className="ml-1.5 hidden font-mono text-xs opacity-60 sm:inline">{r.key}</span>
+                <span className="font-mono text-[10px] font-normal opacity-70">{r.key}</span>
               </button>
             ))}
           </div>
