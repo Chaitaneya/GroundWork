@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://groundworkvercel.vercel.app/sitemap.xml
+Sitemap: https://gwvercel.vercel.app/sitemap.xml
