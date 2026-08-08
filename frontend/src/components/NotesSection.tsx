@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import ReactMarkdown from "react-markdown";
 import {
-  acceptNote,
   ApiError,
   createNote,
   deleteNote,
@@ -13,7 +12,7 @@ import {
 import Button from "./Button";
 import EmptyState from "./EmptyState";
 import GenerateBar from "./GenerateBar";
-import PendingBanner from "./PendingBanner";
+import Skeleton from "./Skeleton";
 import SourcesView from "./SourcesView";
 import { useToast } from "./Toast";
 import { PencilIcon, XIcon } from "./icons";
@@ -34,11 +33,6 @@ export default function NotesSection({ topicId }: { topicId: number }) {
   useEffect(() => {
     load();
   }, [load]);
-
-  async function onAccept(id: number) {
-    await acceptNote(id);
-    setNotes((prev) => (prev ?? []).map((n) => (n.id === id ? { ...n, pending: false } : n)));
-  }
 
   async function onCreate(e: FormEvent) {
     e.preventDefault();
@@ -83,20 +77,21 @@ export default function NotesSection({ topicId }: { topicId: number }) {
   return (
     <div className="space-y-6">
       <GenerateBar topicId={topicId} kind="notes" onDone={load} />
-      <PendingBanner
-        topicId={topicId}
-        kind="notes"
-        label="notes"
-        count={(notes ?? []).filter((n) => n.pending).length}
-        onChanged={load}
-      />
-      {notes === null && <p className="text-dust">Loading…</p>}
+      {notes === null && (
+        <ul className="space-y-2">
+          {[0, 1, 2].map((i) => (
+            <li key={i} className="card px-4 py-3">
+              <Skeleton className="h-4 w-2/3 max-w-xs" />
+            </li>
+          ))}
+        </ul>
+      )}
       {notes !== null && notes.length === 0 && (
         <EmptyState message="No notes yet — write your first note below." />
       )}
       <ul className="space-y-2">
         {(notes ?? []).map((n) => (
-          <li key={n.id} className={`card ${n.pending ? "!border-blue/30" : ""}`}>
+          <li key={n.id} className="card">
             {editing?.id === n.id ? (
               <form onSubmit={onSaveEdit} className="space-y-2 p-4">
                 <input
@@ -128,11 +123,6 @@ export default function NotesSection({ topicId }: { topicId: number }) {
                     className="min-w-0 flex-1 text-left font-medium text-ink hover:text-bluedark"
                   >
                     {n.title}
-                    {n.pending && (
-                      <span className="ml-2 rounded-full bg-blue/10 px-2 py-0.5 text-xs font-medium text-blue">
-                        AI — review
-                      </span>
-                    )}
                   </button>
                   <div className="ml-3 flex gap-1">
                     <Button
@@ -155,16 +145,6 @@ export default function NotesSection({ topicId }: { topicId: number }) {
                     {n.origin === "ai" && (
                       <div className="mt-3">
                         <SourcesView fetch={() => fetchNoteSources(n.id)} />
-                      </div>
-                    )}
-                    {n.pending && (
-                      <div className="mt-3 flex gap-2">
-                        <button onClick={() => onAccept(n.id)} className="btn-mini btn-mini-accept">
-                          Accept
-                        </button>
-                        <button onClick={() => onDelete(n.id)} className="btn-mini btn-mini-discard">
-                          Discard
-                        </button>
                       </div>
                     )}
                   </div>

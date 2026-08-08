@@ -2,7 +2,7 @@
 
 Pipeline per job: backfill embeddings → retrieve top-k chunks → prompt Gemini
 (structured output) → mechanically validate citations → insert surviving items
-as pending (origin='ai') with their source rows → mark the job done/failed.
+(origin='ai') with their source rows → mark the job done/failed.
 """
 
 from datetime import datetime, timezone
@@ -72,8 +72,7 @@ def run_generation_job(
                         rejected += 1
                         continue
                     card = Flashcard(
-                        topic_id=topic.id, front=item.front, back=item.back,
-                        origin="ai", pending=True,
+                        topic_id=topic.id, front=item.front, back=item.back, origin="ai",
                     )
                     db.add(card)
                     db.flush()
@@ -90,8 +89,7 @@ def run_generation_job(
                         rejected += 1
                         continue
                     note = Note(
-                        topic_id=topic.id, title=item.title, content_md=item.content_md,
-                        origin="ai", pending=True,
+                        topic_id=topic.id, title=item.title, content_md=item.content_md, origin="ai",
                     )
                     db.add(note)
                     db.flush()
@@ -120,7 +118,7 @@ def run_generation_job(
                     ai.quiz_prompt(topic, context, count, missed_prompts, difficulty),
                     ai.GenQuiz,
                 )
-                quiz = Quiz(topic_id=topic.id, title=gen_quiz.title, origin="ai", pending=True)
+                quiz = Quiz(topic_id=topic.id, title=gen_quiz.title, origin="ai")
                 db.add(quiz)
                 db.flush()
                 for position, gq in enumerate(gen_quiz.questions):

@@ -229,35 +229,6 @@
     transform: translateY(-2px);
   }
 
-  /* the accept/discard pair on a pending AI-generated item — repeats across
-     Notes, Flashcards, and the bulk PendingBanner, so it earns its own class
-     rather than three copies of the same hex codes. */
-  .btn-mini {
-    @apply rounded-lg px-3 py-1.5 text-xs font-semibold;
-    transition:
-      transform 150ms var(--ease-out),
-      filter 150ms var(--ease-out),
-      background-color 150ms var(--ease-out);
-  }
-  .btn-mini:active {
-    transition: transform 60ms var(--ease-press);
-    transform: scale(0.95);
-  }
-  .btn-mini-accept {
-    @apply text-white;
-    background: linear-gradient(180deg, #5b8f5e, #4c7a4f);
-    box-shadow: var(--sh-1);
-  }
-  .btn-mini-accept:hover {
-    filter: brightness(1.05);
-  }
-  .btn-mini-discard {
-    @apply bg-lamp font-medium text-[#B4231F] ring-1 ring-rule/40;
-  }
-  .btn-mini-discard:hover {
-    background-color: rgba(217, 83, 74, 0.15);
-  }
-
   /* the four SM-2 rating buttons on the review card — fixed, color-coded
      meanings, so they get their own small palette rather than the generic
      Button variants. Same press language as everything else: compress

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
-  acceptFlashcard,
   ApiError,
   createFlashcard,
   deleteFlashcard,
@@ -12,7 +11,7 @@ import {
 import Button from "./Button";
 import EmptyState from "./EmptyState";
 import GenerateBar from "./GenerateBar";
-import PendingBanner from "./PendingBanner";
+import Skeleton from "./Skeleton";
 import SourcesView from "./SourcesView";
 import { useToast } from "./Toast";
 import { PencilIcon, XIcon } from "./icons";
@@ -42,11 +41,6 @@ export default function FlashcardsSection({ topicId }: { topicId: number }) {
   useEffect(() => {
     load();
   }, [load]);
-
-  async function onAccept(id: number) {
-    await acceptFlashcard(id);
-    setCards((prev) => (prev ?? []).map((c) => (c.id === id ? { ...c, pending: false } : c)));
-  }
 
   async function onCreate(e: FormEvent) {
     e.preventDefault();
@@ -91,20 +85,22 @@ export default function FlashcardsSection({ topicId }: { topicId: number }) {
   return (
     <div className="space-y-6">
       <GenerateBar topicId={topicId} kind="flashcards" onDone={load} />
-      <PendingBanner
-        topicId={topicId}
-        kind="flashcards"
-        label="flashcards"
-        count={(cards ?? []).filter((c) => c.pending).length}
-        onChanged={load}
-      />
-      {cards === null && <p className="text-dust">Loading…</p>}
+      {cards === null && (
+        <ul className="space-y-2">
+          {[0, 1, 2].map((i) => (
+            <li key={i} className="card space-y-1.5 px-4 py-3">
+              <Skeleton className="h-4 w-1/2 max-w-sm" />
+              <Skeleton className="h-3.5 w-1/3 max-w-xs" />
+            </li>
+          ))}
+        </ul>
+      )}
       {cards !== null && cards.length === 0 && (
         <EmptyState message="No flashcards yet — add one below, then review it from the Review page." />
       )}
       <ul className="space-y-2">
         {(cards ?? []).map((c) => (
-          <li key={c.id} className={`card px-4 py-3 ${c.pending ? "!border-blue/30 !bg-blue/5" : ""}`}>
+          <li key={c.id} className="card px-4 py-3">
             {editing?.id === c.id ? (
               <form onSubmit={onSaveEdit} className="space-y-2">
                 <textarea
@@ -133,11 +129,6 @@ export default function FlashcardsSection({ topicId }: { topicId: number }) {
             ) : (
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1 space-y-1">
-                  {c.pending && (
-                    <span className="rounded-full bg-blue/10 px-2 py-0.5 text-xs font-medium text-blue">
-                      AI-generated — awaiting your review
-                    </span>
-                  )}
                   <p className="font-medium text-ink">{c.front}</p>
                   <p className="text-sm text-dust">{c.back}</p>
                   <p className="text-xs text-dust/80">
@@ -146,16 +137,6 @@ export default function FlashcardsSection({ topicId }: { topicId: number }) {
                   </p>
                   {c.origin === "ai" && (
                     <SourcesView fetch={() => fetchFlashcardSources(c.id)} />
-                  )}
-                  {c.pending && (
-                    <div className="flex gap-2 pt-1">
-                      <button onClick={() => onAccept(c.id)} className="btn-mini btn-mini-accept">
-                        Accept
-                      </button>
-                      <button onClick={() => onDelete(c.id)} className="btn-mini btn-mini-discard">
-                        Discard
-                      </button>
-                    </div>
                   )}
                 </div>
                 <div className="flex shrink-0 gap-1">

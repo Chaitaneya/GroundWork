@@ -119,10 +119,12 @@ export default function GenerateBar({
       {active && (
         <div className="mt-3">
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E4E9F0]">
-            <div className="h-full w-1/3 animate-[slide_1.2s_ease-in-out_infinite] rounded-full bg-blue" />
+            <div className="h-full w-1/3 animate-[slide_1.2s_ease-in-out_infinite] rounded-full bg-blue will-change-transform" />
           </div>
           <p className="mt-2 text-sm text-blue">{stage}</p>
-          <style>{`@keyframes slide { 0% { margin-left: -33% } 100% { margin-left: 100% } }`}</style>
+          {/* transform, not margin-left — margin animates layout every frame
+              (visibly janky); transform is GPU-composited and stays smooth. */}
+          <style>{`@keyframes slide { 0% { transform: translateX(-100%) } 100% { transform: translateX(400%) } }`}</style>
         </div>
       )}
 

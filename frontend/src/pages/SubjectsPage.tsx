@@ -4,6 +4,7 @@ import { PencilIcon, PlusIcon, XIcon } from "../components/icons";
 import { Link } from "react-router-dom";
 import EmptyState from "../components/EmptyState";
 import { useQuickAdd } from "../components/QuickAdd";
+import Skeleton from "../components/Skeleton";
 import { useToast } from "../components/Toast";
 import {
   ApiError,
@@ -83,7 +84,16 @@ export default function SubjectsPage() {
     <div className="space-y-8">
       <section>
         <h2 className="mb-4 text-xl font-semibold text-ink">Your subjects</h2>
-        {subjects === null && !error && <p className="text-dust">Loading…</p>}
+        {subjects === null && !error && (
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {[0, 1, 2, 3].map((i) => (
+              <li key={i} className="card space-y-2 p-5">
+                <Skeleton className="h-4 w-2/3 max-w-40" />
+                <Skeleton className="h-3.5 w-1/3 max-w-24" />
+              </li>
+            ))}
+          </ul>
+        )}
         {error && <p className="mb-3 text-sm text-[#B4231F]">{error}</p>}
         {subjects !== null && subjects.length === 0 && (
           <EmptyState

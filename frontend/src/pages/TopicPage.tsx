@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { XIcon } from "../components/icons";
-import { Link, useParams } from "react-router-dom";
+import { ArrowLeftIcon, XIcon } from "../components/icons";
+import { useParams } from "react-router-dom";
 import Button from "../components/Button";
 import ChatPanel from "../components/ChatPanel";
 import EmptyState from "../components/EmptyState";
@@ -119,9 +119,14 @@ export default function TopicPage() {
       <div>
         {topic ? (
           <>
-            <Link to={`/subjects/${topic.subject_id}`} className="text-sm text-blue hover:underline">
-              ← Back to subject
-            </Link>
+            <Button
+              variant="quiet"
+              href={`/subjects/${topic.subject_id}`}
+              className="flex items-center gap-1.5 !py-1.5 !text-[13px]"
+            >
+              <ArrowLeftIcon className="h-3.5 w-3.5" />
+              Back to subject
+            </Button>
             <h2 className="mt-2 text-2xl font-bold text-ink">{topic.name}</h2>
             {topic.description && <p className="mt-1 text-dust">{topic.description}</p>}
           </>

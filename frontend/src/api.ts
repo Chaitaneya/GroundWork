@@ -262,7 +262,6 @@ export interface Note {
   title: string;
   content_md: string;
   origin: "manual" | "ai";
-  pending: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -288,7 +287,6 @@ export interface Flashcard {
   lapses: number;
   due_at: string;
   suspended: boolean;
-  pending: boolean;
   created_at: string;
 }
 
@@ -333,7 +331,6 @@ export interface Quiz {
   topic_id: number;
   title: string;
   origin: string;
-  pending: boolean;
   created_at: string;
   question_count: number;
 }
@@ -410,18 +407,6 @@ export const startGeneration = (
 ) => postJson<GenerationJob>(`/api/topics/${topicId}/generate`, { kind, count, difficulty });
 export const listGenerationJobs = (topicId: number) =>
   request<GenerationJob[]>(`/api/topics/${topicId}/generation-jobs`);
-
-export const acceptAllPending = (topicId: number, kind: GenerationKind) =>
-  postJson<void>(`/api/topics/${topicId}/pending/accept-all`, { kind });
-export const discardAllPending = (topicId: number, kind: GenerationKind) =>
-  postJson<void>(`/api/topics/${topicId}/pending/discard-all`, { kind });
-
-export const acceptFlashcard = (id: number) =>
-  request<void>(`/api/flashcards/${id}/accept`, { method: "POST" });
-export const acceptNote = (id: number) =>
-  request<void>(`/api/notes/${id}/accept`, { method: "POST" });
-export const acceptQuiz = (id: number) =>
-  request<void>(`/api/quizzes/${id}/accept`, { method: "POST" });
 
 export const fetchFlashcardSources = (id: number) =>
   request<Chunk[]>(`/api/flashcards/${id}/sources`);

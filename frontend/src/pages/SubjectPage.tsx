@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Button from "../components/Button";
-import { PencilIcon, PlusIcon, XIcon } from "../components/icons";
+import { ArrowLeftIcon, PencilIcon, PlusIcon, XIcon } from "../components/icons";
 import { Link, useParams } from "react-router-dom";
 import EmptyState from "../components/EmptyState";
 import { useQuickAdd } from "../components/QuickAdd";
+import Skeleton from "../components/Skeleton";
 import { useToast } from "../components/Toast";
 import {
   ApiError,
@@ -87,9 +88,16 @@ export default function SubjectPage() {
 
   if (error && !subject) {
     return (
-      <div>
+      <div className="space-y-3">
         <p className="text-[#B4231F]">{error}</p>
-        <Link to="/subjects" className="text-blue hover:underline">← Back to subjects</Link>
+        <Button
+          variant="quiet"
+          href="/subjects"
+          className="flex items-center gap-1.5 !py-1.5 !text-[13px]"
+        >
+          <ArrowLeftIcon className="h-3.5 w-3.5" />
+          Back to subjects
+        </Button>
       </div>
     );
   }
@@ -97,14 +105,29 @@ export default function SubjectPage() {
   return (
     <div className="space-y-8">
       <div>
-        <Link to="/subjects" className="text-sm text-blue hover:underline">← All subjects</Link>
+        <Button
+          variant="quiet"
+          href="/subjects"
+          className="flex items-center gap-1.5 !py-1.5 !text-[13px]"
+        >
+          <ArrowLeftIcon className="h-3.5 w-3.5" />
+          All subjects
+        </Button>
         <h2 className="mt-2 text-2xl font-bold text-ink">{subject?.name ?? "…"}</h2>
         {subject?.description && <p className="mt-1 text-dust">{subject.description}</p>}
       </div>
 
       <section>
         <h3 className="mb-4 text-lg font-semibold text-ink">Topics</h3>
-        {topics === null && <p className="text-dust">Loading…</p>}
+        {topics === null && (
+          <ul className="space-y-2">
+            {[0, 1, 2].map((i) => (
+              <li key={i} className="card px-4 py-3">
+                <Skeleton className="h-4 w-1/2 max-w-xs" />
+              </li>
+            ))}
+          </ul>
+        )}
         {topics !== null && topics.length === 0 && (
           <EmptyState
             message="No topics yet — this is where your syllabus entries go."

@@ -4,6 +4,7 @@ import { chatWithDocument, fetchDocumentFileUrl, getDocument, type Document } fr
 import Button from "../components/Button";
 import ChatPanel from "../components/ChatPanel";
 import Skeleton from "../components/Skeleton";
+import { ArrowLeftIcon } from "../components/icons";
 import { youtubeEmbedUrl, youtubeId } from "../format";
 
 export default function DocumentPage() {
@@ -12,6 +13,8 @@ export default function DocumentPage() {
   const navigate = useNavigate();
 
   const [doc, setDoc] = useState<Document | null>(null);
+  const [rawFileUrl, setRawFileUrl] = useState<string | null>(null);
+  const [rawFileFailed, setRawFileFailed] = useState(false);
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [fileText, setFileText] = useState<string | null>(null);
   const [viewerError, setViewerError] = useState<string | null>(null);
@@ -28,25 +31,61 @@ export default function DocumentPage() {
     getDocument(id).then(setDoc).catch((e: Error) => setViewerError(e.message));
   }, [id]);
 
+  // Fires in parallel with the metadata fetch above instead of waiting for
+  // it — the file endpoint only needs the id, so there's no reason to pay
+  // two round trips back-to-back. A video document has no stored file and
+  // will 404 here; that's expected, so we just note it happened and decide
+  // whether it's a real error below, once we know the document's type.
+  //
+  // Owns the blob's whole lifecycle — creates it here and revokes it here,
+  // nowhere else. Splitting "create" and "revoke" across two different
+  // effects breaks under StrictMode's dev double-invoke: the cleanup from
+  // the first (discarded) run would revoke the URL the second run is still
+  // using, since object URLs aren't scoped per-effect-instance.
   useEffect(() => {
-    // A video has no stored file — it plays straight from YouTube.
-    if (!doc || doc.source_type === "youtube") return;
     let url: string | null = null;
+    let cancelled = false;
     fetchDocumentFileUrl(id)
-      .then(async (u) => {
-        if (doc.original_filename.toLowerCase().endsWith(".pdf")) {
-          url = u;
-          setFileUrl(u);
-        } else {
-          setFileText(await (await fetch(u)).text());
+      .then((u) => {
+        if (cancelled) {
           URL.revokeObjectURL(u);
+          return;
         }
+        url = u;
+        setRawFileUrl(u);
       })
-      .catch((e: Error) => setViewerError(e.message));
+      .catch(() => {
+        if (!cancelled) setRawFileFailed(true);
+      });
     return () => {
+      cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [doc, id]);
+  }, [id]);
+
+  useEffect(() => {
+    if (!doc || doc.source_type === "youtube") return;
+    if (rawFileFailed) {
+      setViewerError("Original file is not available — re-upload it.");
+      return;
+    }
+    if (!rawFileUrl) return;
+    // Only reads rawFileUrl — the effect above owns revoking it, so this
+    // one never does (see its comment for why that split matters).
+    if (doc.original_filename.toLowerCase().endsWith(".pdf")) {
+      setFileUrl(rawFileUrl);
+      return;
+    }
+    let cancelled = false;
+    fetch(rawFileUrl)
+      .then((r) => r.text())
+      .then((text) => {
+        if (!cancelled) setFileText(text);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [doc, rawFileUrl, rawFileFailed]);
 
   return (
     <div className="flex h-[calc(100vh-8.5rem)] flex-col lg:h-[calc(100vh-7rem)]">
@@ -55,9 +94,10 @@ export default function DocumentPage() {
         <Button
           variant="quiet"
           onClick={() => (doc ? navigate(`/topics/${doc.topic_id}`) : navigate(-1))}
-          className="shrink-0 !py-1.5 !text-[13px]"
+          className="flex shrink-0 items-center gap-1.5 !py-1.5 !text-[13px]"
         >
-          ← Back
+          <ArrowLeftIcon className="h-3.5 w-3.5" />
+          Back
         </Button>
         {doc ? (
           <p className="min-w-0 truncate font-display text-lg font-semibold text-ink">

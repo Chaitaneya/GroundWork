@@ -137,7 +137,6 @@ class NoteOut(BaseModel):
     title: str
     content_md: str
     origin: str
-    pending: bool
     created_at: datetime
     updated_at: datetime
 
@@ -170,7 +169,6 @@ class FlashcardOut(BaseModel):
     lapses: int
     due_at: datetime
     suspended: bool
-    pending: bool
     created_at: datetime
 
 
@@ -231,7 +229,6 @@ class QuizOut(BaseModel):
     topic_id: int
     title: str
     origin: str
-    pending: bool
     created_at: datetime
     question_count: int = 0
 
@@ -278,10 +275,6 @@ class GenerateRequest(BaseModel):
     kind: Literal["notes", "flashcards", "quiz"]
     count: int = Field(default=10, ge=1, le=20)
     difficulty: Literal["intro", "standard", "exam"] = "standard"  # quizzes only
-
-
-class PendingBulkRequest(BaseModel):
-    kind: Literal["notes", "flashcards", "quiz"]
 
 
 # ---------- document chat ----------

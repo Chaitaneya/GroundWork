@@ -66,7 +66,7 @@ function Layout() {
           scrolled ? "border-edge shadow-[0_10px_24px_-18px_rgba(23,39,59,0.35)]" : "border-transparent"
         }`}
       >
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
           <Link to="/dashboard">
             <Wordmark />
           </Link>
@@ -125,7 +125,7 @@ function Layout() {
       </header>
 
       {/* extra bottom padding on mobile so the tab bar never covers content */}
-      <main className="mx-auto max-w-4xl px-4 pt-6 pb-28 sm:py-8">
+      <main className="mx-auto max-w-7xl px-4 pt-6 pb-28 sm:px-6 sm:py-8">
         <Outlet />
       </main>
 

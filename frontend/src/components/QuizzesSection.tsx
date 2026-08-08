@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { acceptQuiz, ApiError, createQuiz, deleteQuiz, listQuizzes, type Quiz } from "../api";
+import { ApiError, createQuiz, deleteQuiz, listQuizzes, type Quiz } from "../api";
 import Button from "./Button";
 import EmptyState from "./EmptyState";
 import GenerateBar from "./GenerateBar";
-import PendingBanner from "./PendingBanner";
+import Skeleton from "./Skeleton";
 import { useToast } from "./Toast";
 import { XIcon } from "./icons";
 
@@ -21,11 +21,6 @@ export default function QuizzesSection({ topicId }: { topicId: number }) {
   useEffect(() => {
     load();
   }, [load]);
-
-  async function onAccept(id: number) {
-    await acceptQuiz(id);
-    setQuizzes((prev) => (prev ?? []).map((q) => (q.id === id ? { ...q, pending: false } : q)));
-  }
 
   async function onCreate(e: FormEvent) {
     e.preventDefault();
@@ -54,14 +49,16 @@ export default function QuizzesSection({ topicId }: { topicId: number }) {
   return (
     <div className="space-y-6">
       <GenerateBar topicId={topicId} kind="quiz" onDone={load} />
-      <PendingBanner
-        topicId={topicId}
-        kind="quiz"
-        label="quizzes"
-        count={(quizzes ?? []).filter((q) => q.pending).length}
-        onChanged={load}
-      />
-      {quizzes === null && <p className="text-dust">Loading…</p>}
+      {quizzes === null && (
+        <ul className="space-y-2">
+          {[0, 1, 2].map((i) => (
+            <li key={i} className="card space-y-1.5 px-4 py-3">
+              <Skeleton className="h-4 w-1/2 max-w-sm" />
+              <Skeleton className="h-3.5 w-24" />
+            </li>
+          ))}
+        </ul>
+      )}
       {quizzes !== null && quizzes.length === 0 && (
         <EmptyState message="No quizzes yet — create one below, then add questions to it." />
       )}
@@ -69,29 +66,15 @@ export default function QuizzesSection({ topicId }: { topicId: number }) {
         {(quizzes ?? []).map((q) => (
           <li
             key={q.id}
-            className={`card card-interactive flex items-center justify-between px-4 py-3 ${
-              q.pending ? "!border-blue/30 !bg-blue/5" : ""
-            }`}
+            className="card card-interactive flex items-center justify-between px-4 py-3"
           >
             <Link to={`/quizzes/${q.id}`} className="min-w-0 flex-1">
-              <p className="font-medium text-ink hover:text-bluedark">
-                {q.title}
-                {q.pending && (
-                  <span className="ml-2 rounded-full bg-blue/10 px-2 py-0.5 text-xs font-medium text-blue">
-                    AI — review
-                  </span>
-                )}
-              </p>
+              <p className="font-medium text-ink hover:text-bluedark">{q.title}</p>
               <p className="text-xs text-dust/80">
                 {q.question_count} {q.question_count === 1 ? "question" : "questions"}
               </p>
             </Link>
             <div className="ml-3 flex items-center gap-1">
-              {q.pending && (
-                <button onClick={() => onAccept(q.id)} className="btn-mini btn-mini-accept">
-                  Accept
-                </button>
-              )}
               <Button variant="icon" danger onClick={() => onDelete(q.id)} title="Delete quiz">
                 <XIcon className="h-4 w-4" />
               </Button>

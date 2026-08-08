@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { XIcon } from "../components/icons";
-import { Link, useParams } from "react-router-dom";
+import { ArrowLeftIcon, XIcon } from "../components/icons";
+import { useParams } from "react-router-dom";
 import Button from "../components/Button";
 import EmptyState from "../components/EmptyState";
 import SourcesView from "../components/SourcesView";
@@ -193,9 +193,16 @@ export default function QuizPage() {
 
   if (error && !quiz) {
     return (
-      <div>
+      <div className="space-y-3">
         <p className="text-[#B4231F]">{error}</p>
-        <Link to="/subjects" className="text-blue hover:underline">← Back</Link>
+        <Button
+          variant="quiet"
+          href="/subjects"
+          className="flex items-center gap-1.5 !py-1.5 !text-[13px]"
+        >
+          <ArrowLeftIcon className="h-3.5 w-3.5" />
+          Back
+        </Button>
       </div>
     );
   }
@@ -207,9 +214,14 @@ export default function QuizPage() {
   return (
     <div className="space-y-8">
       <div>
-        <Link to={`/topics/${quiz.topic_id}`} className="text-sm text-blue hover:underline">
-          ← Back to topic
-        </Link>
+        <Button
+          variant="quiet"
+          href={`/topics/${quiz.topic_id}`}
+          className="flex items-center gap-1.5 !py-1.5 !text-[13px]"
+        >
+          <ArrowLeftIcon className="h-3.5 w-3.5" />
+          Back to topic
+        </Button>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-2xl font-bold text-ink">{quiz.title}</h2>
