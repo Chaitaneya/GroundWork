@@ -1,11 +1,15 @@
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 from sqlalchemy import text
 
 from .config import settings
 from .db import get_engine, warm_pool
+from .ratelimit import limiter
 from .routers import (
     analytics,
     auth,
@@ -19,6 +23,17 @@ from .routers import (
 )
 
 app = FastAPI(title="Groundwork API")
+
+app.state.limiter = limiter
+app.add_middleware(SlowAPIMiddleware)
+
+
+@app.exception_handler(RateLimitExceeded)
+def _rate_limit_exceeded(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+    # {"detail": ...} matches every other error response in this app, so
+    # the frontend's existing ApiError parsing surfaces this with no
+    # special-casing.
+    return JSONResponse(status_code=429, content={"detail": f"Too many requests ({exc.detail}) — try again shortly."})
 
 app.include_router(auth.router)
 app.include_router(subjects.router)

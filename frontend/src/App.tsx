@@ -10,6 +10,8 @@ import Wordmark from "./components/Wordmark";
 const LandingPage = lazy(() => import("./pages/LandingPage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const RegisterPage = lazy(() => import("./pages/RegisterPage"));
+const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
 const StatusPage = lazy(() => import("./pages/StatusPage"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const SubjectsPage = lazy(() => import("./pages/SubjectsPage"));
@@ -172,6 +174,8 @@ export default function App() {
               <Route path="/" element={<HomeGate />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/status" element={<StatusPage />} />
               <Route
                 element={

@@ -32,5 +32,15 @@ class Settings(BaseSettings):
     # disabled server-side (same pattern as gemini_api_key above).
     google_client_id: str = ""
 
+    # Where password-reset links point. The deployed frontend origin in
+    # production; Vite's dev server locally.
+    frontend_url: str = "http://localhost:5173"
+
+    # Resend (transactional email — password reset). Empty key = the email
+    # is logged instead of sent, same pattern as gemini_api_key above; lets
+    # the reset flow work end-to-end in dev without a real provider.
+    resend_api_key: str = ""
+    resend_from_email: str = "onboarding@resend.dev"
+
 
 settings = Settings()

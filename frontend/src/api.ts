@@ -170,6 +170,12 @@ export const changePassword = (currentPassword: string, newPassword: string) =>
 
 export const deleteAccount = () => request<void>("/api/auth/me", { method: "DELETE" });
 
+export const forgotPassword = (email: string) =>
+  postJson<void>("/api/auth/forgot-password", { email });
+
+export const resetPassword = (token: string, newPassword: string) =>
+  postJson<void>("/api/auth/reset-password", { token, new_password: newPassword });
+
 // ---------- subjects & topics ----------
 
 export const listSubjects = () => request<Subject[]>("/api/subjects");

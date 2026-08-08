@@ -38,6 +38,23 @@ class User(Base):
     )
 
 
+class PasswordResetToken(Base):
+    """A single-use, short-lived reset link. Stores only the token's hash —
+    the raw token (mailed to the user) is never persisted, same principle
+    as a password hash. Deleted on use rather than flagged 'used', so a
+    lookup by hash alone is proof the link hasn't already been redeemed."""
+
+    __tablename__ = "password_reset_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
 class Subject(Base):
     __tablename__ = "subjects"
     # A user can't have two subjects with the same name; different users can.

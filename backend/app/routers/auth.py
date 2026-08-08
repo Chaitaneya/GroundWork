@@ -1,17 +1,24 @@
+import hashlib
+import secrets
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from ..config import settings
 from ..deps import CurrentUser, DbSession
-from ..models import User
+from ..email import send_email
+from ..models import PasswordResetToken, User
+from ..ratelimit import limiter
 from ..schemas import (
     ChangePasswordRequest,
+    ForgotPasswordRequest,
     GoogleLoginRequest,
     ProfileUpdate,
     RegisterRequest,
+    ResetPasswordRequest,
     Token,
     UserOut,
 )
@@ -19,9 +26,12 @@ from ..security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
+RESET_TOKEN_TTL_MINUTES = 30
+
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-def register(body: RegisterRequest, db: DbSession):
+@limiter.limit("5/hour")
+def register(request: Request, body: RegisterRequest, db: DbSession):
     exists = db.scalar(select(User).where(User.email == body.email))
     if exists:
         raise HTTPException(status.HTTP_409_CONFLICT, "Email is already registered")
@@ -36,7 +46,8 @@ def register(body: RegisterRequest, db: DbSession):
 
 
 @router.post("/login", response_model=Token)
-def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession):
+@limiter.limit("10/minute")
+def login(request: Request, form: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession):
     # OAuth2 password form calls the field "username"; ours is the email.
     user = db.scalar(select(User).where(User.email == form.username))
     # Same error whether the email is unknown or the password is wrong —
@@ -49,7 +60,8 @@ def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession):
 
 
 @router.post("/google", response_model=Token)
-def google_login(body: GoogleLoginRequest, db: DbSession):
+@limiter.limit("10/minute")
+def google_login(request: Request, body: GoogleLoginRequest, db: DbSession):
     if not settings.google_client_id:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -103,6 +115,60 @@ def change_password(body: ChangePasswordRequest, user: CurrentUser, db: DbSessio
     if not verify_password(body.current_password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Current password is incorrect")
     user.password_hash = hash_password(body.new_password)
+    db.commit()
+
+
+@router.post("/forgot-password", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("3/hour")
+def forgot_password(request: Request, body: ForgotPasswordRequest, db: DbSession):
+    # Same response either way — whether the email exists, and if it does,
+    # which auth method it uses, is never revealed to the caller.
+    user = db.scalar(select(User).where(User.email == body.email))
+    if user is None:
+        return
+    if user.password_hash is None:
+        send_email(
+            user.email,
+            "Sign in to GroundWork",
+            "<p>This account uses Google sign-in, so there's no password to reset — "
+            'use the "Continue with Google" button on the sign-in page instead.</p>',
+        )
+        return
+    # Any earlier outstanding link becomes invalid the moment a new one is
+    # requested — only the most recent reset attempt should ever work.
+    db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == user.id))
+    raw_token = secrets.token_urlsafe(32)
+    db.add(
+        PasswordResetToken(
+            user_id=user.id,
+            token_hash=hashlib.sha256(raw_token.encode()).hexdigest(),
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=RESET_TOKEN_TTL_MINUTES),
+        )
+    )
+    db.commit()
+    reset_link = f"{settings.frontend_url}/reset-password?token={raw_token}"
+    send_email(
+        user.email,
+        "Reset your GroundWork password",
+        f"<p>Click below to choose a new password. This link expires in "
+        f"{RESET_TOKEN_TTL_MINUTES} minutes.</p>"
+        f'<p><a href="{reset_link}">{reset_link}</a></p>'
+        f"<p>If you didn't request this, you can safely ignore this email.</p>",
+    )
+
+
+@router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("10/hour")
+def reset_password(request: Request, body: ResetPasswordRequest, db: DbSession):
+    token_hash = hashlib.sha256(body.token.encode()).hexdigest()
+    row = db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash))
+    if row is None or row.expires_at < datetime.now(timezone.utc):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This reset link is invalid or has expired.")
+    user = db.get(User, row.user_id)
+    user.password_hash = hash_password(body.new_password)
+    # Invalidate every outstanding token for this user, not just the one
+    # used — a leaked older link shouldn't still work after a reset.
+    db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == user.id))
     db.commit()
 
 

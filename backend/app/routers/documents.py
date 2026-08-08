@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response, UploadFile, status
 from sqlalchemy import func, select
 
 from .. import ai
@@ -6,6 +6,7 @@ from ..db import SessionLocal, get_engine
 from ..deps import CurrentUser, DbSession
 from ..ingestion import ExtractionError, ingest_file, ingest_youtube, youtube_id, youtube_title
 from ..models import Document, DocumentChunk, Subject, Topic
+from ..ratelimit import limiter
 from ..schemas import (
     ChatRequest,
     ChatResponse,
@@ -250,8 +251,9 @@ def get_document_file(document_id: int, user: CurrentUser, db: DbSession):
 
 
 @router.post("/documents/{document_id}/chat", response_model=ChatResponse)
+@limiter.limit("30/hour")  # keyed by user — see ratelimit.py
 def chat_with_document(
-    document_id: int, body: ChatRequest, user: CurrentUser, db: DbSession
+    request: Request, document_id: int, body: ChatRequest, user: CurrentUser, db: DbSession
 ):
     """Grounded Q&A over one document: retrieve its most relevant chunks for
     the question, answer strictly from them, return the cited passages."""
@@ -296,7 +298,8 @@ def chat_with_document(
 
 
 @router.post("/topics/{topic_id}/chat", response_model=ChatResponse)
-def chat_with_topic(topic_id: int, body: ChatRequest, user: CurrentUser, db: DbSession):
+@limiter.limit("30/hour")  # keyed by user — see ratelimit.py
+def chat_with_topic(request: Request, topic_id: int, body: ChatRequest, user: CurrentUser, db: DbSession):
     """Grounded Q&A across EVERY source in a topic — PDFs and video transcripts
     pooled together. Same shape as document chat, wider retrieval."""
     get_owned_topic(db, user.id, topic_id)

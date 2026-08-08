@@ -45,7 +45,12 @@ export default function LoginPage() {
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-sm font-medium text-chalk">Password</span>
+            <span className="mb-1 flex items-baseline justify-between">
+              <span className="text-sm font-medium text-chalk">Password</span>
+              <Link to="/forgot-password" className="text-xs font-medium text-blue hover:underline">
+                Forgot password?
+              </Link>
+            </span>
             <PasswordInput
               value={password}
               onChange={setPassword}

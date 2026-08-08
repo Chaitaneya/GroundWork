@@ -1,9 +1,10 @@
-from fastapi import APIRouter, BackgroundTasks, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
 from sqlalchemy import select
 
 from ..deps import CurrentUser, DbSession
 from ..generation import run_generation_job
 from ..models import DocumentChunk, FlashcardSource, GenerationJob, NoteSource, QuestionSource
+from ..ratelimit import limiter
 from ..schemas import ChunkOut, GenerateRequest, GenerationJobOut
 from .flashcards import get_owned_flashcard
 from .notes import get_owned_note
@@ -17,7 +18,12 @@ router = APIRouter(prefix="/api", tags=["ai"])
     response_model=GenerationJobOut,
     status_code=status.HTTP_202_ACCEPTED,
 )
+# Keyed by user (see ratelimit.py), not IP — this is what actually protects
+# the Gemini quota (a shared, limited resource) from one account burning
+# through it, regardless of which network they're on.
+@limiter.limit("20/hour")
 def start_generation(
+    request: Request,
     topic_id: int,
     body: GenerateRequest,
     background_tasks: BackgroundTasks,
