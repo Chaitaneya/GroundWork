@@ -42,5 +42,14 @@ class Settings(BaseSettings):
     resend_api_key: str = ""
     resend_from_email: str = "onboarding@resend.dev"
 
+    # YouTube transcript fetches from a cloud host's shared IP get blocked by
+    # YouTube outright (IpBlocked) — they don't get blocked from a residential
+    # IP like a laptop's. Empty = fetch directly (works in local dev); set
+    # both to route through Webshare's rotating residential proxies, the
+    # youtube-transcript-api maintainer's own documented fix for this exact
+    # problem on hosts like Render/Heroku/AWS.
+    webshare_proxy_username: str = ""
+    webshare_proxy_password: str = ""
+
 
 settings = Settings()

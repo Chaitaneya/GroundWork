@@ -14,6 +14,8 @@ from dataclasses import dataclass
 
 from pypdf import PdfReader
 
+from .config import settings
+
 # All in "tokens", estimated as chars/4. These are starting values — tune
 # them later by looking at real chunks.
 TARGET_TOKENS = 650
@@ -77,6 +79,26 @@ def youtube_title(video_id: str) -> str | None:
     return title.strip()[:200] if isinstance(title, str) and title.strip() else None
 
 
+def _transcript_api() -> "YouTubeTranscriptApi":  # type: ignore[name-defined]
+    """A plain fetch works from a laptop's residential IP (local dev), but
+    YouTube outright blocks the same request from a cloud host's shared IP
+    (Render, Heroku, AWS, ...) — an IpBlocked error, not a per-video problem.
+    Routing through Webshare's rotating residential proxies is the fix the
+    library's own maintainer documents for exactly this; empty credentials
+    (the default, and every local dev setup) just fetch directly."""
+    from youtube_transcript_api import YouTubeTranscriptApi
+    from youtube_transcript_api.proxies import WebshareProxyConfig
+
+    if not settings.webshare_proxy_username or not settings.webshare_proxy_password:
+        return YouTubeTranscriptApi()
+    return YouTubeTranscriptApi(
+        proxy_config=WebshareProxyConfig(
+            proxy_username=settings.webshare_proxy_username,
+            proxy_password=settings.webshare_proxy_password,
+        )
+    )
+
+
 def ingest_youtube(url: str) -> tuple[str, list["PreparedChunk"]]:
     """Fetch a video's transcript and chunk it. Each chunk's `page_number`
     holds the start-second of its first line, so the UI can cite a timestamp
@@ -85,11 +107,9 @@ def ingest_youtube(url: str) -> tuple[str, list["PreparedChunk"]]:
     Returns (video_id, chunks). Raises ExtractionError with a user-facing
     message when no usable transcript exists.
     """
-    from youtube_transcript_api import YouTubeTranscriptApi  # local: heavy import
-
     vid = youtube_id(url)
     try:
-        fetched = YouTubeTranscriptApi().fetch(vid)
+        fetched = _transcript_api().fetch(vid)
     except Exception as exc:
         raise ExtractionError(
             "Couldn't get a transcript for this video — it may have captions "
