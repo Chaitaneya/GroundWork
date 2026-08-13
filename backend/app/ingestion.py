@@ -107,9 +107,20 @@ def ingest_youtube(url: str) -> tuple[str, list["PreparedChunk"]]:
     Returns (video_id, chunks). Raises ExtractionError with a user-facing
     message when no usable transcript exists.
     """
+    from youtube_transcript_api import RequestBlocked
+
     vid = youtube_id(url)
     try:
         fetched = _transcript_api().fetch(vid)
+    except RequestBlocked as exc:
+        # Not this video's fault — YouTube is rate-limiting/blocking this
+        # server's IP outright (see _transcript_api's docstring). Telling the
+        # user "captions may be disabled" here would be actively misleading.
+        raise ExtractionError(
+            "YouTube video ingestion isn't reliably available on this server right now "
+            "(YouTube is rate-limiting our hosting provider's IP, not this specific "
+            "video). Upload the reading material as a PDF or paste it as text instead."
+        ) from exc
     except Exception as exc:
         raise ExtractionError(
             "Couldn't get a transcript for this video — it may have captions "
