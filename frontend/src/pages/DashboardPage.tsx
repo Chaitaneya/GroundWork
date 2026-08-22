@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchDashboard, type Dashboard, type TopicStat } from "../api";
+import { getCached } from "../cache";
 import Button from "../components/Button";
 import EmptyState from "../components/EmptyState";
 import { PlusIcon } from "../components/icons";
@@ -92,7 +93,7 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchDashboard().then(setData).catch((e: Error) => setError(e.message));
+    getCached("dashboard", fetchDashboard).then(setData).catch((e: Error) => setError(e.message));
   }, []);
 
   if (error) return <p className="text-[#B4231F]">{error}</p>;

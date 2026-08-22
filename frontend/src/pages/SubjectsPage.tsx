@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Button from "../components/Button";
 import { PencilIcon, PlusIcon, XIcon } from "../components/icons";
 import { Link } from "react-router-dom";
+import { getCached, invalidate } from "../cache";
 import EmptyState from "../components/EmptyState";
 import { useQuickAdd } from "../components/QuickAdd";
 import Skeleton from "../components/Skeleton";
@@ -31,7 +32,7 @@ export default function SubjectsPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    listSubjects().then(setSubjects).catch((e: Error) => setError(e.message));
+    getCached("subjects", listSubjects).then(setSubjects).catch((e: Error) => setError(e.message));
   }, []);
 
   async function onCreate(e: FormEvent) {
@@ -40,6 +41,7 @@ export default function SubjectsPage() {
     try {
       const subject = await createSubject(name.trim(), description.trim());
       setSubjects((prev) => [...(prev ?? []), subject]);
+      invalidate("subjects");
       setName("");
       setDescription("");
       toast.success(`Added "${subject.name}"`);
@@ -50,11 +52,14 @@ export default function SubjectsPage() {
 
   async function onDelete(id: number) {
     if (!confirm("Delete this subject and all its topics?")) return;
+    const removed = subjects?.find((s) => s.id === id) ?? null;
+    setSubjects((prev) => (prev ?? []).filter((s) => s.id !== id));
     try {
       await deleteSubject(id);
-      setSubjects((prev) => (prev ?? []).filter((s) => s.id !== id));
+      invalidate("subjects");
       toast.success("Subject deleted");
     } catch (err) {
+      setSubjects((prev) => (removed ? [...(prev ?? []), removed] : prev));
       toast.error(err instanceof ApiError ? err.message : "Could not delete this subject");
     }
   }
@@ -74,6 +79,7 @@ export default function SubjectsPage() {
           s.id === updated.id ? { ...updated, topic_count: s.topic_count } : s,
         ),
       );
+      invalidate("subjects");
       setDraft(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not reach the server");

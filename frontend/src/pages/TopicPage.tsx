@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeftIcon, XIcon } from "../components/icons";
 import { useParams } from "react-router-dom";
+import { getCached } from "../cache";
 import Button from "../components/Button";
 import ChatPanel from "../components/ChatPanel";
 import EmptyState from "../components/EmptyState";
@@ -57,7 +58,7 @@ export default function TopicPage() {
   );
 
   useEffect(() => {
-    getTopic(id).then(setTopic).catch((e: Error) => setError(e.message));
+    getCached(`topic:${id}`, () => getTopic(id)).then(setTopic).catch((e: Error) => setError(e.message));
     refreshDocuments();
   }, [id, refreshDocuments]);
 

@@ -8,6 +8,7 @@ import {
   updateFlashcard,
   type Flashcard,
 } from "../api";
+import { invalidate } from "../cache";
 import Button from "./Button";
 import EmptyState from "./EmptyState";
 import GenerateBar from "./GenerateBar";
@@ -48,6 +49,7 @@ export default function FlashcardsSection({ topicId }: { topicId: number }) {
     try {
       const card = await createFlashcard(topicId, front.trim(), back.trim());
       setCards((prev) => [...(prev ?? []), card]);
+      invalidate("dashboard");
       setFront("");
       setBack("");
       toast.success("Flashcard added");
@@ -65,6 +67,7 @@ export default function FlashcardsSection({ topicId }: { topicId: number }) {
         back: editing.back.trim(),
       });
       setCards((prev) => (prev ?? []).map((c) => (c.id === updated.id ? updated : c)));
+      invalidate("dashboard");
       setEditing(null);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Could not save this flashcard");
@@ -73,18 +76,21 @@ export default function FlashcardsSection({ topicId }: { topicId: number }) {
 
   async function onDelete(id: number) {
     if (!confirm("Delete this flashcard and its review history?")) return;
+    const removed = cards?.find((c) => c.id === id) ?? null;
+    setCards((prev) => (prev ?? []).filter((c) => c.id !== id));
     try {
       await deleteFlashcard(id);
-      setCards((prev) => (prev ?? []).filter((c) => c.id !== id));
+      invalidate("dashboard");
       toast.success("Flashcard deleted");
     } catch (err) {
+      setCards((prev) => (removed ? [...(prev ?? []), removed] : prev));
       toast.error(err instanceof ApiError ? err.message : "Could not delete this flashcard");
     }
   }
 
   return (
     <div className="space-y-6">
-      <GenerateBar topicId={topicId} kind="flashcards" onDone={load} />
+      <GenerateBar topicId={topicId} kind="flashcards" onDone={() => { load(); invalidate("dashboard"); }} />
       {cards === null && (
         <ul className="space-y-2">
           {[0, 1, 2].map((i) => (

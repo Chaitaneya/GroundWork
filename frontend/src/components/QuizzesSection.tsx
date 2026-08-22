@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, createQuiz, deleteQuiz, listQuizzes, type Quiz } from "../api";
+import { invalidate } from "../cache";
 import Button from "./Button";
 import EmptyState from "./EmptyState";
 import GenerateBar from "./GenerateBar";
@@ -28,6 +29,7 @@ export default function QuizzesSection({ topicId }: { topicId: number }) {
     try {
       const quiz = await createQuiz(topicId, title.trim());
       setQuizzes((prev) => [...(prev ?? []), quiz]);
+      invalidate("dashboard");
       setTitle("");
       toast.success(`Created "${quiz.title}"`);
     } catch (err) {
@@ -37,18 +39,21 @@ export default function QuizzesSection({ topicId }: { topicId: number }) {
 
   async function onDelete(id: number) {
     if (!confirm("Delete this quiz, its questions, and all attempts?")) return;
+    const removed = quizzes?.find((q) => q.id === id) ?? null;
+    setQuizzes((prev) => (prev ?? []).filter((q) => q.id !== id));
     try {
       await deleteQuiz(id);
-      setQuizzes((prev) => (prev ?? []).filter((q) => q.id !== id));
+      invalidate("dashboard");
       toast.success("Quiz deleted");
     } catch (err) {
+      setQuizzes((prev) => (removed ? [...(prev ?? []), removed] : prev));
       toast.error(err instanceof ApiError ? err.message : "Could not delete this quiz");
     }
   }
 
   return (
     <div className="space-y-6">
-      <GenerateBar topicId={topicId} kind="quiz" onDone={load} />
+      <GenerateBar topicId={topicId} kind="quiz" onDone={() => { load(); invalidate("dashboard"); }} />
       {quizzes === null && (
         <ul className="space-y-2">
           {[0, 1, 2].map((i) => (

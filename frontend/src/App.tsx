@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes } from "r
 import { AuthProvider, RequireAuth, useAuth } from "./auth";
 import { BookIcon, GearIcon, HomeIcon, LogOutIcon, PlusIcon, ZapIcon } from "./components/icons";
 import { QuickAddProvider, useQuickAdd } from "./components/QuickAdd";
+import Skeleton from "./components/Skeleton";
 import { ToastProvider } from "./components/Toast";
 import Wordmark from "./components/Wordmark";
 
@@ -37,7 +38,14 @@ function NotFoundPage() {
 /** Visitors see the landing page; signed-in users go straight to the dashboard. */
 function HomeGate() {
   const { user, initializing } = useAuth();
-  if (initializing) return null;
+  if (initializing) {
+    return (
+      <div className="mx-auto max-w-7xl space-y-4 px-4 py-8 sm:px-6">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
   return user ? <Navigate to="/dashboard" replace /> : <LandingPage />;
 }
 

@@ -14,6 +14,8 @@ import {
   setToken,
   type User,
 } from "./api";
+import { invalidate } from "./cache";
+import Skeleton from "./components/Skeleton";
 
 interface AuthContextValue {
   user: User | null;
@@ -55,6 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   function signOut() {
     setToken(null);
     setUser(null);
+    invalidate(""); // prevent one user's cached data leaking to the next on a shared browser
   }
 
   async function refreshUser() {
@@ -79,7 +82,13 @@ export function useAuth(): AuthContextValue {
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { user, initializing } = useAuth();
   if (initializing) {
-    return <p className="p-8 text-dust">Loading…</p>;
+    return (
+      <div className="mx-auto max-w-7xl space-y-4 px-4 py-8 sm:px-6">
+        <Skeleton className="h-6 w-32" />
+        <Skeleton className="h-32 w-full" />
+        <Skeleton className="h-32 w-full" />
+      </div>
+    );
   }
   if (!user) {
     return <Navigate to="/login" replace />;

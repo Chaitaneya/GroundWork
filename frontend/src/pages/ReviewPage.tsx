@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, fetchReviewQueue, reviewFlashcard, type QueueCard } from "../api";
+import { invalidate } from "../cache";
 import Button from "../components/Button";
 import { EmptyIcon } from "../components/icons";
 import { useToast } from "../components/Toast";
@@ -33,6 +34,7 @@ export default function ReviewPage() {
       if (!card) return;
       try {
         await reviewFlashcard(card.id, rating);
+        invalidate("dashboard");
         setQueue((prev) => (prev ?? []).slice(1));
         setRevealed(false);
         setDone((n) => n + 1);

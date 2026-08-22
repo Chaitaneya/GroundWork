@@ -19,6 +19,7 @@ import {
   type Subject,
   type Topic,
 } from "../api";
+import { getCached, invalidate } from "../cache";
 import ComboBox from "./ComboBox";
 import { useToast } from "./Toast";
 
@@ -80,7 +81,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
     setSelectedTopic(null);
     setSubmitting(false);
 
-    listSubjects()
+    getCached("subjects", listSubjects)
       .then((all) => {
         setSubjects(all);
         const preselected = preset?.subjectId ? all.find((s) => s.id === preset.subjectId) : null;
@@ -109,7 +110,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
     setSubjectText(subject.name);
     setSelectedTopic(null);
     setTopicText("");
-    listTopics(subject.id)
+    getCached(`topics:${subject.id}`, () => listTopics(subject.id))
       .then(setTopics)
       .catch(() => setTopics([]));
   }
@@ -159,6 +160,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
         const created = await createSubject(subjectText.trim(), "");
         subjectId = created.id;
         createdSubjectName = created.name;
+        invalidate("subjects");
       }
     } catch (err) {
       toast.error(errorMessage(err, "Could not create that subject"));
@@ -173,6 +175,9 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
       } else {
         const created = await createTopic(subjectId, topicText.trim(), "");
         topicId = created.id;
+        invalidate(`topics:${subjectId}`);
+        invalidate("subjects");
+        invalidate("dashboard");
       }
     } catch (err) {
       const prefix = createdSubjectName ? `Created "${createdSubjectName}", but ` : "";

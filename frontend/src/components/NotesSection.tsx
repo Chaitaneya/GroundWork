@@ -9,6 +9,7 @@ import {
   updateNote,
   type Note,
 } from "../api";
+import { invalidate } from "../cache";
 import Button from "./Button";
 import EmptyState from "./EmptyState";
 import GenerateBar from "./GenerateBar";
@@ -40,6 +41,7 @@ export default function NotesSection({ topicId }: { topicId: number }) {
     try {
       const note = await createNote(topicId, title.trim(), content);
       setNotes((prev) => [...(prev ?? []), note]);
+      invalidate("dashboard");
       setTitle("");
       setContent("");
       toast.success("Note added");
@@ -57,6 +59,7 @@ export default function NotesSection({ topicId }: { topicId: number }) {
         content_md: editing.content,
       });
       setNotes((prev) => (prev ?? []).map((n) => (n.id === updated.id ? updated : n)));
+      invalidate("dashboard");
       setEditing(null);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Could not save this note");
@@ -65,18 +68,21 @@ export default function NotesSection({ topicId }: { topicId: number }) {
 
   async function onDelete(id: number) {
     if (!confirm("Delete this note?")) return;
+    const removed = notes?.find((n) => n.id === id) ?? null;
+    setNotes((prev) => (prev ?? []).filter((n) => n.id !== id));
     try {
       await deleteNote(id);
-      setNotes((prev) => (prev ?? []).filter((n) => n.id !== id));
+      invalidate("dashboard");
       toast.success("Note deleted");
     } catch (err) {
+      setNotes((prev) => (removed ? [...(prev ?? []), removed] : prev));
       toast.error(err instanceof ApiError ? err.message : "Could not delete this note");
     }
   }
 
   return (
     <div className="space-y-6">
-      <GenerateBar topicId={topicId} kind="notes" onDone={load} />
+      <GenerateBar topicId={topicId} kind="notes" onDone={() => { load(); invalidate("dashboard"); }} />
       {notes === null && (
         <ul className="space-y-2">
           {[0, 1, 2].map((i) => (

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Button from "../components/Button";
 import { ArrowLeftIcon, PencilIcon, PlusIcon, XIcon } from "../components/icons";
 import { Link, useParams } from "react-router-dom";
+import { getCached, invalidate } from "../cache";
 import EmptyState from "../components/EmptyState";
 import { useQuickAdd } from "../components/QuickAdd";
 import Skeleton from "../components/Skeleton";
@@ -37,7 +38,10 @@ export default function SubjectPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([getSubject(id), listTopics(id)])
+    Promise.all([
+      getCached(`subject:${id}`, () => getSubject(id)),
+      getCached(`topics:${id}`, () => listTopics(id)),
+    ])
       .then(([s, t]) => {
         setSubject(s);
         setTopics(t);
@@ -51,6 +55,9 @@ export default function SubjectPage() {
     try {
       const topic = await createTopic(id, name.trim(), description.trim());
       setTopics((prev) => [...(prev ?? []), topic]);
+      invalidate(`topics:${id}`);
+      invalidate("subjects");
+      invalidate("dashboard");
       setName("");
       setDescription("");
       toast.success(`Added "${topic.name}"`);
@@ -61,11 +68,16 @@ export default function SubjectPage() {
 
   async function onDelete(topicId: number) {
     if (!confirm("Delete this topic?")) return;
+    const removed = topics?.find((t) => t.id === topicId) ?? null;
+    setTopics((prev) => (prev ?? []).filter((t) => t.id !== topicId));
     try {
       await deleteTopic(topicId);
-      setTopics((prev) => (prev ?? []).filter((t) => t.id !== topicId));
+      invalidate(`topics:${id}`);
+      invalidate("subjects");
+      invalidate("dashboard");
       toast.success("Topic deleted");
     } catch (err) {
+      setTopics((prev) => (removed ? [...(prev ?? []), removed] : prev));
       toast.error(err instanceof ApiError ? err.message : "Could not delete this topic");
     }
   }
@@ -80,6 +92,9 @@ export default function SubjectPage() {
         description: draft.description.trim(),
       });
       setTopics((prev) => (prev ?? []).map((t) => (t.id === updated.id ? updated : t)));
+      invalidate(`topics:${id}`);
+      invalidate("subjects");
+      invalidate("dashboard");
       setDraft(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not reach the server");
