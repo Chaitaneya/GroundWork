@@ -286,6 +286,7 @@ def chat_with_document(
     by_id = {c.id: c for c in chunks}
     sources = [
         ChatSource(
+            document_id=by_id[cid].document_id,
             page_number=by_id[cid].page_number,
             snippet=by_id[cid].content[:300],
             source_type=by_id[cid].source_type,
@@ -329,6 +330,7 @@ def chat_with_topic(request: Request, topic_id: int, body: ChatRequest, user: Cu
     by_id = {c.id: c for c in chunks}
     sources = [
         ChatSource(
+            document_id=by_id[cid].document_id,
             page_number=by_id[cid].page_number,
             snippet=by_id[cid].content[:300],
             source_type=by_id[cid].source_type,

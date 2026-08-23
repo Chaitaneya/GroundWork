@@ -111,6 +111,7 @@ export interface Document {
 
 export interface Chunk {
   id: number;
+  document_id: number;
   chunk_index: number;
   /** A page number for files, a start-second for video transcripts —
    *  source_type says which. Format it with locatorLabel(). */
@@ -230,6 +231,7 @@ export async function fetchDocumentFileUrl(id: number): Promise<string> {
 }
 
 export interface ChatSource {
+  document_id: number;
   /** A page number for files, a start-second for video transcripts. */
   page_number: number;
   snippet: string;

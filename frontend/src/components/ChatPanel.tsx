@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { ApiError, type SourceType } from "../api";
-import { locatorLabel, youtubeId, youtubeWatchUrl } from "../format";
+import { locatorLabel } from "../format";
 import { SendIcon } from "./icons";
 
 export interface ChatSourceLike {
+  document_id: number;
   page_number: number;
   snippet: string;
   source_type: SourceType;
@@ -39,33 +41,23 @@ function SourceChip({ source, onVideoSeek }: { source: ChatSourceLike; onVideoSe
   const chipClass =
     "rounded-full border border-blue/30 bg-blue/10 px-2 py-0.5 text-[11px] text-blue transition hover:bg-blue/20";
 
-  if (source.source_type === "youtube") {
-    if (onVideoSeek) {
-      return (
-        <button type="button" onClick={() => onVideoSeek(source.page_number)} title={source.snippet} className={chipClass}>
-          {label}
-        </button>
-      );
-    }
-    const videoId = youtubeId(source.source_url ?? null);
-    if (videoId) {
-      return (
-        <a
-          href={youtubeWatchUrl(videoId, source.page_number)}
-          target="_blank"
-          rel="noreferrer"
-          title={source.snippet}
-          className={chipClass}
-        >
-          {label}
-        </a>
-      );
-    }
+  if (source.source_type === "youtube" && onVideoSeek) {
+    return (
+      <button type="button" onClick={() => onVideoSeek(source.page_number)} title={source.snippet} className={chipClass}>
+        {label}
+      </button>
+    );
   }
   return (
-    <span title={source.snippet} className={`cursor-help ${chipClass}`}>
+    <Link
+      to={`/documents/${source.document_id}?page=${source.page_number}`}
+      target="_blank"
+      rel="noreferrer"
+      title={source.snippet}
+      className={chipClass}
+    >
       {label}
-    </span>
+    </Link>
   );
 }
 

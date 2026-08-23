@@ -1,23 +1,7 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import type { Chunk } from "../api";
-import { locatorLabel, youtubeId, youtubeWatchUrl } from "../format";
-
-/** A video passage's timestamp, linked to that moment on YouTube. */
-function VideoLocator({ chunk }: { chunk: Chunk }) {
-  const label = `video ${locatorLabel("youtube", chunk.page_number)}`;
-  const videoId = youtubeId(chunk.source_url);
-  if (!videoId) return <>{label}</>;
-  return (
-    <a
-      href={youtubeWatchUrl(videoId, chunk.page_number)}
-      target="_blank"
-      rel="noreferrer"
-      className="text-blue hover:underline"
-    >
-      {label}
-    </a>
-  );
-}
+import { locatorLabel } from "../format";
 
 /** Expandable "show sources" affordance for AI-generated items — renders the
  *  exact passages (page for files, timestamp for videos) the item came from. */
@@ -51,12 +35,14 @@ export default function SourcesView({ fetch }: { fetch: () => Promise<Chunk[]> }
             >
               <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-dust/80">
                 Source ·{" "}
-                {c.source_type === "youtube" ? (
-                  // A video citation is worth following — link it to the moment.
-                  <VideoLocator chunk={c} />
-                ) : (
-                  `page ${c.page_number}`
-                )}
+                <Link
+                  to={`/documents/${c.document_id}?page=${c.page_number}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-blue hover:underline"
+                >
+                  {locatorLabel(c.source_type, c.page_number)}
+                </Link>
               </p>
               <p className="whitespace-pre-wrap text-xs leading-relaxed text-dust">
                 {c.content}

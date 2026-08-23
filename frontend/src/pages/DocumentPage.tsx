@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { chatWithDocument, fetchDocumentFileUrl, getDocument, type Document } from "../api";
 import Button from "../components/Button";
 import ChatPanel from "../components/ChatPanel";
@@ -11,6 +11,15 @@ export default function DocumentPage() {
   const { documentId } = useParams();
   const id = Number(documentId);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  // A citation link (SourcesView, ChatPanel) opens this document at
+  // ?page=N — a page number for PDFs, a start-second for video. Number(null)
+  // is 0, not NaN, so the raw string must be checked before converting —
+  // otherwise a missing param reads as an explicit "page=0".
+  const rawPageParam = searchParams.get("page");
+  const pageParam = Number(rawPageParam);
+  const hasPageParam = rawPageParam !== null && Number.isFinite(pageParam) && pageParam >= 0;
 
   const [doc, setDoc] = useState<Document | null>(null);
   const [rawFileUrl, setRawFileUrl] = useState<string | null>(null);
@@ -22,10 +31,17 @@ export default function DocumentPage() {
   // Video sources only: which second the player should start at. Bumping this
   // remounts the iframe (via key), which is how you seek without pulling in
   // YouTube's JS player API.
-  const [startAt, setStartAt] = useState(0);
+  const [startAt, setStartAt] = useState(() => (hasPageParam ? pageParam : 0));
+  // The route doesn't remount when only the query string changes, so a
+  // second citation click to a different second on an already-open video
+  // needs this to re-sync startAt explicitly.
+  useEffect(() => {
+    if (hasPageParam) setStartAt(pageParam);
+  }, [pageParam, hasPageParam]);
 
   const isVideo = doc?.source_type === "youtube";
   const videoId = isVideo ? youtubeId(doc?.source_url ?? null) : null;
+  const pdfSrc = fileUrl ? (hasPageParam ? `${fileUrl}#page=${pageParam}` : fileUrl) : null;
 
   useEffect(() => {
     getDocument(id).then(setDoc).catch((e: Error) => setViewerError(e.message));
@@ -143,7 +159,10 @@ export default function DocumentPage() {
               searchable — ask about it on the right.
             </p>
           )}
-          {fileUrl && <iframe src={fileUrl} title="Document" className="h-full w-full" />}
+          {/* #page=N is fragment-only, so a plain src update won't re-navigate
+              an already-loaded PDF viewer — force a remount via key, same
+              trick as the video iframe's key={startAt} above. */}
+          {pdfSrc && <iframe key={pdfSrc} src={pdfSrc} title="Document" className="h-full w-full" />}
           {fileText !== null && (
             <div className="h-full overflow-y-auto p-5">
               <pre className="font-sans text-sm leading-relaxed whitespace-pre-wrap text-chalk">

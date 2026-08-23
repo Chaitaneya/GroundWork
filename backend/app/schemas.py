@@ -118,6 +118,7 @@ class ChunkOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    document_id: int
     chunk_index: int
     page_number: int  # page for files, start-second for video transcripts
     content: str
@@ -300,6 +301,7 @@ class ChatRequest(BaseModel):
 
 
 class ChatSource(BaseModel):
+    document_id: int
     page_number: int  # page for files, start-second for video transcripts
     snippet: str
     source_type: str = "pdf"
