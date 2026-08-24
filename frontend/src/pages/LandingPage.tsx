@@ -34,6 +34,7 @@ function IndexCardStack() {
   const transform = useMotionTemplate`perspective(1200px) rotateX(${rx}deg) rotateY(${ry}deg)`;
 
   useEffect(() => {
+    if (reduceMotion) return; // freeze on the initial card, unflipped — the "end state"
     const t = setInterval(() => {
       setFlipped((f) => {
         if (f) setI((n) => (n + 1) % DEMO_CARDS.length);
@@ -41,7 +42,7 @@ function IndexCardStack() {
       });
     }, 3200);
     return () => clearInterval(t);
-  }, []);
+  }, [reduceMotion]);
 
   function onMove(e: React.MouseEvent) {
     if (reduceMotion) return;
@@ -71,7 +72,7 @@ function IndexCardStack() {
         <div className="absolute inset-0 -translate-x-3 translate-y-2 -rotate-2 rounded-lg bg-[#F1F4F8]" />
         <motion.div
           animate={{ rotateY: flipped ? 180 : 0 }}
-          transition={{ duration: 0.6, ease: EASE_OUT }}
+          transition={{ duration: reduceMotion ? 0 : 0.6, ease: EASE_OUT }}
           className="relative h-full w-full [transform-style:preserve-3d]"
         >
           <div className={face}>
@@ -95,6 +96,79 @@ function IndexCardStack() {
         </motion.div>
       </motion.div>
     </div>
+  );
+}
+
+/** The "differentiator" demo: a real passage flips into the flashcard it
+ *  produced, citation and all. Plays once when scrolled into view; clicking
+ *  the citation flips back to the highlighted source sentence. */
+function SourceToCardDemo() {
+  const reduceMotion = useReducedMotion();
+  // Reduced motion sets the *initial* state to the end state (no autoplay) —
+  // it must not keep overriding state on every render, or the citation
+  // click (which toggles `flipped`) would have nothing to toggle.
+  const [highlighted, setHighlighted] = useState(() => !!reduceMotion);
+  const [flipped, setFlipped] = useState(() => !!reduceMotion);
+  const timeoutRef = useRef<number | undefined>(undefined);
+  const playedRef = useRef(false);
+
+  useEffect(() => () => window.clearTimeout(timeoutRef.current), []);
+
+  function playIntro() {
+    if (reduceMotion || playedRef.current) return;
+    playedRef.current = true;
+    setHighlighted(true);
+    timeoutRef.current = window.setTimeout(() => setFlipped(true), 900);
+  }
+
+  const flipDuration = reduceMotion ? 0 : 0.6;
+  const face =
+    "ruled absolute inset-0 flex flex-col justify-center overflow-hidden rounded-lg bg-card p-6 text-ink [backface-visibility:hidden]";
+
+  return (
+    <motion.div {...rise} onViewportEnter={playIntro} className="panel p-6">
+      <div className="relative h-80 [perspective:1200px]">
+        <motion.div
+          animate={{ rotateY: flipped ? 180 : 0 }}
+          transition={{ duration: flipDuration, ease: EASE_OUT }}
+          className="relative h-full w-full [transform-style:preserve-3d]"
+        >
+          <div className={face}>
+            <p className="font-mono text-xs text-dust">from a real study session</p>
+            <p className="mt-3 text-sm leading-relaxed text-dust">
+              First-Come-First-Served scheduling runs processes in the order they
+              arrive in the ready queue. This is simple to implement, but{" "}
+              <span
+                className={`mark rounded-sm transition-opacity duration-500 ${highlighted ? "opacity-100" : "opacity-0"}`}
+              >
+                it can cause the convoy effect, in which all other processes wait for
+                one big process to release the CPU
+              </span>
+              .
+            </p>
+          </div>
+          <div className={`${face} [transform:rotateY(180deg)]`}>
+            <p className="font-mono text-[11px] tracking-wide text-dust uppercase">
+              from a real study session
+            </p>
+            <p className="mt-3 font-medium text-ink">
+              Which algorithm suffers from the convoy effect?
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-dust">
+              FCFS — short processes pile up behind one long CPU-bound process,
+              inflating average waiting time.
+            </p>
+            <button
+              type="button"
+              onClick={() => setFlipped(false)}
+              className="cite mt-4 cursor-pointer self-start transition-colors hover:bg-edge"
+            >
+              p. 3
+            </button>
+          </div>
+        </motion.div>
+      </div>
+    </motion.div>
   );
 }
 
@@ -215,23 +289,7 @@ export default function LandingPage() {
               always check its work.
             </p>
           </motion.div>
-          <motion.div {...rise} className="panel p-6">
-            <p className="font-mono text-xs text-dust">from a real study session</p>
-            <p className="mt-3 font-medium text-ink">
-              Which algorithm suffers from the convoy effect?
-            </p>
-            <p className="mt-2 text-sm leading-relaxed text-dust">
-              FCFS — short processes pile up behind one long CPU-bound process,
-              inflating average waiting time.
-            </p>
-            <blockquote className="mt-4 border-l-2 border-rule pl-3">
-              <p className="font-mono text-[11px] text-dust/80 uppercase">source · page 3</p>
-              <p className="mt-1 text-xs leading-relaxed text-dust">
-                "…the convoy effect, in which all other processes wait for one big
-                process to release the CPU…"
-              </p>
-            </blockquote>
-          </motion.div>
+          <SourceToCardDemo />
         </div>
       </section>
 
