@@ -3,6 +3,7 @@ import {
   ApiError,
   createFlashcard,
   deleteFlashcard,
+  exportAnkiCsv,
   fetchFlashcardSources,
   listFlashcards,
   updateFlashcard,
@@ -27,13 +28,14 @@ function dueLabel(card: Flashcard): string {
   return `due in ${Math.round(days)}d`;
 }
 
-export default function FlashcardsSection({ topicId }: { topicId: number }) {
+export default function FlashcardsSection({ topicId, topicName }: { topicId: number; topicName: string }) {
   const toast = useToast();
   const [cards, setCards] = useState<Flashcard[] | null>(null);
   const [editing, setEditing] = useState<{ id: number; front: string; back: string } | null>(null);
   const [front, setFront] = useState("");
   const [back, setBack] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const load = useCallback(
     () => listFlashcards(topicId).then(setCards).catch((e: Error) => setError(e.message)),
@@ -88,9 +90,25 @@ export default function FlashcardsSection({ topicId }: { topicId: number }) {
     }
   }
 
+  async function onExport() {
+    setExporting(true);
+    try {
+      await exportAnkiCsv(topicId, topicName);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not export flashcards");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
-      <GenerateBar topicId={topicId} kind="flashcards" onDone={() => { load(); invalidate("dashboard"); }} />
+      <div className="flex flex-wrap items-center gap-2">
+        <GenerateBar topicId={topicId} kind="flashcards" onDone={() => { load(); invalidate("dashboard"); }} />
+        <Button variant="quiet" onClick={onExport} disabled={exporting} className="!py-1.5 !text-[13px]">
+          {exporting ? "Exporting…" : "Export to Anki"}
+        </Button>
+      </div>
       {cards === null && (
         <ul className="space-y-2">
           {[0, 1, 2].map((i) => (

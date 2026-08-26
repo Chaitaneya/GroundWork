@@ -315,6 +315,23 @@ export const reviewFlashcard = (id: number, rating: 1 | 2 | 3 | 4) =>
   postJson<Flashcard>(`/api/flashcards/${id}/review`, { rating });
 export const fetchReviewQueue = () => request<QueueCard[]>("/api/review/queue");
 
+/** Downloads a topic's flashcards as an Anki-importable CSV. Bypasses
+ *  request() (which always calls res.json()) since this response is CSV,
+ *  same pattern as fetchDocumentFileUrl's manual auth header. */
+export async function exportAnkiCsv(topicId: number, topicName: string): Promise<void> {
+  const headers = new Headers();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const res = await fetch(`${API_BASE}/api/topics/${topicId}/export/anki`, { headers });
+  if (!res.ok) throw new ApiError(res.status, "Could not export flashcards");
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${topicName || "flashcards"}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 // ---------- quizzes ----------
 
 export interface QuestionOption {

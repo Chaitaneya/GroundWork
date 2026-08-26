@@ -162,7 +162,7 @@ export default function TopicPage() {
         <NotesSection topicId={id} />
       </div>
       <div className={tab === "Flashcards" ? "" : "hidden"}>
-        <FlashcardsSection topicId={id} />
+        <FlashcardsSection topicId={id} topicName={topic?.name ?? "flashcards"} />
       </div>
       <div className={tab === "Quizzes" ? "" : "hidden"}>
         <QuizzesSection topicId={id} />

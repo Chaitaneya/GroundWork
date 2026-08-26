@@ -1,8 +1,15 @@
-from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import func, select
+import csv
+import io
+import re
+from urllib.parse import quote
 
+from fastapi import APIRouter, HTTPException, Response, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import contains_eager
+
+from ..ai import locator
 from ..deps import CurrentUser, DbSession
-from ..models import Subject, Topic
+from ..models import Document, DocumentChunk, Flashcard, FlashcardSource, Subject, Topic
 from ..schemas import TopicCreate, TopicOut, TopicUpdate
 from .subjects import get_owned_subject
 
@@ -75,3 +82,72 @@ def delete_topic(topic_id: int, user: CurrentUser, db: DbSession):
     topic = get_owned_topic(db, user.id, topic_id)
     db.delete(topic)
     db.commit()
+
+
+# ---------- Anki export ----------
+
+
+def flashcards_to_anki_csv(rows: list[tuple[str, str]]) -> str:
+    """(front, back) pairs -> Anki-importable CSV text (no header row — Anki's
+    modern CSV importer auto-detects column mapping). A pure function, no DB
+    — directly testable."""
+    buf = io.StringIO()
+    csv.writer(buf).writerows(rows)
+    return buf.getvalue()
+
+
+def _safe_ascii_filename(name: str) -> str:
+    cleaned = re.sub(r"[^\x20-\x7E]", "_", name).replace('"', "").strip()
+    return cleaned or "flashcards"
+
+
+@router.get("/topics/{topic_id}/export/anki")
+def export_anki(topic_id: int, user: CurrentUser, db: DbSession) -> Response:
+    topic = get_owned_topic(db, user.id, topic_id)
+
+    # Pending cards are AI proposals the user hasn't accepted yet — exporting
+    # them would leak unreviewed content into someone's Anki deck. Suspended
+    # cards are accepted and real, just paused from the review rotation, so
+    # they stay in.
+    cards = db.scalars(
+        select(Flashcard)
+        .where(Flashcard.topic_id == topic_id, Flashcard.pending.is_(False))
+        .order_by(Flashcard.created_at)
+    ).all()
+
+    # First (lowest page/timestamp) source chunk per card, if any — eager
+    # loads DocumentChunk.document via contains_eager so locator()'s
+    # chunk.source_type property doesn't lazy-load per chunk (N+1).
+    first_chunk_by_card: dict[int, DocumentChunk] = {}
+    if cards:
+        source_rows = db.execute(
+            select(FlashcardSource.flashcard_id, DocumentChunk)
+            .join(DocumentChunk, FlashcardSource.chunk_id == DocumentChunk.id)
+            .join(Document, DocumentChunk.document_id == Document.id)
+            .options(contains_eager(DocumentChunk.document))
+            .where(FlashcardSource.flashcard_id.in_([c.id for c in cards]))
+            .order_by(FlashcardSource.flashcard_id, DocumentChunk.page_number)
+        ).all()
+        for flashcard_id, chunk in source_rows:
+            first_chunk_by_card.setdefault(flashcard_id, chunk)
+
+    rows = []
+    for card in cards:
+        chunk = first_chunk_by_card.get(card.id)
+        # <br>, not \n — Anki renders fields as HTML, so a bare newline
+        # collapses instead of showing as a line break.
+        back = f"{card.back}<br><br>— {locator(chunk)}" if chunk else card.back
+        rows.append((card.front, back))
+
+    csv_text = flashcards_to_anki_csv(rows)
+    ascii_name = _safe_ascii_filename(topic.name)
+    encoded_name = quote(f"{topic.name}.csv")
+    return Response(
+        content=csv_text,
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{ascii_name}.csv"; filename*=UTF-8\'\'{encoded_name}'
+            )
+        },
+    )
