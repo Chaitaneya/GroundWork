@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
@@ -25,6 +26,8 @@ from ..schemas import (
 from ..security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+logger = logging.getLogger(__name__)
 
 RESET_TOKEN_TTL_MINUTES = 30
 
@@ -118,6 +121,21 @@ def change_password(body: ChangePasswordRequest, user: CurrentUser, db: DbSessio
     db.commit()
 
 
+def _send_or_log(to: str, subject: str, html: str) -> None:
+    """Send, but never let a provider outage fail the request.
+
+    This endpoint must answer 204 no matter what — it deliberately reveals
+    nothing about whether an account exists, and an exception escaping here
+    would 500. Worse, Starlette drops CORS headers on an unhandled
+    exception, so the browser reports that 500 as a CORS error and sends
+    you chasing the wrong bug entirely.
+    """
+    try:
+        send_email(to, subject, html)
+    except Exception:
+        logger.exception("Password-reset email to %s failed to send", to)
+
+
 @router.post("/forgot-password", status_code=status.HTTP_204_NO_CONTENT)
 @limiter.limit("3/hour")
 def forgot_password(request: Request, body: ForgotPasswordRequest, db: DbSession):
@@ -127,7 +145,7 @@ def forgot_password(request: Request, body: ForgotPasswordRequest, db: DbSession
     if user is None:
         return
     if user.password_hash is None:
-        send_email(
+        _send_or_log(
             user.email,
             "Sign in to GroundWork",
             "<p>This account uses Google sign-in, so there's no password to reset — "
@@ -147,7 +165,7 @@ def forgot_password(request: Request, body: ForgotPasswordRequest, db: DbSession
     )
     db.commit()
     reset_link = f"{settings.frontend_url}/reset-password?token={raw_token}"
-    send_email(
+    _send_or_log(
         user.email,
         "Reset your GroundWork password",
         f"<p>Click below to choose a new password. This link expires in "

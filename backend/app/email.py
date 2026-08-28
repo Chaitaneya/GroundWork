@@ -7,6 +7,7 @@ the server log) without requiring a real provider until you deploy.
 """
 
 import logging
+import re
 
 import httpx
 
@@ -17,7 +18,18 @@ logger = logging.getLogger(__name__)
 
 def send_email(to: str, subject: str, html: str) -> None:
     if not settings.resend_api_key:
-        logger.info("Email not configured — would have sent to %s:\n%s\n\n%s", to, subject, html)
+        # warning, not info: this is the dev fallback the developer has to
+        # actually see (it replaces the email entirely), and WARNING reaches
+        # stderr even if nothing has configured logging. The link is pulled
+        # out of the markup because hunting for an href inside a wall of
+        # logged HTML is exactly why this went unnoticed before.
+        link = re.search(r'href="([^"]+)"', html)
+        logger.warning(
+            "RESEND_API_KEY is unset — no email sent. Would have sent to %s: %r%s",
+            to,
+            subject,
+            f"\n    link: {link.group(1)}" if link else "",
+        )
         return
     response = httpx.post(
         "https://api.resend.com/emails",

@@ -22,6 +22,16 @@ from .routers import (
     topics,
 )
 
+# uvicorn configures only its own loggers (uvicorn/uvicorn.access), and it
+# doesn't touch the root logger — so without this, every logger.info() in
+# this app is silently dropped (Python's last-resort handler starts at
+# WARNING). That's how the dev password-reset link, which is *only* written
+# to the log when RESEND_API_KEY is unset, managed to go nowhere at all.
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(levelname)s:     %(name)s - %(message)s",
+)
+
 app = FastAPI(title="Groundwork API")
 
 app.state.limiter = limiter
