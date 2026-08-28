@@ -1,6 +1,14 @@
 // Central place for talking to the backend. Every fetch in the app goes
 // through request(), which attaches the auth token and normalizes errors.
-const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+//
+// 127.0.0.1 rather than localhost, deliberately: localhost resolves to BOTH
+// ::1 and 127.0.0.1, and uvicorn binds IPv4 only by default. Chrome tries
+// ::1 first, finds nothing listening, and hangs until ERR_CONNECTION_TIMED_OUT
+// — which the UI reports as "Could not reach the server" even though the
+// backend is up and healthy. Whether it happens at all depends on which
+// family the browser picks, so the bug comes and goes. Pinning IPv4 makes it
+// deterministic. Override with VITE_API_URL for anything non-local.
+const API_BASE = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
 
 const TOKEN_KEY = "groundwork_token";
 
