@@ -67,7 +67,13 @@ def send_email(to: str, subject: str, html: str) -> None:
     message.set_content(_plain_text(html))
     message.add_alternative(html, subtype="html")
 
+    # Google shows App Passwords as four space-separated groups, and that's
+    # how they get pasted into .env. The spaces aren't part of the secret,
+    # and leaving them in fails auth for a reason nothing in the error
+    # message points at.
+    password = settings.smtp_password.replace(" ", "")
+
     with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as server:
         server.starttls()
-        server.login(settings.smtp_user, settings.smtp_password)
+        server.login(settings.smtp_user, password)
         server.send_message(message)
