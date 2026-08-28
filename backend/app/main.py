@@ -1,4 +1,5 @@
 import logging
+import os
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -57,9 +58,24 @@ app.include_router(analytics.router)
 
 # The browser blocks JS on localhost:5173 from calling localhost:8000 unless
 # this API explicitly allows that origin — that's CORS.
+#
+# In local dev, allow localhost on ANY port. Vite walks forward to 5174,
+# 5175, ... whenever something still holds the port, and a rejected preflight
+# surfaces in the UI as the thoroughly unhelpful "Could not reach the server"
+# — which reads as "the backend is down" and sends you debugging the wrong
+# thing entirely. Pinning exact ports here just turns that into whack-a-mole.
+#
+# Production is unaffected: setting CORS_ORIGINS (as Render does) is treated
+# as "origins are configured deliberately", and the localhost wildcard is
+# dropped.
+_dev_localhost_origins = (
+    None if os.getenv("CORS_ORIGINS") else r"http://(localhost|127\.0\.0\.1):\d+"
+)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
+    allow_origin_regex=_dev_localhost_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
