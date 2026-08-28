@@ -90,7 +90,7 @@ function IndexCardStack() {
             </div>
             <p className="mt-3 text-base leading-snug">{card.a}</p>
             <p className="mt-auto self-start rounded border border-edge bg-[#F1F4F8] px-2 py-0.5 font-mono text-[11px] text-[#5B6B80]">
-              source: your PDF, p.{card.page}
+              your PDF · p. {card.page}
             </p>
           </div>
         </motion.div>
@@ -180,9 +180,9 @@ const rise = {
 };
 
 const STEPS = [
-  ["Upload the reading", "Drop in lecture PDFs or notes. GroundWork reads them page by page and builds an index of every passage."],
-  ["Generate with receipts", "It writes notes, flashcards, and quizzes from your material only. Anything it can't back with a citation gets thrown out before you see it."],
-  ["Review what slips", "A real spaced-repetition scheduler decides when each card returns. Topics you keep missing move to the front."],
+  ["Upload the reading", "Drop in a lecture PDF, your notes, or plain text. GroundWork splits it into passages and indexes each one, so it can always point back to where something came from."],
+  ["Generate with receipts", "Ask for notes, flashcards, or a quiz. Every item has to cite the passages it used — anything citing nothing, or citing something outside your material, is discarded before it reaches you."],
+  ["Review what slips", "Rate a card and SM-2 sets its next due date. Topics where you're failing quizzes and forgetting cards get pushed to the front of the queue."],
 ] as const;
 
 export default function LandingPage() {
@@ -228,9 +228,9 @@ export default function LandingPage() {
             transition={{ duration: 0.6, delay: 0.18, ease: EASE_OUT }}
             className="mt-5 max-w-md text-lg leading-relaxed text-dust"
           >
-            Upload your reading. GroundWork writes the cards, cites the exact page,
-            and schedules every review — nothing invented, everything from your
-            own material.
+            Upload your reading. GroundWork turns it into flashcards, notes, and
+            quizzes — each one pinned to the page it came from. Click any citation
+            and the document opens on that exact page.
           </motion.p>
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -260,7 +260,7 @@ export default function LandingPage() {
       {/* how it works — a real sequence, so numbers mean something */}
       <section id="how" className="mx-auto max-w-6xl px-5 py-16">
         <motion.h2 {...rise} className="font-display text-3xl font-bold text-ink">
-          Three steps, then it runs itself
+          Three steps, then the scheduler takes over
         </motion.h2>
         <div className="mt-8 grid gap-4 md:grid-cols-3">
           {STEPS.map(([title, body], idx) => (
@@ -283,10 +283,11 @@ export default function LandingPage() {
               It answers <span className="mark rounded-sm">from the page.</span>
             </h2>
             <p className="mt-4 max-w-md leading-relaxed text-dust">
-              Most AI study tools answer from thin air. GroundWork retrieves the
-              relevant passages from your uploads, refuses to go beyond them, and
-              pins a page reference on every card, note, and answer — so you can
-              always check its work.
+              Ask a question and GroundWork retrieves the relevant passages from
+              your own uploads, then answers from those and nothing else. Every
+              card, note, and answer carries a page reference — click it and the
+              document opens right there, so checking its work costs one click
+              instead of a search.
             </p>
           </motion.div>
           <SourceToCardDemo />
@@ -300,9 +301,11 @@ export default function LandingPage() {
             Reviewed today. Then in 6 days. Then 15.
           </h2>
           <p className="mt-3 max-w-lg leading-relaxed text-dust">
-            Rate a card once and the scheduler plans its future: easy cards drift
-            out for weeks, hard ones come back tomorrow. Miss quiz questions on a
-            topic and its whole queue moves up.
+            Those are the real intervals SM-2 produces for a card you rate "Good"
+            four times running — not an illustration. Forget one and it resets to
+            ten minutes. Miss quiz questions on a topic and its whole queue moves
+            up. And if you already live in Anki, export any topic as CSV —
+            citations come along.
           </p>
           <div className="mt-6 flex items-end gap-3">
             {[["1d", 12], ["6d", 36], ["15d", 60], ["38d", 96]].map(([label, h]) => (
@@ -324,18 +327,59 @@ export default function LandingPage() {
         </motion.div>
       </section>
 
+      {/* what this actually is — the honest bit */}
+      <section className="mx-auto max-w-6xl px-5 py-16">
+        <motion.div {...rise} className="panel p-8">
+          <h2 className="font-display text-3xl font-bold text-ink">
+            Built in the open, limits and all
+          </h2>
+          <div className="mt-4 grid gap-6 text-sm leading-relaxed text-dust md:grid-cols-2">
+            <p>
+              GroundWork is one student's project, not a company. The retrieval, the
+              citation checks, and the scheduler are all in the repo — if you'd rather
+              read the code than take my word for how the grounding works, that's the
+              point.
+            </p>
+            <p>
+              One known limit: YouTube ingestion works when you run it yourself, but
+              usually fails on the free hosting this demo sits on, because YouTube
+              blocks cloud-provider IPs. PDFs and text are the reliable path here.
+            </p>
+          </div>
+          <a
+            href="https://github.com/Chaitaneya/GroundWork"
+            target="_blank"
+            rel="noreferrer"
+            className="btn-quiet mt-6 inline-block px-5 py-2.5 text-sm"
+          >
+            Read the source on GitHub
+          </a>
+        </motion.div>
+      </section>
+
       {/* CTA */}
       <section className="px-5 py-24 text-center">
         <motion.h2 {...rise} className="font-display text-4xl font-bold text-ink">
           Lay the <span className="mark rounded-sm">groundwork</span> tonight.
         </motion.h2>
+        <motion.p {...rise} className="mx-auto mt-4 max-w-md leading-relaxed text-dust">
+          Free, and it takes one PDF to see whether the citations hold up.
+        </motion.p>
         <motion.div {...rise} className="mt-8">
           <Link to="/register" className="btn-marker px-8 py-4 text-lg">
             Create your free account
           </Link>
         </motion.div>
         <p className="mt-16 font-mono text-xs text-dust/70">
-          GroundWork — study from your own pages. Built by Chaitanya Pareek.
+          GroundWork — study from your own pages. Built by Chaitanya Pareek ·{" "}
+          <a
+            href="https://github.com/Chaitaneya/GroundWork"
+            target="_blank"
+            rel="noreferrer"
+            className="hover:text-blue hover:underline"
+          >
+            GitHub
+          </a>
         </p>
       </section>
     </div>
