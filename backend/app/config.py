@@ -11,7 +11,18 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = ""
-    cors_origins: list[str] = ["http://localhost:5173"]
+    # Vite claims 5173, but falls forward to 5174/5175 when an earlier dev
+    # server (or a suspended one) still holds the port — and the browser then
+    # calls from an origin the API doesn't allow, so the CORS preflight is
+    # rejected with a 400 and the UI just says "could not reach the server".
+    # Allowing the fallback ports costs nothing: production overrides this
+    # entirely via the CORS_ORIGINS env var.
+    cors_origins: list[str] = [
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://localhost:5175",
+        "http://127.0.0.1:5173",
+    ]
 
     # Signs JWTs — anyone holding this key can mint valid logins.
     secret_key: str = "dev-only-insecure-secret"
