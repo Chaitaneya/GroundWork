@@ -33,7 +33,14 @@ logging.basicConfig(
     format="%(levelname)s:     %(name)s - %(message)s",
 )
 
-app = FastAPI(title="Groundwork API")
+# docs_url/redoc_url/openapi_url all have to go: leaving openapi.json up
+# still hands out the whole API surface even with the UI pages disabled.
+app = FastAPI(
+    title="Groundwork API",
+    docs_url="/docs" if settings.enable_docs else None,
+    redoc_url="/redoc" if settings.enable_docs else None,
+    openapi_url="/openapi.json" if settings.enable_docs else None,
+)
 
 app.state.limiter = limiter
 app.add_middleware(SlowAPIMiddleware)

@@ -11,6 +11,12 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = ""
+
+    # Serves /docs, /redoc and /openapi.json. Off by default so a deploy that
+    # simply doesn't set it can't expose the full interactive API surface —
+    # every endpoint, schema and example — to anyone who guesses the URL.
+    # Local dev turns it on via .env; see .env.example.
+    enable_docs: bool = False
     # Vite claims 5173, but falls forward to 5174/5175 when an earlier dev
     # server (or a suspended one) still holds the port — and the browser then
     # calls from an origin the API doesn't allow, so the CORS preflight is

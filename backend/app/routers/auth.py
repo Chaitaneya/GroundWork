@@ -33,8 +33,18 @@ RESET_TOKEN_TTL_MINUTES = 30
 
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-@limiter.limit("5/hour")
+@limiter.limit("3/hour")
 def register(request: Request, body: RegisterRequest, db: DbSession):
+    # This 409 does tell a caller that an address is registered, unlike login
+    # and forgot-password, which are deliberately vague. That's a deliberate
+    # trade: hiding it means the signup form can't say "that email is taken",
+    # which costs every honest user far more than it costs an attacker.
+    #
+    # So the leak is rate-limited rather than removed — 3/hour per IP makes
+    # enumerating a user list impractically slow. Eliminating it properly
+    # needs verified signup (identical response either way, and the real
+    # answer sent by email), which is a feature, not a patch. Worth doing if
+    # this ever stores anything sensitive.
     exists = db.scalar(select(User).where(User.email == body.email))
     if exists:
         raise HTTPException(status.HTTP_409_CONFLICT, "Email is already registered")
