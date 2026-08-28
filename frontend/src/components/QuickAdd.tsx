@@ -286,13 +286,28 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
                 />
               </div>
             ) : (
-              <input
-                type="url"
-                value={videoUrl}
-                onChange={(e) => setVideoUrl(e.target.value)}
-                placeholder="https://youtube.com/watch?v=…"
-                className="w-full rounded-[10px] border border-edge bg-lamp px-3 py-2.5 text-[14px] text-ink placeholder:text-dust/70 focus:border-blue/60 focus:outline-none"
-              />
+              <div className="space-y-1.5">
+                <input
+                  type="url"
+                  value={videoUrl}
+                  onChange={(e) => setVideoUrl(e.target.value)}
+                  placeholder="https://youtube.com/watch?v=…"
+                  className="w-full rounded-[10px] border border-edge bg-lamp px-3 py-2.5 text-[14px] text-ink placeholder:text-dust/70 focus:border-blue/60 focus:outline-none"
+                />
+                <p className="text-xs text-dust/80">
+                  Heads up: YouTube blocks this hosted server's IP, so video ingestion often
+                  fails here — it works fine self-hosted.{" "}
+                  <a
+                    href="https://github.com/Chaitaneya/GroundWork"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-blue hover:underline"
+                  >
+                    Source on GitHub
+                  </a>
+                  .
+                </p>
+              </div>
             )}
 
             <div className="grid grid-cols-2 gap-3">

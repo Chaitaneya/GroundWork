@@ -212,6 +212,20 @@ export default function TopicPage() {
             A YouTube lecture — its transcript joins this topic's material, cited by timestamp.
             Needs captions available.
           </span>
+          <span className="w-full text-xs text-dust/80">
+            Heads up: YouTube blocks this hosted server's IP, so video ingestion often fails
+            here — PDFs and text work reliably either way. It works fine self-hosted with your
+            own proxy;{" "}
+            <a
+              href="https://github.com/Chaitaneya/GroundWork"
+              target="_blank"
+              rel="noreferrer"
+              className="text-blue hover:underline"
+            >
+              grab the code on GitHub
+            </a>{" "}
+            if you want to run it yourself.
+          </span>
         </form>
         {error && <p className="mb-3 text-sm text-[#B4231F]">{error}</p>}
 
