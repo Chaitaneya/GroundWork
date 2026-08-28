@@ -47,11 +47,21 @@ class Settings(BaseSettings):
     # production; Vite's dev server locally.
     frontend_url: str = "http://localhost:5173"
 
-    # Resend (transactional email — password reset). Empty key = the email
-    # is logged instead of sent, same pattern as gemini_api_key above; lets
-    # the reset flow work end-to-end in dev without a real provider.
-    resend_api_key: str = ""
-    resend_from_email: str = "onboarding@resend.dev"
+    # Brevo (transactional email — password reset). Empty key = the email is
+    # logged instead of sent, same pattern as gemini_api_key above; lets the
+    # reset flow work end-to-end in dev without a real provider.
+    #
+    # Brevo rather than Resend because it verifies a single sender ADDRESS
+    # instead of a whole domain — Resend's shared onboarding@resend.dev
+    # sender only ever delivers back to the account owner, so reaching real
+    # users there would mean buying and verifying a domain first.
+    #
+    # brevo_from_email has no default on purpose: it must be an address you
+    # confirmed under Senders & IP → Senders in Brevo, or every send is
+    # rejected. Both values are required before anything is actually sent.
+    brevo_api_key: str = ""
+    brevo_from_email: str = ""
+    brevo_from_name: str = "GroundWork"
 
     # YouTube transcript fetches from a cloud host's shared IP get blocked by
     # YouTube outright (IpBlocked) — they don't get blocked from a residential
