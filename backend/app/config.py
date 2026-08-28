@@ -47,21 +47,24 @@ class Settings(BaseSettings):
     # production; Vite's dev server locally.
     frontend_url: str = "http://localhost:5173"
 
-    # Brevo (transactional email — password reset). Empty key = the email is
-    # logged instead of sent, same pattern as gemini_api_key above; lets the
-    # reset flow work end-to-end in dev without a real provider.
+    # Transactional email (password reset) over plain SMTP. Empty user or
+    # password = the email is logged instead of sent, same pattern as
+    # gemini_api_key above; the reset flow still works end to end in dev
+    # with no provider at all.
     #
-    # Brevo rather than Resend because it verifies a single sender ADDRESS
-    # instead of a whole domain — Resend's shared onboarding@resend.dev
-    # sender only ever delivers back to the account owner, so reaching real
-    # users there would mean buying and verifying a domain first.
+    # SMTP rather than a hosted ESP (Resend, Brevo) because those all refuse,
+    # throttle, or spam-folder mail whose From: is a free webmail address:
+    # gmail.com publishes a strict DMARC policy, so a third party sending as
+    # @gmail.com fails alignment. Sending through Gmail's own SMTP is aligned
+    # by definition — no domain to buy, nothing for an ESP to flag.
     #
-    # brevo_from_email has no default on purpose: it must be an address you
-    # confirmed under Senders & IP → Senders in Brevo, or every send is
-    # rejected. Both values are required before anything is actually sent.
-    brevo_api_key: str = ""
-    brevo_from_email: str = ""
-    brevo_from_name: str = "GroundWork"
+    # smtp_password must be a Google App Password (needs 2-Step Verification
+    # on the account), never the account password itself.
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from_name: str = "GroundWork"
 
     # YouTube transcript fetches from a cloud host's shared IP get blocked by
     # YouTube outright (IpBlocked) — they don't get blocked from a residential

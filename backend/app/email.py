@@ -1,21 +1,39 @@
-"""Transactional email via Brevo's HTTP API.
+"""Transactional email over SMTP.
 
 Missing credentials = the email is logged instead of sent — same pattern as
 an unset GEMINI_API_KEY or GOOGLE_CLIENT_ID elsewhere in this app. That
 keeps the password-reset flow fully runnable in dev (the link shows up in
 the server log) without requiring a real provider until you deploy.
+
+Note this module is app.email; `from email.message import ...` below still
+resolves to the standard library, since Python 3 imports are absolute and
+this package is only ever reachable as app.email.
 """
 
 import logging
 import re
-
-import httpx
+import smtplib
+from email.message import EmailMessage
 
 from .config import settings
 
 logger = logging.getLogger(__name__)
 
-BREVO_ENDPOINT = "https://api.brevo.com/v3/smtp/email"
+
+def _first_link(html: str) -> str | None:
+    match = re.search(r'href="([^"]+)"', html)
+    return match.group(1) if match else None
+
+
+def _plain_text(html: str) -> str:
+    """A readable text/plain alternative.
+
+    Worth the few lines: HTML-only mail scores worse with spam filters, and
+    a reset email that lands in spam is the same as one never sent.
+    """
+    text = re.sub(r"<br\s*/?>|</p>", "\n", html, flags=re.IGNORECASE)
+    text = re.sub(r"<[^>]+>", "", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
 def _log_instead(to: str, subject: str, html: str, why: str) -> None:
@@ -27,35 +45,29 @@ def _log_instead(to: str, subject: str, html: str, why: str) -> None:
     because hunting for an href inside a wall of logged HTML is exactly how
     this went unnoticed before.
     """
-    link = re.search(r'href="([^"]+)"', html)
+    link = _first_link(html)
     logger.warning(
         "%s — no email sent. Would have sent to %s: %r%s",
         why,
         to,
         subject,
-        f"\n    link: {link.group(1)}" if link else "",
+        f"\n    link: {link}" if link else "",
     )
 
 
 def send_email(to: str, subject: str, html: str) -> None:
-    if not settings.brevo_api_key:
-        _log_instead(to, subject, html, "BREVO_API_KEY is unset")
+    if not settings.smtp_user or not settings.smtp_password:
+        _log_instead(to, subject, html, "SMTP_USER/SMTP_PASSWORD unset")
         return
-    if not settings.brevo_from_email:
-        # A key without a sender is a misconfiguration, not a dev default —
-        # Brevo rejects any send whose sender isn't a verified address, so
-        # say so plainly rather than letting it fail per-request.
-        _log_instead(to, subject, html, "BREVO_FROM_EMAIL is unset")
-        return
-    response = httpx.post(
-        BREVO_ENDPOINT,
-        headers={"api-key": settings.brevo_api_key, "content-type": "application/json"},
-        json={
-            "sender": {"name": settings.brevo_from_name, "email": settings.brevo_from_email},
-            "to": [{"email": to}],
-            "subject": subject,
-            "htmlContent": html,
-        },
-        timeout=10,
-    )
-    response.raise_for_status()
+
+    message = EmailMessage()
+    message["Subject"] = subject
+    message["From"] = f"{settings.smtp_from_name} <{settings.smtp_user}>"
+    message["To"] = to
+    message.set_content(_plain_text(html))
+    message.add_alternative(html, subtype="html")
+
+    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as server:
+        server.starttls()
+        server.login(settings.smtp_user, settings.smtp_password)
+        server.send_message(message)
