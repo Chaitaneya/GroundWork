@@ -24,11 +24,13 @@ Groundwork inverts the model: upload your own reading material, and every flashc
 
 Upload PDFs, text files, or Markdown notes into a topic. From there:
 
+- **Clickable citations** — every AI-generated item carries the page it came from. Click it and the document opens on that exact page (or, for a video source, at that second).
 - **Document chat** — ask questions about a single document and get answers pinned to the page they came from.
 - **AI-generated notes** — structured Markdown revision notes written from your material, not from the internet.
 - **AI-generated flashcards** — question-answer pairs ready for spaced repetition, each one traceable to its source passage.
 - **AI-generated quizzes** — multiple-choice, true/false, and short-answer questions at three difficulty tiers (introductory, standard, exam-level). Subsequent quizzes bias toward the ideas you recently answered incorrectly.
-- **SM-2 spaced repetition** — the same algorithm Anki uses, with Again / Hard / Good / Easy ratings. Easy cards drift out for weeks; forgotten cards come back within the session.
+- **SM-2 spaced repetition** — the algorithm Anki's classic scheduler is built on, with Again / Hard / Good / Easy ratings. Easy cards drift out for weeks; forgotten cards come back within the session.
+- **Anki export** — export any topic as a CSV Anki imports natively, source locator included, so the citations survive leaving the app.
 - **Weakness analytics** — a per-topic score computed at read time from quiz accuracy, flashcard fail rate, and average ease factor. No denormalization. No staleness.
 - **Full manual mode** — every AI feature is optional. The app is a complete study tool without a Gemini key.
 
@@ -133,35 +135,96 @@ groundwork/
 
 ---
 
-## Running locally
+## Run it yourself
 
-**One-time setup**
+Cloning this is genuinely the best way to use it — you get your own Gemini quota
+(no shared rate limits), YouTube ingestion actually works, and your study
+material stays on your machine.
+
+Takes about five minutes.
+
+### 1. Clone and install
 
 ```bash
-# Backend
+git clone https://github.com/Chaitaneya/GroundWork.git
+cd GroundWork
+
 cd backend
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 cp .env.example .env
-# Edit .env: paste your Neon DATABASE_URL and Gemini API key
-.venv/bin/alembic upgrade head
 
-# Frontend
 cd ../frontend
 npm install
 ```
 
-**Every dev session (two terminals)**
+### 2. Get a database (free, ~2 min)
+
+1. Sign up at **[neon.tech](https://neon.tech)** — free tier, no card
+2. Create a project; copy the connection string from the dashboard
+3. In the Neon **SQL Editor**, run this once to enable vector search:
+   ```sql
+   CREATE EXTENSION IF NOT EXISTS vector;
+   ```
+4. Put the connection string in `backend/.env` as `DATABASE_URL` (keep the
+   `?sslmode=require` on the end)
+
+Any PostgreSQL 15+ with pgvector works — Neon is just the easiest free option.
+
+### 3. Get a Gemini API key (free, ~1 min)
+
+1. Go to **[aistudio.google.com/apikey](https://aistudio.google.com/apikey)**
+2. **Create API key** → pick a Google Cloud project (or let it make one)
+3. Copy it into `backend/.env` as `GEMINI_API_KEY`
+
+The free tier is enough for real use. `GEMINI_API_KEY_FALLBACK` is optional — a
+second key from a different Google account, used automatically when the first
+hits its quota.
+
+**Skipping this is fine.** Without a key the AI features switch themselves off
+and everything else — documents, manual flashcards, quizzes, spaced repetition,
+analytics — still works.
+
+### 4. Generate a signing key
+
+```bash
+python3 -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Paste it into `backend/.env` as `SECRET_KEY`. This signs your login tokens;
+anyone holding it can mint a valid session, so treat it like a password.
+
+### 5. Create the tables and run
+
+```bash
+cd backend && .venv/bin/alembic upgrade head
+```
+
+Then two terminals:
 
 ```bash
 # Terminal 1 — API on :8000
 cd backend && .venv/bin/uvicorn app.main:app --reload --port 8000
+```
 
+```bash
 # Terminal 2 — UI on :5173
 cd frontend && npm run dev
 ```
 
-Open `http://localhost:5173`. The status page reports API and database health before you log in. Interactive API docs are at `http://localhost:8000/docs`.
+Open **http://localhost:5173** and register an account.
+
+`http://localhost:5173/status` reports API and database health without logging
+in — check there first if something looks wrong. Interactive API docs are at
+`http://localhost:8000/docs` (local only; disabled in production by default).
+
+### Optional extras
+
+| Want | Do this |
+|---|---|
+| "Continue with Google" | Create an OAuth client at [console.cloud.google.com](https://console.cloud.google.com/apis/credentials), add `http://localhost:5173` as an authorized JS origin, set `GOOGLE_CLIENT_ID` in both `backend/.env` and `frontend/.env` (as `VITE_GOOGLE_CLIENT_ID`) |
+| Password-reset emails | Set `SMTP_USER` / `SMTP_PASSWORD` in `backend/.env`. For Gmail, that's a [Google App Password](https://myaccount.google.com/apppasswords), not your account password. Leave them empty and the reset link is printed to the server log instead — the flow still works end to end |
+| Run the tests | `cd backend && .venv/bin/python -m pytest -q` (35 tests) and `cd frontend && npm run test` |
 
 ---
 
@@ -171,27 +234,52 @@ Open `http://localhost:5173`. The status page reports API and database health be
 
 | Variable | Required | Description |
 |---|---|---|
-| `DATABASE_URL` | Yes | Neon PostgreSQL connection string with `?sslmode=require` |
-| `SECRET_KEY` | Yes | Signs JWTs — rotate before deploying |
-| `GEMINI_API_KEY` | No | Required for AI features; AI gracefully disables itself if absent |
-| `GEMINI_API_KEY_FALLBACK` | No | Used automatically on rate limit (429/503) |
-| `CORS_ORIGINS` | Yes | JSON list of allowed frontend origins |
+| `DATABASE_URL` | Yes | PostgreSQL connection string with `?sslmode=require` |
+| `SECRET_KEY` | Yes | Signs JWTs — generate a fresh one, never reuse the example |
+| `GEMINI_API_KEY` | No | Enables AI features; they disable themselves cleanly if absent |
+| `GEMINI_API_KEY_FALLBACK` | No | Second key, used automatically when the first hits its quota |
+| `GOOGLE_CLIENT_ID` | No | Enables "Continue with Google"; the button degrades gracefully without it |
+| `SMTP_USER` / `SMTP_PASSWORD` | No | Password-reset email. Unset = the link is logged instead of sent |
+| `FRONTEND_URL` | No | Where reset links point. Defaults to `http://localhost:5173` |
+| `CORS_ORIGINS` | Prod only | JSON list of allowed origins. Unset locally = any localhost port is allowed |
+| `ENABLE_DOCS` | No | Serves `/docs`. **Defaults to off**, so a deploy that forgets it stays closed |
 
-**Frontend** — Vercel environment tab (baked in at build time)
+**Frontend** — `frontend/.env` locally, Vercel environment tab in production
 
 | Variable | Required | Description |
 |---|---|---|
-| `VITE_API_URL` | Yes | Full backend URL, no trailing slash |
+| `VITE_API_URL` | Prod only | Full backend URL, no trailing slash. Defaults to `http://127.0.0.1:8000` |
+| `VITE_GOOGLE_CLIENT_ID` | No | Must match the backend's `GOOGLE_CLIENT_ID` |
+
+---
+
+## Understanding the code
+
+**[ARCHITECTURE.md](ARCHITECTURE.md)** walks through every file in the
+repository — what it does, why it exists, and the reasoning behind the
+non-obvious parts. It assumes no FastAPI knowledge and is written to be read
+side by side with the source.
 
 ---
 
 ## Known limitations
 
-- Scanned PDFs (image-only, no selectable text) are not supported.
-- File types are limited to `.pdf`, `.txt`, and `.md`.
-- The Render free tier cold-starts after 15 minutes idle. First request takes 30–60 seconds.
-- Gemini rate limits apply on the free API tier. The fallback key handles transient quota errors but sustained generation will hit limits.
-- No OCR, no table extraction, no formula or embedded image support.
+Stated plainly, because a demo that hides its edges wastes your time.
+
+- **Scanned PDFs are unsupported.** There's no OCR. They're detected and
+  rejected with a clear message rather than silently producing an empty document.
+- **YouTube ingestion fails on the hosted demo.** YouTube blocks cloud-provider
+  IP ranges, so transcript fetches from Render get refused. It works fine when
+  you run GroundWork yourself — one more reason to clone it.
+- **Password-reset email doesn't send on the hosted demo.** Render blocks
+  outbound SMTP (ports 25/465/587). Works locally.
+- **The Render free tier cold-starts** after ~15 minutes idle, so the first
+  request can take 30–60 seconds.
+- **Gemini's free tier returns 503 under load.** Handled with backoff and an
+  honest message, but sustained generation will hit limits. Your own key helps.
+- **`.txt` and `.md` files have no real pages** — everything is page 1, so their
+  citations are less precise than PDF ones.
+- No table extraction, no formula parsing, no embedded-image understanding.
 
 ---
 
