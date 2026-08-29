@@ -149,10 +149,13 @@ def run_generation_job(
             job.created_count = created
             job.rejected_count = rejected
             job.status = "done"
-        except ai.AIConfigError as exc:
+        except (ai.AIConfigError, ai.AIOverloadedError) as exc:
+            # Both already read as a sentence aimed at the user, so they go
+            # through verbatim — the type-name prefix below is for genuinely
+            # unexpected failures, where knowing the class is worth the noise.
             job.status = "failed"
             job.error = str(exc)[:1000]
-        except Exception as exc:  # rate limits, network, SDK errors
+        except Exception as exc:  # network, SDK errors
             job.status = "failed"
             job.error = f"{type(exc).__name__}: {exc}"[:1000]
         job.finished_at = datetime.now(timezone.utc)

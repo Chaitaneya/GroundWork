@@ -102,8 +102,11 @@ def with_fallback(call):
 
     if last is not None and (_is_model_overloaded(last) or _is_out_of_quota(last)):
         raise AIOverloadedError(
-            "Gemini is busy right now (Google returned 'model overloaded'). "
-            "This usually clears in a minute — try again shortly."
+            "Gemini is busy right now — Google returned 'model overloaded' for "
+            "the shared free tier this demo runs on. Nothing is wrong with your "
+            "material, and it usually clears within a minute, so try again "
+            "shortly. If it keeps happening, you can run GroundWork on your own "
+            "machine with your own API key: github.com/Chaitaneya/GroundWork"
         ) from last
     raise last if last is not None else RuntimeError("with_fallback made no attempt")
 
