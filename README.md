@@ -283,11 +283,7 @@ Stated plainly, because a demo that hides its edges wastes your time.
 
 ---
 
-## What is next
 
-The append-only review log in `reviews` and the `generation_jobs` audit table were designed from the start for the next layer: using weakness scores to trigger adaptive quiz regeneration automatically, and upgrading the scheduling algorithm from SM-2 to FSRS (Free Spaced Repetition Scheduler) without needing a data migration.
-
----
 
 <div align="center">
   <sub>Built by Chaitanya Pareek &nbsp;·&nbsp; study from your own pages</sub>
