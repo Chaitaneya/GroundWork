@@ -282,6 +282,10 @@ def chat_with_document(
         )
     except ai.AIConfigError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
+    except ai.AIOverloadedError as exc:
+        # Gemini being busy is not this app breaking, and "Something went
+        # wrong" tells the user nothing about whether retrying is worth it.
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
 
     by_id = {c.id: c for c in chunks}
     sources = [
@@ -325,6 +329,10 @@ def chat_with_topic(request: Request, topic_id: int, body: ChatRequest, user: Cu
             body.question, [(t.role, t.content) for t in body.history], chunks
         )
     except ai.AIConfigError as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
+    except ai.AIOverloadedError as exc:
+        # Gemini being busy is not this app breaking, and "Something went
+        # wrong" tells the user nothing about whether retrying is worth it.
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
 
     by_id = {c.id: c for c in chunks}

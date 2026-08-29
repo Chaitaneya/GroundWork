@@ -7,6 +7,7 @@ Grounding layers (see docs/plan.md §3):
 (4 and 5 — UI traceability and CI evals — live elsewhere.)
 """
 
+import time
 from typing import Literal
 
 from google import genai
@@ -27,6 +28,10 @@ class AIConfigError(Exception):
     """AI features are not configured; message is user-facing."""
 
 
+class AIOverloadedError(Exception):
+    """Gemini is busy or out of quota, after retries; message is user-facing."""
+
+
 _client: genai.Client | None = None
 _fallback_client: genai.Client | None = None
 
@@ -42,25 +47,65 @@ def get_client() -> genai.Client:
     return _client
 
 
-def _is_overloaded(exc: Exception) -> bool:
+def _is_out_of_quota(exc: Exception) -> bool:
+    """Our key is the problem — a different key can genuinely help."""
     text = str(exc)
-    return any(m in text for m in ("429", "503", "RESOURCE_EXHAUSTED", "UNAVAILABLE", "quota"))
+    return any(m in text for m in ("429", "RESOURCE_EXHAUSTED", "quota"))
+
+
+def _is_model_overloaded(exc: Exception) -> bool:
+    """Google's side is the problem — swapping keys changes nothing, since
+    every key queues for the same model. Only waiting helps."""
+    text = str(exc)
+    return "503" in text or "UNAVAILABLE" in text
+
+
+SERVER_RETRIES = 2
+RETRY_BACKOFF_SECONDS = (1.0, 2.5)
 
 
 def with_fallback(call):
-    """Run `call(client)`; if the primary key is rate-limited/overloaded and a
-    fallback key is configured, retry once on the fallback."""
+    """Run `call(client)`, handling the two failure modes differently.
+
+    Out of quota (429) is specific to the API key, so the fallback key is
+    worth trying. A 503 is Gemini itself being oversubscribed — retrying on
+    a second key just makes the identical request and fails identically
+    (which is exactly what the logs showed), so back off and retry the same
+    client instead. These used to share one branch, which is why a busy
+    model burned both keys and still failed.
+    """
     global _fallback_client
-    try:
-        return call(get_client())
-    except AIConfigError:
-        raise
-    except Exception as exc:
-        if not settings.gemini_api_key_fallback or not _is_overloaded(exc):
+
+    def _with_quota_fallback():
+        try:
+            return call(get_client())
+        except AIConfigError:
             raise
-        if _fallback_client is None:
-            _fallback_client = genai.Client(api_key=settings.gemini_api_key_fallback)
-        return call(_fallback_client)
+        except Exception as exc:
+            if not settings.gemini_api_key_fallback or not _is_out_of_quota(exc):
+                raise
+            if _fallback_client is None:
+                _fallback_client = genai.Client(api_key=settings.gemini_api_key_fallback)
+            return call(_fallback_client)
+
+    last: Exception | None = None
+    for attempt in range(SERVER_RETRIES + 1):
+        try:
+            return _with_quota_fallback()
+        except AIConfigError:
+            raise
+        except Exception as exc:
+            last = exc
+            if not _is_model_overloaded(exc) or attempt == SERVER_RETRIES:
+                break
+            time.sleep(RETRY_BACKOFF_SECONDS[attempt])
+
+    if last is not None and (_is_model_overloaded(last) or _is_out_of_quota(last)):
+        raise AIOverloadedError(
+            "Gemini is busy right now (Google returned 'model overloaded'). "
+            "This usually clears in a minute — try again shortly."
+        ) from last
+    raise last if last is not None else RuntimeError("with_fallback made no attempt")
 
 
 # ---------- embeddings ----------
