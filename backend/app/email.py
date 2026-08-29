@@ -13,11 +13,47 @@ this package is only ever reachable as app.email.
 import logging
 import re
 import smtplib
+import socket
 from email.message import EmailMessage
 
 from .config import settings
 
 logger = logging.getLogger(__name__)
+
+
+class _IPv4SMTP(smtplib.SMTP):
+    """SMTP that dials IPv4 only.
+
+    smtp.gmail.com publishes AAAA records, and hosts like Render run
+    IPv4-only containers. Python tries IPv6 first, gets ENETUNREACH, and
+    socket.create_connection re-raises exceptions[0] — the *first* failure —
+    so the IPv6 error surfaces even when IPv4 would have connected. The
+    result reads as "Network is unreachable" and looks exactly like the
+    provider blocking outbound SMTP.
+
+    Resolving A records ourselves removes the ambiguity. self._host keeps the
+    hostname, so STARTTLS still gets the right SNI and certificate check.
+    """
+
+    def _get_socket(self, host, port, timeout):
+        last: Exception | None = None
+        for family, socktype, proto, _canon, addr in socket.getaddrinfo(
+            host, port, socket.AF_INET, socket.SOCK_STREAM
+        ):
+            try:
+                sock = socket.socket(family, socktype, proto)
+                sock.settimeout(timeout)
+                if self.source_address:
+                    sock.bind(self.source_address)
+                sock.connect(addr)
+                return sock
+            except OSError as exc:
+                last = exc
+                try:
+                    sock.close()
+                except Exception:
+                    pass
+        raise last if last is not None else OSError(f"no IPv4 address for {host}")
 
 
 def _first_link(html: str) -> str | None:
@@ -73,7 +109,7 @@ def send_email(to: str, subject: str, html: str) -> None:
     # message points at.
     password = settings.smtp_password.replace(" ", "")
 
-    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as server:
+    with _IPv4SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as server:
         server.starttls()
         server.login(settings.smtp_user, password)
         server.send_message(message)
