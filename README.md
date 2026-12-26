@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://groundwork.hearth-christmas.workers.dev"><img src="frontend/public/hero_banner.png" alt="GroundWork. Ask your PDF anything. You get the answer and the exact line it came from." width="820"></a>
+  <a href="https://groundworkpdf.app"><img src="frontend/public/hero_banner.png" alt="GroundWork. Ask your PDF anything. You get the answer and the exact line it came from." width="820"></a>
 </p>
 
 # GroundWork
 
 Chat with a PDF, summarize it, or turn it into flashcards and quizzes. Each answer marks the line it came from. GroundWork runs in your browser, it's free, and you don't need an account.
 
-**[Open GroundWork](https://groundwork.hearth-christmas.workers.dev)**
+**[Open GroundWork](https://groundworkpdf.app)**
 
 ![A PDF on the left with one line marked in yellow. On the right, the question "How long can the dough stay in the fridge?" and an answer that links to page 2.](.github/tool.png)
 

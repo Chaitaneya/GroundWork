@@ -128,7 +128,7 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 **Why:** we want zero cost with no date on it.
 
-**Where it runs:** since 26 December 2026 the site sits on a free Cloudflare address, for testing. We tell search engines to skip that address, so they first meet the site on its real domain. `npm run deploy` in `frontend/` builds it and puts it live. The settings for our own copy stay out of Git, or other people's copies would call our server.
+**Where it runs:** since 27 December 2026 the site lives at [groundworkpdf.app](https://groundworkpdf.app). It started on a free Cloudflare address, which still works, and we tell search engines to skip that one. `npm run deploy` in `frontend/` builds the site and puts it live. The settings for our own copy stay out of Git, or other people's copies would call our server.
 
 **No log of visits:** Cloudflare can keep a line for each visit, with the visitor's network address. We turned that off, because the privacy page says we don't keep it. Errors still get logged.
 
@@ -440,6 +440,24 @@ We wanted a Chinese model at first, because those are cheap to run. GLM was too 
 
 **Code:** `frontend/scripts/prerender.mjs` and `announce.mjs`
 
+### 34. The address is groundworkpdf.app
+
+**Decision:** we took groundworkpdf.app, free for a year through the GitHub Student Developer Pack.
+
+**Why this name:** groundwork.com, .app and .dev belong to others. "Groundwork" alone is a common word, and a search for "groundwork pdf" has far less in the way.
+
+**Why .app:** Google ranks all these endings the same, so the price decides. These are the yearly prices once the free year ends:
+
+| Name | At Name.com, where we got it | At Cloudflare |
+|---|---|---|
+| groundworkpdf.app | ₹2,582 | about ₹1,300 |
+| groundworkpdf.tech | ₹8,610 | about ₹4,500 |
+| groundwork.tech, a "premium" name | ₹1,19,590 | about ₹92,000 |
+
+**What to remember:** it runs out on 26 December 2027. Move it to Cloudflare before then, for the lower price.
+
+**Cost:** changing the address later would cost us the reputation it has built up with Google.
+
 ---
 
 ## What testing changed
@@ -490,10 +508,9 @@ We used the whole tool with a small local model (qwen2 7B). It makes more mistak
 1. **We haven't tried a real Groq key yet.** Gemma is tested for real. The Groq models ran on Cloudflare's copies, and the hand-over to Groq ran against a stand-in. We tested switching models with the companies' own error messages, copied from their docs, but not on their servers. The OpenRouter sign-in works with a real account.
 2. **Scans don't work.** They need text recognition.
 3. **The library doesn't confirm email addresses.** Sign-up can tell a stranger that an address has an account, so we limit it to 3 tries an hour. If somebody registers your Outlook address first, you need a reset email to get in.
-4. **Reset emails don't leave Render.** Its free plan blocks outgoing mail. The fix is an email service with an API, and a domain of our own.
+4. **Reset emails don't leave Render.** Its free plan blocks outgoing mail. The fix is an email service with an API. We have the domain for it now.
 
 ## Still to decide
 
 1. **Licence.** The repo has none, so nobody may legally reuse the code. MIT is the simple choice.
-2. **Domain.** We need our own before launch. Search engines tie a site's reputation to its address. The GitHub Student Developer Pack gives students one for a year, for free.
-3. **Name.** "Groundwork" is a common word, so searching for it will be crowded.
+2. **Name.** "Groundwork" is a common word, so searching for it will be crowded. "GroundWork PDF" is easier to find.
