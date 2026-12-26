@@ -393,7 +393,7 @@ We used the whole tool with a small local model (qwen2 7B). It makes more mistak
 
 ## Known problems
 
-1. **We haven't tried a real Groq or OpenRouter key yet.** Gemma is tested for real. The Groq models ran on Cloudflare's copies, and the hand-over to Groq ran against a stand-in. We tested switching models with the companies' own error messages, copied from their docs, but not on their servers. Nobody has clicked through the OpenRouter sign-in to the end, or imported a card file into Anki.
+1. **We haven't tried a real Groq or OpenRouter key yet.** Gemma is tested for real. The Groq models ran on Cloudflare's copies, and the hand-over to Groq ran against a stand-in. We tested switching models with the companies' own error messages, copied from their docs, but not on their servers. The OpenRouter sign-in runs from start to finish against a stand-in that follows their docs. Nobody has done it with a real account yet, or imported a card file into Anki.
 2. **Scans don't work.** They need text recognition.
 3. **The library doesn't confirm email addresses.** Sign-up can tell a stranger that an address has an account, so we limit it to 3 tries an hour. If somebody registers your Outlook address first, you need a reset email to get in.
 4. **Reset emails don't leave Render.** Its free plan blocks outgoing mail. The fix is an email service with an API, and a domain of our own.
