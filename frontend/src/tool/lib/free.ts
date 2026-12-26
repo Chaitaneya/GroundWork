@@ -1,9 +1,9 @@
-// The free questions. Our Cloudflare Worker asks the AI for these, so the
-// browser sends the question and the matching passages there.
+// The free questions, summaries, decks and quizzes. Our Cloudflare Worker asks
+// the AI for these, so the browser sends the page text there, never a prompt.
 
-import type { Passage } from "./search";
-import { readStream } from "./providers";
 import { FREE_LIMITS } from "./limits";
+import type { FreeRequest } from "./prompt";
+import { readStream } from "./providers";
 import { device } from "./store";
 
 const NAME = "groundwork_free_used";
@@ -22,15 +22,17 @@ function setFreeLeft(left: number) {
   device.setItem(NAME, JSON.stringify({ day: today(), used: FREE_LIMITS.perBrowser - left }));
 }
 
+/** Call this once you have something to show for it. */
+export const spendFree = () => setFreeLeft(freeLeft() - 1);
+
+const ALSO_FREE = "Sign in for 50 a day, also free.";
+export const USED_UP = `You’ve used today’s free questions. ${ALSO_FREE}`;
+
 /** The free questions ran out or aren't available. The page answers this by
  *  offering to connect a key, so it is not shown as a failure. */
 export class FreeUnavailable extends Error {}
 
-export async function askFree(
-  input: { question: string; passages: Passage[]; whole: boolean; pageCount: number },
-  onText: (soFar: string) => void,
-  signal?: AbortSignal,
-): Promise<string> {
+export async function askFree(input: FreeRequest, onText: (soFar: string) => void, signal?: AbortSignal): Promise<string> {
   let res: Response;
   try {
     res = await fetch("/api/ask", {
@@ -47,12 +49,12 @@ export async function askFree(
   if (!res.ok || !res.headers.get("content-type")?.includes("text/event-stream")) {
     const body = (await res.json().catch(() => ({}))) as { code?: string };
     if (body.code === "visitor_limit") setFreeLeft(0);
-    if (body.code === "bad_request") throw new Error("That question didn’t go through. Try a shorter one.");
+    if (body.code === "bad_request") throw new Error(input.kind === "ask" ? "That question didn’t go through. Try a shorter one." : "Those pages didn’t go through. Try fewer.");
     throw new FreeUnavailable(
       body.code === "visitor_limit"
-        ? "You’ve used today’s free questions."
+        ? USED_UP
         : body.code === "day_limit"
-          ? "Today’s free questions have run out for all visitors."
+          ? `Today’s free questions have run out for all visitors. ${ALSO_FREE}`
           : body.code === "busy"
             ? "The free questions are busy. Try again in a minute, or skip the line."
             : "Free questions aren’t switched on here.",
@@ -60,6 +62,5 @@ export async function askFree(
   }
   const text = await readStream(res, onText);
   if (!text.trim()) throw new Error("The AI sent back an empty answer. This one didn’t count. Try again.");
-  setFreeLeft(freeLeft() - 1);
   return text;
 }

@@ -1,14 +1,15 @@
 // The only server code the open tool needs. It does three things:
-//   1. POST /api/ask   a free question, answered by Gemma on Cloudflare or by Groq
+//   1. POST /api/ask   a free question, summary, deck or quiz, written by Gemma on
+//      Cloudflare or by Groq
 //   2. /login, /dashboard, ...   the page shell of the study app
 //   3. anything else   a real 404
 // Pages, scripts and the PDF reader are static files and never reach this code.
 
 import { FREE_LIMITS } from "../src/tool/lib/limits";
-import { askMessages, type ChatMessage } from "../src/tool/lib/prompt";
+import { freeMessages, type FreeRequest } from "../src/tool/lib/prompt";
 import { firstToAnswer, Refusal, type Model } from "./answer";
 import { APP_HEADERS, LIBRARY } from "./headers";
-import { readQuestion, type Question } from "./question";
+import { readRequest } from "./question";
 import type { FreeQuota } from "./quota";
 
 export { FreeQuota } from "./quota";
@@ -31,9 +32,12 @@ const STUDY_APP = new RegExp(`^/(${LIBRARY.join("|")})(/|$)`);
 const fail = (code: string, status: number) =>
   Response.json({ code }, { status, headers: { "Cache-Control": "no-store" } });
 
-/** Who can answer a free question, in the order we ask. */
-function modelsFor(env: Env, messages: ChatMessage[]): Model[] {
-  const { answerTokens, thinkingTokens } = FREE_LIMITS;
+/** Who can answer a free request, in the order we ask. */
+function modelsFor(env: Env, request: FreeRequest): Model[] {
+  const { answerTokens, itemTokens, thinkingTokens, passageChars } = FREE_LIMITS;
+  const messages = freeMessages(request);
+  const room = request.kind === "cards" || request.kind === "quiz" ? itemTokens : answerTokens;
+  const long = request.passages.reduce((n, p) => n + p.text.length, 0) > passageChars;
   const list: Model[] = [];
 
   const { AI, GROQ_API_KEY, GROQ_URL = "https://api.groq.com/openai/v1/chat/completions" } = env;
@@ -45,7 +49,7 @@ function modelsFor(env: Env, messages: ChatMessage[]): Model[] {
           try {
             return await AI.run(
               "@cf/google/gemma-4-26b-a4b-it",
-              { messages, stream: true, temperature: 0.2, max_completion_tokens: answerTokens, chat_template_kwargs: { enable_thinking: false } },
+              { messages, stream: true, temperature: 0.2, max_completion_tokens: room, chat_template_kwargs: { enable_thinking: false } },
               { signal },
             );
           } catch (err) {
@@ -57,7 +61,8 @@ function modelsFor(env: Env, messages: ChatMessage[]): Model[] {
     : null;
   if (gemma) list.push(gemma);
 
-  if (GROQ_API_KEY) {
+  if (GROQ_API_KEY && !long) {
+    // Groq's free plan refuses more than 8,000 tokens a minute, so a long summary stays with Gemma.
     const groq = (model: string, patience: number, settings: object): Model => ({
       name: `${model} on Groq`,
       patience,
@@ -74,9 +79,9 @@ function modelsFor(env: Env, messages: ChatMessage[]): Model[] {
         throw new Refusal(`status ${reply.status}${usedUp ? ", used up for today" : ""}`, usedUp);
       },
     });
-    const thinks = { reasoning_effort: "low", max_completion_tokens: answerTokens + thinkingTokens };
+    const thinks = { reasoning_effort: "low", max_completion_tokens: room + thinkingTokens };
     list.push(
-      groq("qwen/qwen3.8-27b", 4_000, { reasoning_effort: "none", max_completion_tokens: answerTokens }),
+      groq("qwen/qwen3.8-27b", 4_000, { reasoning_effort: "none", max_completion_tokens: room }),
       groq("openai/gpt-oss-120b", 10_000, thinks),
       groq("openai/gpt-oss-20b", 10_000, thinks),
     );
@@ -99,13 +104,13 @@ async function ask(request: Request, env: Env): Promise<Response> {
 
   const raw = await request.text();
   if (raw.length > MAX_BODY) return fail("bad_request", 413);
-  let question: Question | null = null;
+  let wanted: FreeRequest | null = null;
   try {
-    question = readQuestion(JSON.parse(raw));
+    wanted = readRequest(JSON.parse(raw));
   } catch {
     // not JSON
   }
-  if (!question) return fail("bad_request", 400);
+  if (!wanted) return fail("bad_request", 400);
 
   const day = new Date().toISOString().slice(0, 10);
   const quota = env.QUOTA.get(env.QUOTA.idFromName("free"));
@@ -113,7 +118,7 @@ async function ask(request: Request, env: Env): Promise<Response> {
   const { verdict, visitor } = await quota.take(day, request.headers.get("cf-connecting-ip") ?? "local");
   if (verdict !== "ok") return fail(verdict, 429);
 
-  const answer = await firstToAnswer(modelsFor(env, askMessages(question)), request.signal);
+  const answer = await firstToAnswer(modelsFor(env, wanted), request.signal);
   // The visitor left before the first word. The AI may have spent the tokens
   // all the same, so the question stays counted.
   if (answer === "gone") return fail("gone", 499);

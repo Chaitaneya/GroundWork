@@ -7,7 +7,7 @@ import { fitToText, putKeyboardAway } from "./field";
 import Waiting from "./Waiting";
 import { ask as askOnKey, shortName, steppedIn, type Wait } from "./lib/ask";
 import { backUp, parseAnswer, type QuoteChecker, type Source } from "./lib/citations";
-import { askFree, FreeUnavailable } from "./lib/free";
+import { askFree, FreeUnavailable, spendFree, USED_UP } from "./lib/free";
 import { FREE_BUDGET, FREE_LIMITS } from "./lib/limits";
 import { askMessages } from "./lib/prompt";
 import { AiError, freeLeftToday, providerById, type Connection } from "./lib/providers";
@@ -89,7 +89,7 @@ export default function AskPane({ active, foot, index, silent, checker, connecti
     if (!typed || busy) return;
     if (!connection && freeLeft <= 0) {
       setDraft(typed);
-      onNeedKey("You’ve used today’s free questions.");
+      onNeedKey(USED_UP);
       return;
     }
     const passage = about ?? undefined;
@@ -137,9 +137,10 @@ export default function AskPane({ active, foot, index, silent, checker, connecti
         });
       } else {
         const question = withPassage(typed, passage, FREE_LIMITS.questionChars);
-        const { passages, whole } = index.contextFor(question, FREE_BUDGET, previous);
+        const { passages, whole } = index.contextFor(question, FREE_BUDGET.ask, previous);
         sent = passages;
-        answer = await askFree({ question, passages, whole, pageCount }, onText, abort.signal);
+        answer = await askFree({ kind: "ask", question, passages, whole, pageCount }, onText, abort.signal);
+        spendFree();
         onFreeUsed();
       }
       const seen = new Set(sent.map((p) => p.page));

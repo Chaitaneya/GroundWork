@@ -163,6 +163,7 @@ export default function Workspace({ pdf, startMode, connection, onConnection, on
                   checker={checker}
                   pdfName={pdf.name}
                   connection={connection}
+                  freeLeft={free}
                   current={target?.source ?? null}
                   onStart={() => {
                     asking();
@@ -173,6 +174,7 @@ export default function Workspace({ pdf, startMode, connection, onConnection, on
                     if (peeking.current) panel.current?.show("full");
                     peeking.current = false;
                   }}
+                  onFreeUsed={() => setFree(countFree())}
                   onNeedKey={needKey}
                   onKeyEnded={keyEnded}
                   onJump={jump}

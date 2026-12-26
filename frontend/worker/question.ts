@@ -1,36 +1,37 @@
-// Checking a free question and counting who asked. Plain functions, so the
+// Checking a free request and counting who asked. Plain functions, so the
 // tests run them without Cloudflare.
 
 import { FREE_LIMITS } from "../src/tool/lib/limits";
+import type { AskInput, FreeRequest, StudyKind } from "../src/tool/lib/prompt";
 import type { Passage } from "../src/tool/lib/search";
 
-export interface Question {
-  question: string;
-  passages: Passage[];
-  whole: boolean;
-  pageCount: number;
-}
+const STUDY: readonly unknown[] = ["summary", "cards", "quiz"] satisfies StudyKind[];
 
 /** Check and trim what the browser sent. The browser never sends a prompt, only
  *  a question and page text, so this can't be used as a free general chatbot
  *  with someone else's instructions. */
-export function readQuestion(body: unknown): Question | null {
-  const b = body as Partial<Question> | null;
-  if (typeof b?.question !== "string" || !Array.isArray(b.passages)) return null;
-  const question = b.question.trim();
-  if (!question || question.length > FREE_LIMITS.questionChars) return null;
+export function readRequest(body: unknown): FreeRequest | null {
+  const b = body as (Partial<AskInput> & { kind?: unknown }) | null;
+  if (!b || !Array.isArray(b.passages)) return null;
+  const kind = b.kind ?? "ask"; // pages opened before this field existed don't send it
+  if (kind !== "ask" && !STUDY.includes(kind)) return null;
+
   const passages: Passage[] = [];
   let chars = 0;
   for (const p of b.passages.slice(0, FREE_LIMITS.passages) as unknown[]) {
     const { page, text } = (p ?? {}) as Partial<Passage>;
     if (!Number.isInteger(page) || typeof text !== "string") return null;
     chars += text.length;
-    if (chars > FREE_LIMITS.passageChars) return null;
+    if (chars > (kind === "summary" ? FREE_LIMITS.summaryChars : FREE_LIMITS.passageChars)) return null;
     passages.push({ page: page!, text });
   }
   if (!passages.length) return null;
+  if (kind !== "ask") return { kind: kind as StudyKind, passages };
+
+  const question = typeof b.question === "string" ? b.question.trim() : "";
+  if (!question || question.length > FREE_LIMITS.questionChars) return null;
   const pageCount = Number.isInteger(b.pageCount) ? b.pageCount! : passages.length;
-  return { question, passages, whole: b.whole === true, pageCount };
+  return { kind, question, passages, whole: b.whole === true, pageCount };
 }
 
 /** A visitor is a scrambled network address that changes daily. We can count

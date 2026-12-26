@@ -7,17 +7,21 @@ import Quiz from "./Quiz";
 import Waiting from "./Waiting";
 import { ask, type Wait } from "./lib/ask";
 import { backUp, parseAnswer, type QuoteChecker, type Source } from "./lib/citations";
+import { askFree, FreeUnavailable, spendFree, USED_UP } from "./lib/free";
+import { FREE_BUDGET, FREE_LIMITS } from "./lib/limits";
+import type { StudyKind } from "./lib/prompt";
 import { AiError, providerById, type Connection } from "./lib/providers";
-import type { PdfIndex } from "./lib/search";
-import { cardsToAnki, makeCards, makeQuiz, makeSummary, requestsFor, type Card, type JobOptions, type Progress, type QuizQuestion } from "./lib/study";
-
-export type StudyKind = "summary" | "cards" | "quiz";
+import type { Page, PdfIndex } from "./lib/search";
+import { cardsToAnki, makeCards, makeQuiz, makeSummary, requestsFor, splitIntoParts, type Card, type JobOptions, type Progress, type QuizQuestion } from "./lib/study";
 
 const WORDS: Record<StudyKind, { title: string; make: string; again: string }> = {
   summary: { title: "Summarize it", make: "Summarize", again: "Summarize again" },
   cards: { title: "Make flashcards", make: "Make flashcards", again: "Make new cards" },
   quiz: { title: "Make a quiz", make: "Make a quiz", again: "Make a new quiz" },
 };
+
+/** The last page that has something to read. */
+const lastWithText = (pages: Page[]) => pages.findLast((p) => p.text.trim())?.page ?? 0;
 
 interface Props {
   kind: StudyKind;
@@ -27,17 +31,19 @@ interface Props {
   checker: QuoteChecker;
   pdfName: string;
   connection: Connection | null;
+  freeLeft: number;
   current: Source | null;
   onStart: () => void;
   /** The next card or question came up. */
   onNext: () => void;
+  onFreeUsed: () => void;
   onNeedKey: (reason?: string) => void;
   onKeyEnded: (reason: string) => void;
   onJump: (s: Source) => void;
   onEvidence: (s: Source[]) => void;
 }
 
-export default function StudyPane({ kind, index, silent, checker, pdfName, connection, current, onStart, onNext, onNeedKey, onKeyEnded, onJump, onEvidence }: Props) {
+export default function StudyPane({ kind, index, silent, checker, pdfName, connection, freeLeft, current, onStart, onNext, onFreeUsed, onNeedKey, onKeyEnded, onJump, onEvidence }: Props) {
   const last = index.pages.length;
   const [from, setFrom] = useState("1");
   const [to, setTo] = useState(String(last));
@@ -47,6 +53,7 @@ export default function StudyPane({ kind, index, silent, checker, pdfName, conne
   const [error, setError] = useState("");
   const [run, setRun] = useState(0);
   const [summary, setSummary] = useState("");
+  const [cutAt, setCutAt] = useState(0); // the page a free summary stopped at, or 0
   const [cards, setCards] = useState<Card[]>([]);
   const [quiz, setQuiz] = useState<QuizQuestion[]>([]);
   const stop = useRef<AbortController | null>(null);
@@ -60,31 +67,40 @@ export default function StudyPane({ kind, index, silent, checker, pdfName, conne
   const nothingToRead = validRange && silent.length < last && pages.every((p) => silent.includes(p.page));
   const provider = connection && providerById(connection.provider);
   const requests = useMemo(() => (provider ? requestsFor(kind, pages, provider.budget, count) : 0), [provider, kind, pages, count]);
+  // Without a key, one request has to do. A summary then stops where the text gets too long for it.
+  const upTo = useMemo(() => (!provider && kind === "summary" ? splitIntoParts(pages, FREE_BUDGET.summary)[0]?.at(-1)?.page : undefined), [provider, kind, pages]);
+  const cutShort = upTo !== undefined && upTo < lastWithText(pages);
+  const tooMany = !provider && kind !== "summary" && count > FREE_LIMITS.items;
   const hasResult = Boolean(summary || cards.length || quiz.length);
 
   async function make() {
-    if (!connection || !provider) return onNeedKey("This one needs a sign-in. It’s free.");
+    if (!connection && freeLeft <= 0) return onNeedKey(USED_UP);
+    if (tooMany) return onNeedKey(`More than ${FREE_LIMITS.items} at once needs a sign-in. It’s free.`);
     setError("");
     setSummary("");
     setCards([]);
     setQuiz([]);
     setRun((n) => n + 1);
+    setCutAt(cutShort ? upTo : 0);
     setProgress({ part: 1, parts: Math.max(requests, 1) });
     onStart();
     const abort = (stop.current = new AbortController());
     const job: JobOptions = {
       pages,
       checker,
-      budget: provider.budget,
+      budget: provider?.budget ?? FREE_BUDGET[kind],
+      single: !connection,
       onProgress: setProgress,
-      ask: (messages, maxTokens, onText) =>
-        ask(connection, messages, {
-          // Models that think before they write need room for both.
-          maxTokens: provider.room ?? maxTokens + 4000,
-          signal: abort.signal,
-          onText,
-          onWait: setWait,
-        }),
+      ask: ({ messages, maxTokens, passages }, onText = () => {}) =>
+        connection
+          ? ask(connection, messages, {
+              // Models that think before they write need room for both.
+              maxTokens: provider?.room ?? maxTokens + 4000,
+              signal: abort.signal,
+              onText,
+              onWait: setWait,
+            })
+          : askFree({ kind, passages }, onText, abort.signal),
     };
     try {
       if (kind === "summary") {
@@ -94,11 +110,14 @@ export default function StudyPane({ kind, index, silent, checker, pdfName, conne
       }
       if (kind === "cards") onEvidence((await makeCards(count, job, setCards)).map((c) => c.source));
       if (kind === "quiz") await makeQuiz(count, job, setQuiz);
+      if (!connection) spendFree();
     } catch (err) {
       if (err instanceof AiError && err.kind === "key") onKeyEnded(err.message);
+      else if (err instanceof FreeUnavailable) onNeedKey(err.message);
       else if ((err as Error).name !== "AbortError") setError((err as Error).message);
     } finally {
       setProgress(null);
+      onFreeUsed();
     }
   }
 
@@ -159,9 +178,15 @@ export default function StudyPane({ kind, index, silent, checker, pdfName, conne
             ? "These pages have no text to read. They may be scans."
             : provider && requests > 1
               ? `This takes about ${requests} requests on your ${provider.name} key.`
-              : !provider
-                ? "Sign in first. It’s free."
-                : ""}
+              : provider
+                ? ""
+                : freeLeft <= 0
+                  ? "You’ve used today’s free ones. Sign in for more, it’s free."
+                  : tooMany
+                    ? `Pick ${FREE_LIMITS.items}, or sign in for ${count}. Both are free.`
+                    : cutShort
+                      ? `Free up to page ${upTo}. Sign in to cover the rest, that’s free too.`
+                      : `Free without signing in. ${freeLeft} left today.`}
       </p>
     </form>
   );
@@ -183,6 +208,7 @@ export default function StudyPane({ kind, index, silent, checker, pdfName, conne
         <article>
           <h2 className="mb-3 text-heading font-semibold">Summary</h2>
           <AnswerText raw={summary} checker={checker} onJump={onJump} current={current} />
+          {cutAt > 0 && !progress && <p className="mt-3 text-note text-quiet">This covers the text up to page {cutAt}.</p>}
           {!progress && <Copy text={() => parseAnswer(summary, checker).map((s) => (s.type === "text" ? s.text : s.source.found ? ` (page ${s.source.page})` : "")).join("").replace(/ +/g, " ")} />}
         </article>
       )}
