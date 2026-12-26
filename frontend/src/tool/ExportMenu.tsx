@@ -39,7 +39,7 @@ export default function ExportMenu({ cards, pdfName }: { cards: Card[]; pdfName:
     a.href = url;
     a.download = `${pdfName.replace(/\.pdf$/i, "")}.apkg`;
     a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(() => URL.revokeObjectURL(url), 60_000); // an iPhone asks first, and you may take a while
     return "Saved";
   }
   async function quizlet() {
@@ -71,8 +71,8 @@ export default function ExportMenu({ cards, pdfName }: { cards: Card[]; pdfName:
       </button>
       {open && (
         <div className="material rise absolute top-[calc(100%+0.375rem)] right-0 z-20 w-[16.5rem] rounded-box p-1.5">
-          {row("Anki deck", "Open the file, and Anki adds the cards.", anki)}
-          {row("Copy for Quizlet", "Paste it into Quizlet’s import box.", quizlet)}
+          {row("Anki deck", "Open it and Anki adds the cards.", anki)}
+          {row("Copy for Quizlet", "Paste it into its import box.", quizlet)}
         </div>
       )}
     </div>
