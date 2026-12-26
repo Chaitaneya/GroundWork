@@ -20,6 +20,7 @@ const KIND: Record<GenerationKind, { make: string; about: string; writing: strin
 const stagesFor = (kind: GenerationKind) => ["Reading your files", "Finding the passages that matter", KIND[kind].writing, "Checking each one against its source", "Almost done"];
 
 const STAGE_SECONDS = 6; // advance to the next message every N seconds
+const LONGEST = 5 * 60_000; // the server gives up on a job after this
 
 export default function GenerateBar({
   topicId,
@@ -37,11 +38,26 @@ export default function GenerateBar({
 
   const active = job !== null && (job.status === "queued" || job.status === "running");
 
+  // You may have started this earlier and come back to see it.
+  useEffect(() => {
+    let gone = false;
+    listGenerationJobs(topicId)
+      .then((jobs) => {
+        const latest = jobs.find((j) => j.kind === kind);
+        if (!gone && latest && !latest.finished_at && Date.now() - Date.parse(latest.created_at) < LONGEST) setJob((mine) => mine ?? latest);
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [topicId, kind]);
+
   // poll the job while it runs
   useEffect(() => {
     if (!active) return;
     const timer = setInterval(async () => {
-      const jobs = await listGenerationJobs(topicId);
+      const jobs = await listGenerationJobs(topicId).catch(() => null);
+      if (!jobs) return; // the connection dropped, so ask again in a moment
       const latest = jobs.find((j) => j.kind === kind) ?? null;
       setJob(latest);
       if (latest?.status === "done") onDone();
@@ -91,7 +107,8 @@ export default function GenerateBar({
           <p className="text-ui text-quiet">{KIND[kind].about}</p>
         </div>
       )}
-      {job?.status === "done" && (
+      {job?.status === "done" && job.created_count === 0 && <p className="mt-3 text-ui">The AI wrote nothing that we could trace back to your files. Try again.</p>}
+      {job?.status === "done" && job.created_count > 0 && (
         <p className="mt-3 text-ui text-good">
           Made {job.created_count}.
           {job.rejected_count > 0 && ` ${job.rejected_count} didn’t match your files, so we dropped ${job.rejected_count === 1 ? "it" : "them"}.`}

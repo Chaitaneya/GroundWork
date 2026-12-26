@@ -91,6 +91,8 @@ export interface User {
   email: string;
   display_name: string;
   auth_provider: "password" | "google";
+  /** Missing on servers from before 27 December 2026. */
+  has_password?: boolean;
 }
 
 export interface Subject {
@@ -220,7 +222,18 @@ export const updateTopic = (id: number, fields: { name?: string; description?: s
 
 // ---------- documents & chunks ----------
 
+/** Why the server won't take a file, or null. On a phone, you want to know that
+ *  before it uploads and not after. */
+export function uploadProblem(file: File): string | null {
+  if (!/\.(pdf|txt|md)$/i.test(file.name)) return "The library takes PDF, TXT and MD files.";
+  if (file.size > 25 * 1024 * 1024) return "This file is larger than 25 MB.";
+  if (file.size === 0) return "This file is empty.";
+  return null;
+}
+
 export function uploadDocument(topicId: number, file: File): Promise<Document> {
+  const problem = uploadProblem(file);
+  if (problem) return Promise.reject(new ApiError(400, problem));
   const form = new FormData();
   form.append("file", file);
   // No Content-Type header here — the browser sets multipart/form-data
@@ -309,6 +322,8 @@ export interface Flashcard {
   front: string;
   back: string;
   origin: "manual" | "ai";
+  /** Where an AI card came from, such as "Cell biology, page 4". */
+  source?: string | null;
   ease_factor: number;
   interval_days: number;
   repetitions: number;
@@ -334,23 +349,6 @@ export const deleteFlashcard = (id: number) =>
 export const reviewFlashcard = (id: number, rating: 1 | 2 | 3 | 4) =>
   postJson<Flashcard>(`/api/flashcards/${id}/review`, { rating });
 export const fetchReviewQueue = () => request<QueueCard[]>("/api/review/queue");
-
-/** Downloads a topic's flashcards as an Anki-importable CSV. Bypasses
- *  request() (which always calls res.json()) since this response is CSV,
- *  same pattern as fetchDocumentFileUrl's manual auth header. */
-export async function exportAnkiCsv(topicId: number, topicName: string): Promise<void> {
-  const headers = new Headers();
-  if (token) headers.set("Authorization", `Bearer ${token}`);
-  const res = await fetch(`${API_BASE}/api/topics/${topicId}/export/anki`, { headers });
-  if (!res.ok) throw new ApiError(res.status, "Could not export flashcards");
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${topicName || "flashcards"}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 // ---------- quizzes ----------
 
@@ -389,6 +387,8 @@ export interface QuestionResult {
   is_correct: boolean;
   correct_answer: string;
   explanation: string;
+  /** You typed this one, so you may count it as right yourself. */
+  can_accept?: boolean;
 }
 
 export interface AttemptResult {
@@ -422,6 +422,8 @@ export const deleteQuestion = (id: number) =>
   request<void>(`/api/questions/${id}`, { method: "DELETE" });
 export const submitAttempt = (quizId: number, answers: { question_id: number; given_answer: string }[]) =>
   postJson<AttemptResult>(`/api/quizzes/${quizId}/attempts`, { answers });
+export const acceptAnswer = (attemptId: number, questionId: number) =>
+  postJson<Attempt>(`/api/attempts/${attemptId}/answers/${questionId}/accept`, {});
 export const listAttempts = (quizId: number) =>
   request<Attempt[]>(`/api/quizzes/${quizId}/attempts`);
 
@@ -488,7 +490,8 @@ export interface Dashboard {
   }[];
 }
 
-export const fetchDashboard = () => request<Dashboard>("/api/analytics/overview");
+/** The server counts reviews per day, and needs to know when your day starts. */
+export const fetchDashboard = () => request<Dashboard>(`/api/analytics/overview?offset=${-new Date().getTimezoneOffset()}`);
 
 // ---------- status page ----------
 

@@ -63,16 +63,17 @@ class Settings(BaseSettings):
     # production; Vite's dev server locally.
     frontend_url: str = "http://localhost:5173"
 
-    # Transactional email (password reset) over plain SMTP. Empty user or
-    # password = the email is logged instead of sent, same pattern as
-    # gemini_api_key above; the reset flow still works end to end in dev
-    # with no provider at all.
+    # Emails (password reset). With neither of the two ways below, the email is
+    # logged instead of sent, so the reset flow still works in development.
     #
-    # SMTP rather than a hosted ESP (Resend, Brevo) because those all refuse,
-    # throttle, or spam-folder mail whose From: is a free webmail address:
-    # gmail.com publishes a strict DMARC policy, so a third party sending as
-    # @gmail.com fails alignment. Sending through Gmail's own SMTP is aligned
-    # by definition — no domain to buy, nothing for an ESP to flag.
+    # 1. Resend, over HTTPS. Works everywhere, also on Render, whose free plan
+    #    blocks SMTP. Needs a domain of your own, confirmed at resend.com, and an
+    #    address on it: MAIL_FROM="GroundWork <hello@example.com>"
+    resend_api_key: str = ""
+    mail_from: str = ""
+
+    # 2. SMTP, for example your own Gmail. No domain needed. Services like Resend
+    #    can't send as @gmail.com, because Gmail's rules (DMARC) reject that.
     #
     # smtp_password must be a Google App Password (needs 2-Step Verification
     # on the account), never the account password itself.

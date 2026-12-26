@@ -11,13 +11,15 @@ interface Props {
   onJump: (s: Source) => void;
   /** Extra controls next to the title, such as export. */
   actions?: ReactNode;
+  /** How many there will be, while the AI is still writing. */
+  expected?: number;
   /** You moved on to the next card. */
   onNext?: () => void;
 }
 
 /** A round of flashcards. Tap to flip. Swipe right if you knew it, left if you
  *  didn't. Missed cards go to the back until you know them. */
-export default function Deck({ cards, title, onJump, actions, onNext }: Props) {
+export default function Deck({ cards, title, onJump, actions, expected, onNext }: Props) {
   const [queue, setQueue] = useState(() => cards.map((_, i) => i));
   const [dealt, setDealt] = useState(cards.length);
   const [missed, setMissed] = useState<number[]>([]);
@@ -58,6 +60,7 @@ export default function Deck({ cards, title, onJump, actions, onNext }: Props) {
   }
 
   const known = dealt - new Set(queue).size;
+  const total = Math.max(expected ?? 0, dealt);
 
   const header = (
     <div className="flex min-h-9 items-center justify-between gap-3">
@@ -73,6 +76,26 @@ export default function Deck({ cards, title, onJump, actions, onNext }: Props) {
     </div>
   );
 
+  const bar = (
+    <div className="mt-3 flex items-center gap-3">
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-well">
+        <div className="h-full origin-left rounded-full bg-brand transition-transform duration-500 ease-spring" style={{ transform: `scaleX(${known / total})` }} />
+      </div>
+      <span className="text-note font-medium text-quiet">
+        {known} of {total}
+      </span>
+    </div>
+  );
+
+  if (top === undefined && expected) {
+    return (
+      <div>
+        {header}
+        {bar}
+        <p className="mt-6 text-ui text-quiet">You’re quicker than the AI. The next card is on its way.</p>
+      </div>
+    );
+  }
   if (top === undefined) {
     return (
       <div>
@@ -116,14 +139,7 @@ export default function Deck({ cards, title, onJump, actions, onNext }: Props) {
       }}
     >
       {header}
-      <div className="mt-3 flex items-center gap-3">
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-well">
-          <div className="h-full origin-left rounded-full bg-brand transition-transform duration-500 ease-spring" style={{ transform: `scaleX(${known / dealt})` }} />
-        </div>
-        <span className="text-note font-medium text-quiet">
-          {known} of {dealt}
-        </span>
-      </div>
+      {bar}
 
       <div data-keep>
         <div className="relative mt-4 mb-6 h-48 [perspective:1400px] beside:mt-5 beside:mb-7 beside:h-60">

@@ -8,6 +8,7 @@ import {
   listSubjects,
   listTopics,
   uploadDocument,
+  uploadProblem,
   type Subject,
   type Topic,
 } from "../api";
@@ -36,6 +37,8 @@ function errorMessage(err: unknown, fallback: string): string {
   return err instanceof ApiError ? err.message : fallback;
 }
 
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 export function QuickAddProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
   const navigate = useNavigate();
@@ -56,6 +59,8 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
   const [selectedTopic, setSelectedTopic] = useState<Topic | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
+  // Shown in the box. A toast would sit behind it, in the dark.
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -74,15 +79,13 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
     setTopicText("");
     setSelectedTopic(null);
     setSubmitting(false);
+    setError("");
 
     getCached("subjects", listSubjects)
       .then((all) => {
         setSubjects(all);
         const preselected = preset?.subjectId ? all.find((s) => s.id === preset.subjectId) : null;
-        if (preselected) {
-          setSelectedSubject(preselected);
-          setSubjectText(preselected.name);
-        }
+        if (preselected) onSelectSubject(preselected);
       })
       .catch(() => setSubjects([]));
   }
@@ -96,45 +99,32 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
     setIsOpen(false);
   }
 
-  // A subject picked (not typed fresh) loads its real topics; typing a new
-  // subject name clears the topic list, which is what makes ComboBox fall
-  // into create-only mode for Topic automatically.
-  function onSelectSubject(subject: Subject) {
-    setSelectedSubject(subject);
-    setSubjectText(subject.name);
-    setSelectedTopic(null);
-    setTopicText("");
-    getCached(`topics:${subject.id}`, () => listTopics(subject.id))
-      .then(setTopics)
-      .catch(() => setTopics([]));
-  }
-
-  function onSubjectTextChange(text: string) {
+  // A subject you have brings its topics. A new one has none yet, and ComboBox
+  // then only offers to create one.
+  const wanted = useRef<number | null>(null);
+  function takeSubject(text: string, subject: Subject | null) {
     setSubjectText(text);
-    setSelectedSubject(null);
+    setSelectedSubject(subject);
     setSelectedTopic(null);
     setTopicText("");
     setTopics([]);
+    wanted.current = subject?.id ?? null;
+    if (!subject) return;
+    getCached(`topics:${subject.id}`, () => listTopics(subject.id))
+      .then((all) => wanted.current === subject.id && setTopics(all))
+      .catch(() => {});
   }
+  const onSelectSubject = (subject: Subject) => takeSubject(subject.name, subject);
+  // Typing the name of one you have counts as picking it.
+  const onSubjectText = (text: string) => takeSubject(text, subjects.find((s) => sameName(s.name, text)) ?? null);
 
-  function onCreateSubjectDraft(name: string) {
-    // Not created yet — just commits the combobox to "this will be a new
-    // subject named X" and clears the topic field, same as typing does.
-    setSubjectText(name);
-    setSelectedSubject(null);
+  function onTopicText(text: string) {
+    setTopicText(text);
     setSelectedTopic(null);
-    setTopicText("");
-    setTopics([]);
   }
-
   function onSelectTopic(topic: Topic) {
-    setSelectedTopic(topic);
     setTopicText(topic.name);
-  }
-
-  function onCreateTopicDraft(name: string) {
-    setTopicText(name);
-    setSelectedTopic(null);
+    setSelectedTopic(topic);
   }
 
   const hasSource = mode === "file" ? file !== null : videoUrl.trim().length >= 5;
@@ -143,6 +133,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (!canSubmit) return;
+    setError("");
     setSubmitting(true);
 
     let subjectId: number;
@@ -155,17 +146,21 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
         subjectId = created.id;
         createdSubjectName = created.name;
         invalidate("subjects");
+        // If the next step fails, a second try finds it.
+        setSubjects((all) => [...all, created]);
+        setSelectedSubject(created);
       }
     } catch (err) {
-      toast.error(errorMessage(err, "The subject didn’t save. Try again."));
+      setError(errorMessage(err, "The subject didn’t save. Try again."));
       setSubmitting(false);
       return;
     }
 
     let topicId: number;
     try {
-      if (selectedTopic) {
-        topicId = selectedTopic.id;
+      const known = selectedTopic ?? topics.find((t) => sameName(t.name, topicText));
+      if (known) {
+        topicId = known.id;
       } else {
         const created = await createTopic(subjectId, topicText.trim(), "");
         topicId = created.id;
@@ -175,7 +170,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
       }
     } catch (err) {
       const saved = createdSubjectName ? `We saved the subject ${createdSubjectName}. The topic didn’t save: ` : "";
-      toast.error(`${saved}${errorMessage(err, "try again.")}`);
+      setError(`${saved}${errorMessage(err, "try again.")}`);
       setSubmitting(false);
       return;
     }
@@ -193,14 +188,20 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
     }
 
     close();
-    navigate(`/topics/${topicId}`);
+    // You may be on that page already. This tells it to look again.
+    navigate(`/topics/${topicId}`, { state: { added: Date.now() } });
+  }
+
+  function choose(picked?: File) {
+    const problem = picked && uploadProblem(picked);
+    setError(problem ?? "");
+    if (picked && !problem) setFile(picked);
   }
 
   function onDrop(e: React.DragEvent) {
     e.preventDefault();
     setDragOver(false);
-    const dropped = e.dataTransfer.files?.[0];
-    if (dropped) setFile(dropped);
+    choose(e.dataTransfer.files?.[0]);
   }
 
   return (
@@ -247,7 +248,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
                 <FileIcon className="h-6 w-6 text-quiet" />
                 <span className="max-w-full truncate text-ui font-semibold text-ink">{file ? file.name : "Choose a file, or drop it here"}</span>
                 <span className="text-note text-quiet">{file ? "Tap to pick another" : "PDF, TXT or MD, up to 25 MB"}</span>
-                <input type="file" accept=".pdf,.txt,.md" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                <input type="file" accept=".pdf,.txt,.md" className="sr-only" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} />
               </label>
             ) : (
               <div className="pt-1">
@@ -270,9 +271,9 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
                 getLabel={(s) => s.name}
                 getKey={(s) => s.id}
                 value={subjectText}
-                onChange={onSubjectTextChange}
+                onChange={onSubjectText}
                 onSelect={onSelectSubject}
-                onCreate={onCreateSubjectDraft}
+                onCreate={onSubjectText}
                 placeholder="Pick one or name it"
               />
             </Field>
@@ -282,18 +283,20 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
                 getLabel={(t) => t.name}
                 getKey={(t) => t.id}
                 value={topicText}
-                onChange={(text) => {
-                  setTopicText(text);
-                  setSelectedTopic(null);
-                }}
+                onChange={onTopicText}
                 onSelect={onSelectTopic}
-                onCreate={onCreateTopicDraft}
+                onCreate={onTopicText}
                 placeholder="Pick one or name it"
                 disabled={subjectText.trim() === ""}
               />
             </Field>
           </div>
 
+          {error && (
+            <p role="alert" className="mt-4 text-ui text-bad">
+              {error}
+            </p>
+          )}
           <button type="submit" disabled={!canSubmit} className="btn btn-primary mt-6 w-full">
             {submitting ? "Adding" : "Add to my library"}
           </button>

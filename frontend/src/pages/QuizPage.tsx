@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
+  acceptAnswer,
   addQuestion,
   ApiError,
   deleteQuestion,
@@ -15,11 +16,13 @@ import {
   type QuizDetail,
 } from "../api";
 import { Reading } from "../brand";
+import { invalidate } from "../cache";
 import Button from "../components/Button";
 import EmptyState from "../components/EmptyState";
 import { ArrowLeftIcon, CheckIcon, XIcon } from "../components/icons";
 import SourcesView from "../components/SourcesView";
 import { useToast } from "../components/Toast";
+import { shuffleAnswers } from "../tool/lib/shuffle";
 
 // Right answers show in two places: while you edit, and after you hand in.
 type Mode = "overview" | "edit" | "take" | "result";
@@ -108,7 +111,7 @@ function QuestionForm({ quizId, onAdded }: { quizId: number; onAdded: () => void
         </fieldset>
       )}
       {qtype === "short_answer" && (
-        <input required placeholder="Right answer. Capitals and spaces don’t count." aria-label="Right answer" value={answerText} onChange={(e) => setAnswerText(e.target.value)} className="field" />
+        <input required placeholder="Right answer. Capitals and commas don’t count." aria-label="Right answer" value={answerText} onChange={(e) => setAnswerText(e.target.value)} className="field" />
       )}
       <input placeholder="Why it’s right (optional)" aria-label="Explanation" value={explanation} onChange={(e) => setExplanation(e.target.value)} className="field" />
       {error && <p role="alert" className="text-ui text-bad">{error}</p>}
@@ -123,6 +126,8 @@ function Take({ quiz, onDone, onQuit }: { quiz: QuizDetail; onDone: (answers: Re
   const [at, setAt] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
+  // A new order for each try. The AI nearly always writes the right answer first.
+  const [options] = useState(() => new Map(quiz.questions.map((x) => [x.id, x.qtype === "mcq" ? shuffleAnswers(x.options, (o) => o.option_text) : x.options])));
   const q = quiz.questions[at];
   const isLast = at === quiz.questions.length - 1;
   const blank = quiz.questions.filter((x) => !answers[x.id]?.trim()).length;
@@ -166,7 +171,7 @@ function Take({ quiz, onDone, onQuit }: { quiz: QuizDetail; onDone: (answers: Re
             <input autoFocus placeholder="Your answer" aria-label="Your answer" value={answers[q.id] ?? ""} onChange={(e) => answer(e.target.value)} className="field mt-6" />
           ) : (
             <div className="mt-6 grid gap-2" role="radiogroup" aria-label="Answers">
-              {q.options.map((o) => {
+              {options.get(q.id)?.map((o) => {
                 const picked = answers[q.id] === String(o.id);
                 return (
                   <button key={o.id} type="button" role="radio" aria-checked={picked} onClick={() => answer(String(o.id))} className="option" data-state={picked ? "picked" : ""}>
@@ -179,7 +184,7 @@ function Take({ quiz, onDone, onQuit }: { quiz: QuizDetail; onDone: (answers: Re
         </div>
         <div className="mt-auto flex items-center justify-between gap-2 pt-8">
           <Button variant="quiet" onClick={() => setAt(at - 1)} disabled={at === 0}>Back</Button>
-          <Button type="submit" disabled={busy}>{isLast ? (busy ? "Handing in" : "Hand in") : answers[q.id]?.trim() ? "Next" : "Skip"}</Button>
+          <Button type="submit" variant={isLast || answers[q.id]?.trim() ? "primary" : "quiet"} disabled={busy}>{isLast ? (busy ? "Handing in" : "Hand in") : answers[q.id]?.trim() ? "Next" : "Skip"}</Button>
         </div>
       </form>
     </div>
@@ -188,6 +193,7 @@ function Take({ quiz, onDone, onQuit }: { quiz: QuizDetail; onDone: (answers: Re
 
 export default function QuizPage() {
   const id = Number(useParams().quizId);
+  const toast = useToast();
   const [quiz, setQuiz] = useState<QuizDetail | null>(null);
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [mode, setMode] = useState<Mode>("overview");
@@ -200,6 +206,23 @@ export default function QuizPage() {
     listAttempts(id).then(setAttempts).catch(() => {});
   }, [id]);
   useEffect(reload, [reload]);
+
+  /** A new score, here and on the home page. */
+  function scored() {
+    listAttempts(id).then(setAttempts).catch(() => {});
+    invalidate("dashboard");
+  }
+
+  async function accept(question: number) {
+    if (!result) return;
+    try {
+      await acceptAnswer(result.id, question);
+      setResult({ ...result, results: result.results.map((r) => (r.question_id === question ? { ...r, is_correct: true, can_accept: false } : r)) });
+      scored();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "That didn’t go through. Try again.");
+    }
+  }
 
   if (error && !quiz) {
     return (
@@ -227,7 +250,7 @@ export default function QuizPage() {
           setResult(res);
           setMode("result");
           window.scrollTo({ top: 0 });
-          listAttempts(id).then(setAttempts).catch(() => {});
+          scored();
         }}
       />
     );
@@ -268,8 +291,13 @@ export default function QuizPage() {
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-ink">{q.prompt}</p>
                   <p className="mt-2 text-body">{r.correct_answer}</p>
-                  {!r.is_correct && <p className="text-ui text-quiet">You answered: {given(q)}</p>}
+                  {(!r.is_correct || q.qtype === "short_answer") && <p className="text-ui text-quiet">You answered: {given(q)}</p>}
                   {r.explanation && <p className="mt-2 text-ui">{r.explanation}</p>}
+                  {r.can_accept && (
+                    <Button variant="quiet" onClick={() => void accept(q.id)} className="btn-sm mt-3">
+                      Count mine as right
+                    </Button>
+                  )}
                   {q.origin === "ai" && (
                     <div className="mt-3">
                       <SourcesView fetch={() => fetchQuestionSources(q.id)} />
@@ -351,7 +379,7 @@ export default function QuizPage() {
           <p className="text-body font-medium text-quiet">
             {count} {count === 1 ? "question" : "questions"}
           </p>
-          <h1 className="mt-1 headline">{quiz.title}</h1>
+          <h1 className={`mt-1 ${quiz.title.length > 40 ? "title" : "headline"}`}>{quiz.title}</h1>
           <div className="mt-auto flex flex-wrap gap-2 pt-10">
             <Button onClick={() => setMode("take")} className="btn-lg">Take the quiz</Button>
             <Button variant="quiet" onClick={() => setMode("edit")} className="btn-lg">Edit</Button>

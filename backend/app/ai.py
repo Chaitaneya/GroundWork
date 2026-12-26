@@ -13,7 +13,7 @@ from typing import Literal
 from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import Row, select
 from sqlalchemy.orm import Session
 
 from .config import settings
@@ -213,7 +213,7 @@ class GenQuiz(BaseModel):
 # ---------- prompts ----------
 
 
-def locator(chunk: DocumentChunk) -> str:
+def locator(chunk: DocumentChunk | Row) -> str:
     """Where a chunk came from, in the units its source actually uses: a page
     for files, a timestamp for video transcripts (whose page_number is a
     start-second). Without this the model is told a video passage is on
@@ -293,7 +293,8 @@ the exact same questions):
 {weakness_section}
 Create 1 quiz with up to {count} questions: a mix of multiple-choice (4 options,
 exactly one correct), true/false (options "True" and "False", exactly one correct),
-and short-answer (a short factual answer in answer_text). Every question gets a
+and short-answer (answer_text is a number or one to four words, so that a student who
+knows it types the same). Every question gets a
 1-2 sentence explanation of the correct answer, grounded in the material.
 
 STUDY MATERIAL:

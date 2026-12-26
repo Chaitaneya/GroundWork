@@ -6,12 +6,12 @@ import { DatabaseSync } from "node:sqlite";
 import { inflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { ankiDeck } from "./anki";
-import type { Card } from "./study";
+import type { OutCard } from "./cards";
 
-const card = (question: string, answer: string, page = 1, quote = "the exact words"): Card => ({ question, answer, source: { page, quote, ranges: [], found: true, exact: true } });
+const card = (question: string, answer: string, page = 1, quote = "the exact words"): OutCard => ({ question, answer, quote, source: `Cell biology.pdf, page ${page}` });
 
 /** Unzips a deck and opens its database with the real SQLite. */
-async function open(cards: Card[], name = "Cell biology.pdf", now = 1_800_000_000_000) {
+async function open(cards: OutCard[], name = "Cell biology", now = 1_800_000_000_000) {
   const zip = Buffer.from(await (await ankiDeck(cards, name, now)).arrayBuffer());
   const files: Record<string, Buffer> = {};
   for (let at = 0; zip.readUInt32LE(at) === 0x04034b50; ) {
@@ -49,12 +49,27 @@ describe("ankiDeck", () => {
   });
 
   it("gives the same card the same name, so a second import adds nothing", async () => {
-    const guids = async (now: number) => (await open([card("Q", "A")], "x.pdf", now)).prepare("SELECT guid FROM notes").all();
+    const guids = async (now: number) => (await open([card("Q", "A")], "x", now)).prepare("SELECT guid FROM notes").all();
     expect(await guids(1_800_000_000_000)).toEqual(await guids(1_900_000_000_000));
   });
 
+  it("knows a card from your library after you edited it", async () => {
+    const guid = async (c: OutCard) => (await open([c])).prepare("SELECT guid FROM notes").get();
+    const mine = { question: "Q", answer: "A", quote: "", source: "", id: "7 2026-12-27" };
+    expect(await guid({ ...mine, answer: "A better one" })).toEqual(await guid(mine));
+    expect(await guid({ ...mine, id: "8 2026-12-27" })).not.toEqual(await guid(mine));
+  });
+
+  it("holds the longest card the library allows, with its line breaks", async () => {
+    const db = await open([{ question: "क".repeat(5000), answer: "First line\n\n" + "ख".repeat(4980), quote: "", source: "" }]);
+    expect(db.prepare("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
+    const [question, answer] = (db.prepare("SELECT flds FROM notes").get() as { flds: string }).flds.split("\x1f");
+    expect(question).toHaveLength(5000);
+    expect(answer).toBe("First line<br>" + "ख".repeat(4980));
+  });
+
   it("lets no text from a PDF give Anki orders", async () => {
-    const db = await open([card("<img src=x onerror=alert(1)>", "[latex]\\input{secret}[/latex] [sound:x.mp3]")], "a::b.pdf");
+    const db = await open([card("<img src=x onerror=alert(1)>", "[latex]\\input{secret}[/latex] [sound:x.mp3]")], "a::b");
     const { flds } = db.prepare("SELECT flds FROM notes").get() as { flds: string };
     expect(flds).not.toMatch(/<|\[latex\]|\[sound:/);
     expect((db.prepare("SELECT decks FROM col").get() as { decks: string }).decks).toContain('"a: b"');

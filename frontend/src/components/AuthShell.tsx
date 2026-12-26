@@ -15,7 +15,7 @@ export default function AuthShell({
 }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="topbar mx-auto w-full max-w-[80rem]">
+      <header className="topbar">
         <a href="/" aria-label="GroundWork, home" className="flex transition-transform duration-300 ease-quick active:scale-95">
           <Logo />
         </a>

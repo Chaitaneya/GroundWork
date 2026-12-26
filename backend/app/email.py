@@ -1,4 +1,4 @@
-"""Transactional email over SMTP.
+"""Transactional email, through Resend or over SMTP.
 
 Missing credentials = the email is logged instead of sent — same pattern as
 an unset GEMINI_API_KEY or GOOGLE_CLIENT_ID elsewhere in this app. That
@@ -15,6 +15,8 @@ import re
 import smtplib
 import socket
 from email.message import EmailMessage
+
+import httpx
 
 from .config import settings
 
@@ -91,9 +93,23 @@ def _log_instead(to: str, subject: str, html: str, why: str) -> None:
     )
 
 
+def _send_with_resend(to: str, subject: str, html: str) -> None:
+    reply = httpx.post(
+        "https://api.resend.com/emails",
+        headers={"Authorization": f"Bearer {settings.resend_api_key}"},
+        json={"from": settings.mail_from, "to": [to], "subject": subject, "html": html, "text": _plain_text(html)},
+        timeout=15,
+    )
+    if reply.is_error:
+        # Their message says what to fix, such as a domain that isn't confirmed.
+        raise RuntimeError(f"Resend said {reply.status_code}: {reply.text[:300]}")
+
+
 def send_email(to: str, subject: str, html: str) -> None:
+    if settings.resend_api_key and settings.mail_from:
+        return _send_with_resend(to, subject, html)
     if not settings.smtp_user or not settings.smtp_password:
-        _log_instead(to, subject, html, "SMTP_USER/SMTP_PASSWORD unset")
+        _log_instead(to, subject, html, "no email service set up")
         return
 
     message = EmailMessage()

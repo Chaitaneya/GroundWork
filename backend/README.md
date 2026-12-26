@@ -22,7 +22,7 @@ Upload PDFs, text files, or Markdown notes into a topic. From there:
 - **AI-generated flashcards** — question-answer pairs ready for spaced repetition, each one traceable to its source passage.
 - **AI-generated quizzes** — multiple-choice, true/false, and short-answer questions at three difficulty tiers (introductory, standard, exam-level). Subsequent quizzes bias toward the ideas you recently answered incorrectly.
 - **SM-2 spaced repetition** — the algorithm Anki's classic scheduler is built on, with Again / Hard / Good / Easy ratings. Easy cards drift out for weeks; forgotten cards come back within the session.
-- **Anki export** — export any topic as a CSV Anki imports natively, source locator included, so the citations survive leaving the app.
+- **Anki export** — take any topic along as an Anki deck (`.apkg`). Each card names the file and page it came from, and a card you edit here updates its copy in Anki.
 - **Weakness analytics** — a per-topic score computed at read time from quiz accuracy, flashcard fail rate, and average ease factor. No denormalization. No staleness.
 - **Full manual mode** — every AI feature is optional. The app is a complete study tool without a Gemini key.
 
@@ -219,7 +219,7 @@ in — check there first if something looks wrong. Interactive API docs are at
 |---|---|
 | "Continue with Google" | Create an OAuth client at [console.cloud.google.com](https://console.cloud.google.com/apis/credentials), add `http://localhost:5173` as an authorized JS origin, set `GOOGLE_CLIENT_ID` in both `backend/.env` and `frontend/.env` (as `VITE_GOOGLE_CLIENT_ID`) |
 | Password-reset emails | Set `SMTP_USER` / `SMTP_PASSWORD` in `backend/.env`. For Gmail, that's a [Google App Password](https://myaccount.google.com/apppasswords), not your account password. Leave them empty and the reset link is printed to the server log instead — the flow still works end to end |
-| Run the tests | `cd backend && .venv/bin/python -m pytest -q` (35 tests) and `cd frontend && npm run test` |
+| Run the tests | `cd backend && .venv/bin/python -m pytest -q` (93 tests) and `cd frontend && npm run test` |
 
 ---
 
@@ -234,7 +234,8 @@ in — check there first if something looks wrong. Interactive API docs are at
 | `GEMINI_API_KEY` | No | Enables AI features; they disable themselves cleanly if absent |
 | `GEMINI_API_KEY_FALLBACK` | No | Second key, used automatically when the first hits its quota |
 | `GOOGLE_CLIENT_ID` | No | Enables "Continue with Google"; the button hides without it |
-| `SMTP_USER` / `SMTP_PASSWORD` | No | Password-reset email. Unset = the link is logged instead of sent |
+| `RESEND_API_KEY` / `MAIL_FROM` | No | Password-reset email through [Resend](https://resend.com). Works on Render. Needs a domain you confirmed there, and an address on it, such as `GroundWork <hello@example.com>` |
+| `SMTP_USER` / `SMTP_PASSWORD` | No | The same through your own Gmail, without a domain. Render blocks this. With neither, the link is logged instead of sent |
 | `FRONTEND_URL` | No | Where reset links point. Defaults to `http://localhost:5173` |
 | `CORS_ORIGINS` | Prod only | JSON list of allowed origins. Unset locally = any localhost port is allowed |
 | `ACCOUNT_STORAGE_MB` | No | How much one account can upload. Defaults to 250 |
@@ -267,8 +268,8 @@ Stated plainly, because a demo that hides its edges wastes your time.
 - **YouTube ingestion fails on the hosted demo.** YouTube blocks cloud-provider
   IP ranges, so transcript fetches from Render get refused. It works fine when
   you run GroundWork yourself — one more reason to clone it.
-- **Password-reset email doesn't send on the hosted demo.** Render blocks
-  outbound SMTP (ports 25/465/587). Works locally.
+- **Password-reset email needs Resend on Render.** Its free plan blocks SMTP
+  (ports 25/465/587), so set `RESEND_API_KEY` and `MAIL_FROM`.
 - **The Render free tier cold-starts** after ~15 minutes idle, so the first
   request can take 30–60 seconds.
 - **Gemini's free tier returns 503 under load.** Handled with backoff and an

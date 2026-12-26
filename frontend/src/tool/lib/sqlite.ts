@@ -12,7 +12,7 @@ export interface Table {
   rows: { id: number; values: (Value | null)[] }[];
 }
 
-const PAGE = 16_384;
+const PAGE = 65_536; // the biggest there is, so a long card fits
 const utf8 = new TextEncoder();
 
 /** SQLite's own number format: seven bits a byte, the first ones first. */
@@ -94,7 +94,7 @@ export function writeDatabase(tables: Table[]): Uint8Array {
 
   const first = fill(13, list, 100);
   first.set(utf8.encode("SQLite format 3\0"));
-  first.set(bigEndian(PAGE, 2), 16);
+  first.set([0, 1], 16); // the page size. 65,536 is too big for two bytes, so 1 stands for it
   first.set([1, 1, 0, 64, 32, 32], 18); // plain journal, and three fixed numbers
   first.set(bigEndian(1, 4), 24); // changed once
   first.set(bigEndian(pages.length, 4), 28);

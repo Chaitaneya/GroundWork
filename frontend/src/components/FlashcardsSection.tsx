@@ -3,13 +3,13 @@ import {
   ApiError,
   createFlashcard,
   deleteFlashcard,
-  exportAnkiCsv,
   fetchFlashcardSources,
   listFlashcards,
   updateFlashcard,
   type Flashcard,
 } from "../api";
 import { invalidate } from "../cache";
+import ExportMenu from "../tool/ExportMenu";
 import Button from "./Button";
 import EmptyState from "./EmptyState";
 import GenerateBar from "./GenerateBar";
@@ -33,7 +33,6 @@ export default function FlashcardsSection({ topicId, topicName }: { topicId: num
   const [front, setFront] = useState("");
   const [back, setBack] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [exporting, setExporting] = useState(false);
 
   const load = useCallback(
     () => listFlashcards(topicId).then(setCards).catch((e: Error) => setError(e.message)),
@@ -66,7 +65,7 @@ export default function FlashcardsSection({ topicId, topicName }: { topicId: num
         front: editing.front.trim(),
         back: editing.back.trim(),
       });
-      setCards((prev) => (prev ?? []).map((c) => (c.id === updated.id ? updated : c)));
+      setCards((prev) => (prev ?? []).map((c) => (c.id === updated.id ? { ...updated, source: c.source } : c)));
       invalidate("dashboard");
       setEditing(null);
     } catch (err) {
@@ -85,17 +84,6 @@ export default function FlashcardsSection({ topicId, topicName }: { topicId: num
     } catch (err) {
       setCards((prev) => (removed ? [...(prev ?? []), removed] : prev));
       toast.error(err instanceof ApiError ? err.message : "Could not delete this flashcard");
-    }
-  }
-
-  async function onExport() {
-    setExporting(true);
-    try {
-      await exportAnkiCsv(topicId, topicName);
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Could not export flashcards");
-    } finally {
-      setExporting(false);
     }
   }
 
@@ -119,9 +107,11 @@ export default function FlashcardsSection({ topicId, topicName }: { topicId: num
             <h2 className="text-heading font-semibold">
               {cards.length} {cards.length === 1 ? "card" : "cards"}
             </h2>
-            <Button variant="quiet" onClick={() => void onExport()} disabled={exporting} className="btn-sm">
-              {exporting ? "Exporting" : "Export to Anki"}
-            </Button>
+            <ExportMenu
+              // An id of its own lets Anki update a card you edited here, instead of adding it twice.
+              cards={cards.map((c) => ({ question: c.front, answer: c.back, quote: "", source: c.source ?? "", id: `${c.id} ${c.created_at}` }))}
+              name={topicName || "Flashcards"}
+            />
           </div>
           <ul className="grid gap-3 sm:grid-cols-2">
             {cards.map((c) => (
@@ -137,16 +127,16 @@ export default function FlashcardsSection({ topicId, topicName }: { topicId: num
                   </form>
                 ) : (
                   <>
-                    <p className="pr-14 text-body font-semibold text-ink">{c.front}</p>
-                    <p className="mt-2 text-body">{c.back}</p>
+                    <p className="text-body font-semibold whitespace-pre-line text-ink">{c.front}</p>
+                    <p className="mt-2 text-body whitespace-pre-line">{c.back}</p>
                     <div className="mt-auto space-y-2 pt-5">
                       {c.origin === "ai" && <SourcesView fetch={() => fetchFlashcardSources(c.id)} />}
-                      <p className="text-note text-quiet">
+                      <p className="pr-16 text-note text-quiet">
                         {dueLabel(c)}
                         {c.lapses > 0 && `, forgotten ${c.lapses === 1 ? "once" : `${c.lapses} times`}`}
                       </p>
                     </div>
-                    <div className="absolute top-3.5 right-3 flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+                    <div className="absolute right-3 bottom-3.5 flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
                       <Button variant="icon" onClick={() => setEditing({ id: c.id, front: c.front, back: c.back })} aria-label="Edit card" title="Edit">
                         <PencilIcon className="h-4 w-4" />
                       </Button>

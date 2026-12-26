@@ -131,14 +131,12 @@ export default function DocumentPage() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
-      <header className="topbar flat !gap-3 max-sm:!px-3">
-        <Link to="/dashboard" aria-label="GroundWork library" className="flex transition-transform duration-300 ease-quick active:scale-95 max-sm:hidden">
-          <Icon />
-        </Link>
-        <Link to={doc ? `/topics/${doc.topic_id}` : "/subjects"} className="btn-icon sm:-ml-1" aria-label="Back to the topic" title="Back to the topic">
+      <header className="topbar">
+        <Link to={doc ? `/topics/${doc.topic_id}` : "/subjects"} className="-ml-2 flex h-11 shrink-0 items-center gap-2 rounded-lg px-2 text-ink hover:bg-well" aria-label="Back to the topic" title="Back to the topic">
           <ArrowLeftIcon className="h-5 w-5" />
+          <Icon className="max-sm:hidden" />
         </Link>
-        <div className="min-w-0 flex-1 leading-tight">
+        <div className="-ml-1 min-w-0 flex-1 leading-tight">
           <h1 className="truncate text-ui font-semibold" title={doc?.title}>
             {doc?.title ?? "Opening"}
           </h1>

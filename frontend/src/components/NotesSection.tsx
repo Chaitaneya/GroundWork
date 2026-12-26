@@ -108,7 +108,7 @@ export default function NotesSection({ topicId }: { topicId: number }) {
                   <div className="group flex items-center gap-2 pr-3 pl-6">
                     <button type="button" onClick={() => setOpenId(open ? null : n.id)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 py-5 text-left">
                       <span className="truncate text-heading font-semibold text-ink">{n.title}</span>
-                      {n.origin === "ai" && <span className="badge">from your files</span>}
+                      {n.origin === "ai" && <span className="badge max-sm:hidden">from your files</span>}
                     </button>
                     <Button variant="icon" onClick={() => setEditing({ id: n.id, title: n.title, content: n.content_md })} aria-label={`Edit ${n.title}`} title="Edit">
                       <PencilIcon className="h-4 w-4" />

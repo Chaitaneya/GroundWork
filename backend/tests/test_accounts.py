@@ -96,6 +96,31 @@ def test_coming_back_with_google_keeps_the_same_account(client, monkeypatch):
     assert len(ids) == 1
 
 
+def test_after_google_you_can_add_a_password_and_use_both(client, monkeypatch):
+    sent = []
+    monkeypatch.setattr(auth, "send_email", lambda to, subject, html: sent.append(subject))
+    register(client)
+    owner = {"Authorization": f"Bearer {google(client, monkeypatch).json()['access_token']}"}
+    assert client.get("/api/auth/me", headers=owner).json()["has_password"] is False
+
+    reply = client.post("/api/auth/change-password", json={"new_password": "my own password"}, headers=owner)
+    assert reply.status_code == 200
+    assert "Your GroundWork account has a password now" in sent
+    assert login(client, OWNER, "my own password")
+    # The next Google sign-in must not take it away again.
+    again = {"Authorization": f"Bearer {google(client, monkeypatch).json()['access_token']}"}
+    assert client.get("/api/auth/me", headers=again).json()["has_password"] is True
+    assert login(client, OWNER, "my own password")
+    assert login(client, OWNER, "first password") is None
+
+
+def test_a_password_is_never_replaced_without_the_old_one(client):
+    mine = register(client)
+    for body in ({"new_password": "stolen session"}, {"current_password": "", "new_password": "stolen session"}):
+        assert client.post("/api/auth/change-password", json=body, headers=mine).status_code == 400
+    assert login(client, OWNER, "first password")
+
+
 def test_changing_the_password_signs_out_every_other_device(client):
     laptop = register(client)
     phone = login(client, OWNER, "first password")

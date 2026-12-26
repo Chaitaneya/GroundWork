@@ -3,8 +3,8 @@
 // line from the PDF that proves it. We write Anki's oldest format, because
 // every version on every device still opens it.
 
+import type { OutCard } from "./cards";
 import { writeDatabase, type Table } from "./sqlite";
-import type { Card } from "./study";
 import { zip } from "./zip";
 
 /** Never change this number. It lets all your GroundWork decks share one note type. */
@@ -15,8 +15,8 @@ const FRONT = `<div class="question">{{Question}}</div>`;
 const BACK = `{{FrontSide}}
 <hr id="answer">
 <div class="answer">{{Answer}}</div>
-<div class="quote"><span>{{Quote}}</span></div>
-<div class="source">{{Source}}</div>`;
+{{#Quote}}<div class="quote"><span>{{Quote}}</span></div>{{/Quote}}
+{{#Source}}<div class="source">{{Source}}</div>{{/Source}}`;
 const CSS = `.card { font: 20px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; text-align: center; color: #12141a; background: #fff; }
 .question { font-weight: 600; }
 .quote { max-width: 34em; margin: 1.6em auto 0; font: 16px/1.7 Georgia, serif; }
@@ -28,7 +28,9 @@ const CSS = `.card { font: 20px/1.5 system-ui, -apple-system, "Segoe UI", Roboto
 
 // Anki reads fields as HTML, and [latex] or [sound:...] as orders. A PDF doesn't get to give those.
 const field = (s: string) =>
-  s.replace(/\s+/g, " ").trim().slice(0, 2000).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\[/g, "&#91;");
+  s.replace(/\s+/g, " ").trim().slice(0, 5000).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\[/g, "&#91;");
+/** Keeps the line breaks of a card somebody wrote by hand. */
+const lines = (s: string) => s.split("\n").map(field).filter(Boolean).join("<br>");
 
 const table = (name: string, columns: string) => ({
   name,
@@ -43,16 +45,16 @@ async function digest(text: string): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text)));
 }
 
-export async function ankiDeck(cards: Card[], pdfName: string, now = Date.now()): Promise<Blob> {
+export async function ankiDeck(cards: OutCard[], name: string, now = Date.now()): Promise<Blob> {
   const seconds = Math.floor(now / 1000);
-  const deck = pdfName.replace(/\.pdf$/i, "").replace(/::+/g, ": ").replace(/["\s]+/g, " ").trim() || "GroundWork";
+  const deck = name.replace(/::+/g, ": ").replace(/["\s]+/g, " ").trim() || "GroundWork";
 
   const notes: Table["rows"] = [];
   const waiting: Table["rows"] = [];
   for (const [i, card] of cards.entries()) {
-    const fields = [card.question, card.answer, card.source.quote, `${pdfName}, page ${card.source.page}`].map(field);
+    const fields = [lines(card.question), lines(card.answer), field(card.quote), field(card.source)];
     // The same card exported twice stays one card in Anki.
-    const id = btoa(String.fromCharCode(...(await digest(fields.join("\n"))).slice(0, 9)));
+    const id = btoa(String.fromCharCode(...(await digest(card.id ?? fields.join("\n"))).slice(0, 9)));
     const [a, b, c, d] = await digest(fields[0]);
     const sum = ((a << 24) | (b << 16) | (c << 8) | d) >>> 0;
     notes.push({ id: now + i, values: [null, id, NOTE_TYPE, seconds, -1, "", fields.join("\x1f"), fields[0], sum, 0, ""] });

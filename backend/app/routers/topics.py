@@ -6,7 +6,6 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import func, select
-from sqlalchemy.orm import contains_eager
 
 from ..ai import locator
 from ..deps import CurrentUser, DbSession
@@ -88,6 +87,23 @@ def delete_topic(topic_id: int, user: CurrentUser, db: DbSession):
 # ---------- Anki export ----------
 
 
+def card_sources(db: DbSession, topic_id: int) -> dict[int, str]:
+    """The first place each AI card of a topic came from, such as
+    "Cell biology, page 4". One query, however many cards."""
+    rows = db.execute(
+        select(FlashcardSource.flashcard_id, Document.title, Document.source_type, DocumentChunk.page_number)
+        .join(Flashcard, FlashcardSource.flashcard_id == Flashcard.id)
+        .join(DocumentChunk, FlashcardSource.chunk_id == DocumentChunk.id)
+        .join(Document, DocumentChunk.document_id == Document.id)
+        .where(Flashcard.topic_id == topic_id)
+        .order_by(FlashcardSource.flashcard_id, DocumentChunk.page_number)
+    ).all()
+    first: dict[int, str] = {}
+    for row in rows:
+        first.setdefault(row.flashcard_id, f"{row.title}, {locator(row)}")
+    return first
+
+
 def flashcards_to_anki_csv(rows: list[tuple[str, str]]) -> str:
     """(front, back) pairs -> Anki-importable CSV text (no header row — Anki's
     modern CSV importer auto-detects column mapping). A pure function, no DB
@@ -123,27 +139,13 @@ def export_anki(topic_id: int, user: CurrentUser, db: DbSession) -> Response:
         .order_by(Flashcard.created_at)
     ).all()
 
-    # First (lowest page/timestamp) source chunk per card, if any — eager
-    # loads DocumentChunk.document via contains_eager so locator()'s
-    # chunk.source_type property doesn't lazy-load per chunk (N+1).
-    first_chunk_by_card: dict[int, DocumentChunk] = {}
-    if cards:
-        source_rows = db.execute(
-            select(FlashcardSource.flashcard_id, DocumentChunk)
-            .join(DocumentChunk, FlashcardSource.chunk_id == DocumentChunk.id)
-            .join(Document, DocumentChunk.document_id == Document.id)
-            .options(contains_eager(DocumentChunk.document))
-            .where(FlashcardSource.flashcard_id.in_([c.id for c in cards]))
-            .order_by(FlashcardSource.flashcard_id, DocumentChunk.page_number)
-        ).all()
-        for flashcard_id, chunk in source_rows:
-            first_chunk_by_card.setdefault(flashcard_id, chunk)
-
+    sources = card_sources(db, topic_id)
     rows = []
     for card in cards:
-        chunk = first_chunk_by_card.get(card.id)
         back = _anki_field(card.back)
-        rows.append((_anki_field(card.front), f"{back}<br><br>{locator(chunk)}" if chunk else back))
+        if card.id in sources:
+            back += f"<br><br>{_anki_field(sources[card.id])}"
+        rows.append((_anki_field(card.front), back))
 
     csv_text = flashcards_to_anki_csv(rows)
     ascii_name = _safe_ascii_filename(topic.name)

@@ -112,7 +112,7 @@ export default function SubjectsPage() {
             ) : (
               <>
                 <Link to={`/subjects/${s.id}`} state={{ subject: s }} className="flex flex-1 flex-col after:absolute after:inset-0 after:rounded-box">
-                  <h2 className="pr-16 title !text-[1.375rem]">{s.name}</h2>
+                  <h2 className="pr-20 title !text-[1.375rem]">{s.name}</h2>
                   {s.description && <p className="mt-1.5 line-clamp-2 text-ui">{s.description}</p>}
                   <p className="mt-auto pt-6 text-note font-medium text-quiet">
                     {s.topic_count} {s.topic_count === 1 ? "topic" : "topics"}

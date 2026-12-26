@@ -479,6 +479,67 @@ We wanted a Chinese model at first, because those are cheap to run. GLM was too 
 
 ---
 
+## December 2026: the library, used like a student would
+
+We went through the library with real files, from sign-up to the last quiz question. These four choices came out of it. The smaller fixes are in the table below.
+
+### 36. The server installs exact versions
+
+**What happened:** on 27 December the AI in the library stopped working, in code we hadn't touched. Render had rebuilt the server, and our list of packages said "google-genai 1.0 or newer". So it installed a new major version, which calls Google at a different address. The AI model we use doesn't exist there.
+
+**Decision:** `requirements.txt` names one version of each package, and `constraints.txt` does the same for what those packages bring along. The server we test is the server that runs.
+
+**Details that matter:**
+- We now name Google's address ourselves.
+- The old tests replaced Google's whole package with a fake, so they couldn't see this. A new one goes through the real package and talks to a small server that stands in for Google.
+- The page said "The server didn't answer", which sent us looking in the wrong place. Our crash replies lacked a header, so browsers threw them away. Now the page says that something went wrong on our side.
+
+**Cost:** security fixes don't come in by themselves anymore. Someone has to raise the versions and run the tests.
+
+**Code:** `backend/requirements.txt`, `app/crash.py` and `tests/test_live_faults.py`
+
+### 37. A password next to Google
+
+**Decision:** if you sign in with Google, you can add a password in Settings. From then on both work.
+
+**Why:** when Google confirms that you own an address, we turn off the password it had before (decision 24). That left no way to have both, and Settings asked for a "current password" you didn't have.
+
+**Details that matter:**
+- A password you add after Google stays.
+- You get an email about it, in case it wasn't you.
+
+**Code:** `backend/app/routers/auth.py`
+
+### 38. Your own words can be right
+
+**The fault:** the library compared typed quiz answers letter by letter. "Gliadin and glutenin" was wrong, because the AI had written "Glutenin and gliadin".
+
+**Decision:** three steps.
+
+1. We ask the AI for questions with a number or one to four words as the answer.
+2. Capitals, commas, "the" and "about" don't count, and a list can come in any order.
+3. If your answer still counts as wrong, you can count it as right yourself.
+
+**Why the AI doesn't mark it:** that would cost a request for each quiz, and it makes mistakes too. You have both answers in front of you.
+
+**What stays strict:** typos. "Intermolecular" and "intramolecular" are two letters apart and mean different things.
+
+**Also:** in a saved quiz the right answer was always the first option, because that's how the AI writes them. The options now come in a new order each time you take it.
+
+**Code:** `backend/app/marking.py` and `frontend/src/pages/QuizPage.tsx`
+
+### 39. A restart doesn't lock a topic
+
+**The fault:** the server reads files and writes cards in the background. If it restarts halfway, that work is gone, but the database still said "running". The topic then refused to make cards, for good.
+
+**Decision:** after 5 minutes of AI work, or 20 minutes for a file, we call it failed and you can try again. If the work was only slow, it finishes and corrects the note.
+
+**Why not a queue with a server of its own:** that's a second server to pay for.
+
+**Code:** `backend/app/stuck.py`
+
+---
+
 ## What testing changed
 
 We used the whole tool with a small local model (qwen2 7B). It makes more mistakes than the ones we'll use, which made it a good test. Some rows come from the test in decision 27.
@@ -508,6 +569,11 @@ We used the whole tool with a small local model (qwen2 7B). It makes more mistak
 | Pulling down on an iPhone reloaded the page, and the PDF was gone | That gesture is off while a PDF is open |
 | Held sideways, a phone showed the answers and no PDF | It shows them next to each other |
 | OpenRouter's safety filter uses the same code as a bad key, so a refused question signed you out | You stay signed in unless the key is the problem |
+| While the AI was still writing a quiz, the counter said "1 of 2" | It counts up to the number you asked for |
+| The tool gave you a real Anki deck, and the library a text file | Both give you the deck. Change a card, export again, and Anki updates its copy |
+| Typing the name of a subject you have, instead of picking it, failed. The message sat behind the box, in the dark | It takes the one you have, and messages show inside the box |
+| A file over 25 MB uploaded to the end before the server refused it | The page refuses it at once |
+| In India, a review at 2 am counted for the day before | A day starts at your own midnight |
 
 ---
 
@@ -527,7 +593,7 @@ We used the whole tool with a small local model (qwen2 7B). It makes more mistak
 1. **We haven't tried a real Groq key yet.** Gemma is tested for real. The Groq models ran on Cloudflare's copies, and the hand-over to Groq ran against a stand-in. We tested switching models with the companies' own error messages, copied from their docs, but not on their servers. The OpenRouter sign-in works with a real account.
 2. **Scans don't work.** They need text recognition.
 3. **The library doesn't confirm email addresses.** Sign-up can tell a stranger that an address has an account, so we limit it to 3 tries an hour. If somebody registers your Outlook address first, you need a reset email to get in.
-4. **Reset emails don't leave Render.** Its free plan blocks outgoing mail. The fix is an email service with an API. We have the domain for it now.
+4. **Reset emails wait for a key.** Render's free plan blocks normal outgoing mail. The server can now send through Resend instead. That needs a free account there, its key, and three records at Cloudflare that show the domain is ours.
 
 ## Still to decide
 

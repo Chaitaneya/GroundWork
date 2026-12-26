@@ -126,12 +126,13 @@ def google_login(
         )
         db.add(user)
         db.commit()
-    elif user.password_hash is not None:
+    elif user.password_hash is not None and user.auth_provider != "google":
         # Signing up never proves you own an address. So this password may
         # belong to someone who typed in an address that isn't theirs, hoping
         # its owner would turn up one day and upload files next to them.
         # Google has now told us who the owner is. They keep the account, the
-        # old password goes, and so does every session opened with it.
+        # old password goes, and so does every session opened with it. If the
+        # owner adds a password in Settings after this, it stays.
         if not _google_runs_mailbox(info):
             raise HTTPException(
                 status.HTTP_409_CONFLICT,
@@ -146,7 +147,7 @@ def google_login(
             user.email,
             "You now sign in to GroundWork with Google",
             "<p>You signed in to GroundWork with Google, so we turned off the old password for this "
-            "address. From now on, use the Google button.</p>"
+            "address. Use the Google button, or add a new password in Settings.</p>"
             "<p>If you never made this account with a password, somebody else signed up with your address. "
             "Look through what’s in it, or delete the account in Settings.</p>",
         )
@@ -167,12 +168,20 @@ def update_profile(body: ProfileUpdate, user: CurrentUser, db: DbSession):
 
 @router.post("/change-password", response_model=Token)
 @limiter.limit("10/hour")
-def change_password(request: Request, body: ChangePasswordRequest, user: CurrentUser, db: DbSession):
+def change_password(
+    request: Request, body: ChangePasswordRequest, user: CurrentUser, background_tasks: BackgroundTasks, db: DbSession
+):
     if user.password_hash is None:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "You sign in with Google, so this account has no password to change."
+        # Only Google sign-in leaves an account without one, so this is the
+        # owner of the address. Tell them by email all the same.
+        background_tasks.add_task(
+            _send_or_log,
+            user.email,
+            "Your GroundWork account has a password now",
+            "<p>Somebody signed in to your GroundWork account and added a password. Google still works too.</p>"
+            "<p>If that wasn’t you, sign in with Google and change the password in Settings.</p>",
         )
-    if not verify_password(body.current_password, user.password_hash):
+    elif not verify_password(body.current_password, user.password_hash):
         # 400, not 401: the token is fine, and a 401 tells the app to sign out.
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "That’s not your current password.")
     user.password_hash = hash_password(body.new_password)

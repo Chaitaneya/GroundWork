@@ -6,6 +6,7 @@ from ..generation import run_generation_job
 from ..models import DocumentChunk, FlashcardSource, GenerationJob, NoteSource, QuestionSource
 from ..ratelimit import limiter
 from ..schemas import ChunkOut, GenerateRequest, GenerationJobOut
+from ..stuck import WRITING, give_up_on_old, started_after
 from .flashcards import get_owned_flashcard
 from .notes import get_owned_note
 from .topics import get_owned_topic
@@ -36,11 +37,12 @@ def start_generation(
             GenerationJob.topic_id == topic_id,
             GenerationJob.kind == body.kind,
             GenerationJob.status.in_(("queued", "running")),
+            GenerationJob.created_at > started_after(WRITING),
         )
     )
     if running:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "A generation job for this is already running"
+            status.HTTP_409_CONFLICT, "The AI is still writing the last ones. Give it a minute."
         )
     job = GenerationJob(topic_id=topic_id, kind=body.kind)
     db.add(job)
@@ -52,12 +54,14 @@ def start_generation(
 @router.get("/topics/{topic_id}/generation-jobs", response_model=list[GenerationJobOut])
 def list_generation_jobs(topic_id: int, user: CurrentUser, db: DbSession):
     get_owned_topic(db, user.id, topic_id)
-    return db.scalars(
+    jobs = db.scalars(
         select(GenerationJob)
         .where(GenerationJob.topic_id == topic_id)
         .order_by(GenerationJob.created_at.desc())
         .limit(10)
     ).all()
+    give_up_on_old(db, jobs)
+    return jobs
 
 
 # ---------- source traceability ----------

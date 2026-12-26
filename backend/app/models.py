@@ -22,8 +22,9 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
-    # NULL for accounts created via Google sign-in — there's no password to
-    # hash. auth_provider says which login path is valid for this account.
+    # NULL while an account has no password. It gets one in Settings, and then
+    # both ways in work. auth_provider turns "google" the first time Google
+    # confirms who owns the address, and stays that way.
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     auth_provider: Mapped[str] = mapped_column(
         String(20), default="password", server_default="password"
@@ -36,6 +37,10 @@ class User(Base):
     subjects: Mapped[list["Subject"]] = relationship(
         back_populates="owner", cascade="all, delete-orphan"
     )
+
+    @property
+    def has_password(self) -> bool:
+        return self.password_hash is not None
 
 
 class PasswordResetToken(Base):

@@ -6,6 +6,7 @@ import { QuoteChecker, type Source } from "./citations";
 import { EXTRA, itemMessages, pagesBlock, SUMMARY_RULES, SUMMARY_SHAPE, summaryMessages, UNTRUSTED, type ChatMessage, type StudyKind } from "./prompt";
 import { CUT_NOTE } from "./providers";
 import { splitPage, type Page, type Passage } from "./search";
+import { shuffleAnswers } from "./shuffle";
 import { estimateTokens, reduce } from "./text";
 
 export interface Card {
@@ -170,14 +171,10 @@ export function toQuizQuestion(item: Record<string, unknown>, checker: QuoteChec
   const question = asText(item.question);
   const answer = asText(item.answer);
   const wrong = (Array.isArray(item.wrong) ? item.wrong : []).map(asText).filter(Boolean).slice(0, 3);
-  const options = [answer, ...wrong];
-  if (!source || !question || options.length !== 4 || !answer) return null;
-  if (new Set(options.map((o) => o.toLowerCase())).size !== 4) return null;
+  if (!source || !question || wrong.length !== 3 || !answer) return null;
+  if (new Set([answer, ...wrong].map((o) => o.toLowerCase())).size !== 4) return null;
   // Models put the right answer first far too often, so the order is ours.
-  for (let i = options.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [options[i], options[j]] = [options[j], options[i]];
-  }
+  const options = shuffleAnswers([answer, ...wrong], String, random);
   return { question, options, correct: options.indexOf(answer), source };
 }
 
@@ -229,9 +226,3 @@ export const makeCards = (count: number, job: JobOptions, onItems: (soFar: Card[
 
 export const makeQuiz = (count: number, job: JobOptions, onItems: (soFar: QuizQuestion[]) => void) =>
   makeItems("quiz", count, (item) => toQuizQuestion(item, job.checker), job, onItems);
-
-/** One card per line, with a tab in the middle. Quizlet's import box takes that. */
-export function cardsAsText(cards: Card[]): string {
-  const cell = (s: string) => s.replace(/\s+/g, " ").trim();
-  return cards.map((c) => `${cell(c.question)}\t${cell(c.answer)}`).join("\n");
-}

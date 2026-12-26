@@ -16,7 +16,7 @@ from ..schemas import (
     QueueCard,
     ReviewRequest,
 )
-from .topics import get_owned_topic
+from .topics import card_sources, get_owned_topic
 
 router = APIRouter(prefix="/api", tags=["flashcards"])
 
@@ -38,9 +38,11 @@ def get_owned_flashcard(db: DbSession, user_id: int, flashcard_id: int) -> Flash
 @router.get("/topics/{topic_id}/flashcards", response_model=list[FlashcardOut])
 def list_flashcards(topic_id: int, user: CurrentUser, db: DbSession):
     get_owned_topic(db, user.id, topic_id)
-    return db.scalars(
+    cards = db.scalars(
         select(Flashcard).where(Flashcard.topic_id == topic_id).order_by(Flashcard.created_at)
     ).all()
+    sources = card_sources(db, topic_id)
+    return [FlashcardOut.model_validate(c).model_copy(update={"source": sources.get(c.id)}) for c in cards]
 
 
 @router.post(

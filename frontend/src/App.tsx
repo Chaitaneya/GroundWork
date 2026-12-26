@@ -76,7 +76,7 @@ function Layout() {
 
   return (
     <div className="min-h-dvh">
-      <header className="topbar mx-auto max-w-[80rem] gap-6">
+      <header className="topbar library gap-6">
         <Link to="/dashboard" aria-label="GroundWork library" className="flex transition-transform duration-300 ease-quick active:scale-95">
           <Logo />
         </Link>

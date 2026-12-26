@@ -12,8 +12,10 @@ Missing signals (e.g. a topic with no quiz attempts yet) don't count as
 zero — their weight is redistributed over the signals that exist.
 """
 
+from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import and_, case, func, select
 
@@ -199,21 +201,29 @@ def weakness_by_topic(user_id: int) -> dict[int, float]:
     return {s.topic_id: s.weakness for s in topic_stats(user_id) if s.weakness is not None}
 
 
-def reviews_by_day(user_id: int, days: int = 7) -> list[tuple[date, int]]:
-    """Review counts for the last `days` days, zero-filled."""
-    since = datetime.now(timezone.utc) - timedelta(days=days - 1)
+def last_days(now: datetime, days: int = 7) -> list[date]:
+    return [now.date() - timedelta(days=i) for i in range(days - 1, -1, -1)]
+
+
+def count_by_day(times: Iterable[datetime], now: datetime) -> list[tuple[date, int]]:
+    """How many of `times` fall on each of the last seven days, where a day
+    starts at midnight in the time zone of `now`."""
+    counts = Counter(t.astimezone(now.tzinfo).date() for t in times)
+    return [(day, counts[day]) for day in last_days(now)]
+
+
+def reviews_by_day(user_id: int, offset: int = 0) -> list[tuple[date, int]]:
+    """Reviews on each of the last seven days. `offset` is how many minutes the
+    visitor's clock is ahead of UTC. In India a day would otherwise start at
+    half past five in the morning, and a late review counted for yesterday."""
+    now = datetime.now(timezone(timedelta(minutes=offset)))
+    since = datetime.combine(last_days(now)[0], time.min, now.tzinfo)
     with SessionLocal(bind=get_engine()) as db:
-        rows = db.execute(
-            select(func.date(Review.reviewed_at), func.count(Review.id))
+        times = db.scalars(
+            select(Review.reviewed_at)
             .join(Flashcard, Review.flashcard_id == Flashcard.id)
             .join(Topic)
             .join(Subject)
             .where(Subject.user_id == user_id, Review.reviewed_at >= since)
-            .group_by(func.date(Review.reviewed_at))
         ).all()
-    counts = {r[0]: r[1] for r in rows}
-    today = datetime.now(timezone.utc).date()
-    return [
-        (day, counts.get(day, 0))
-        for day in (today - timedelta(days=i) for i in range(days - 1, -1, -1))
-    ]
+    return count_by_day(times, now)

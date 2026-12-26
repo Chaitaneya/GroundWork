@@ -74,6 +74,7 @@ export default function StudyPane({ kind, index, silent, checker, pdfName, conne
   const cutShort = upTo !== undefined && upTo < lastWithText(pages);
   const tooMany = !provider && kind !== "summary" && count > FREE_LIMITS.items;
   const hasResult = Boolean(summary || cards.length || quiz.length);
+  const expected = progress ? count : undefined;
 
   async function make() {
     if (!connection && freeLeft <= 0) {
@@ -219,10 +220,16 @@ export default function StudyPane({ kind, index, silent, checker, pdfName, conne
           title="Flashcards"
           onJump={onJump}
           onNext={onNext}
-          actions={<ExportMenu cards={cards} pdfName={pdfName} />}
+          expected={expected}
+          actions={
+            <ExportMenu
+              cards={cards.map(({ question, answer, source }) => ({ question, answer, quote: source.quote, source: `${pdfName}, page ${source.page}` }))}
+              name={pdfName.replace(/\.pdf$/i, "")}
+            />
+          }
         />
       )}
-      {quiz.length > 0 && <Quiz key={run} questions={quiz} title="Quiz" onJump={onJump} onNext={onNext} growing={progress !== null} />}
+      {quiz.length > 0 && <Quiz key={run} questions={quiz} title="Quiz" onJump={onJump} onNext={onNext} expected={expected} />}
 
       {waiting && <div className={hasResult ? "mt-7" : ""}>{waiting}</div>}
       {!progress && <div className={hasResult ? "mt-9 border-t border-line pt-6" : ""}>{controls}</div>}

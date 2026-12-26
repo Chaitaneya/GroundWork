@@ -19,6 +19,7 @@ from ..schemas import (
     DocumentOut,
     YouTubeRequest,
 )
+from ..stuck import give_up_on_old
 from .topics import get_owned_topic
 
 router = APIRouter(prefix="/api", tags=["documents"])
@@ -226,6 +227,7 @@ def list_documents(topic_id: int, user: CurrentUser, db: DbSession):
         .group_by(Document.id)
         .order_by(Document.created_at)
     ).all()
+    give_up_on_old(db, [doc for doc, _ in rows])
     return [
         DocumentOut.model_validate(doc).model_copy(update={"chunk_count": count})
         for doc, count in rows

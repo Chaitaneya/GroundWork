@@ -9,14 +9,14 @@ interface Props {
   questions: QuizQuestion[];
   title: ReactNode;
   onJump: (s: Source) => void;
-  /** More questions are on their way. */
-  growing?: boolean;
+  /** How many there will be, while the AI is still writing. */
+  expected?: number;
   /** You moved on to the next question. */
   onNext?: () => void;
 }
 
 /** One question at a time. After each answer you see the line that settles it. */
-export default function Quiz({ questions, title, onJump, growing, onNext }: Props) {
+export default function Quiz({ questions, title, onJump, expected, onNext }: Props) {
   const [set, setSet] = useState<number[] | null>(null); // null means all of them
   const [at, setAt] = useState(0);
   const [picks, setPicks] = useState<Record<number, number>>({});
@@ -32,6 +32,7 @@ export default function Quiz({ questions, title, onJump, growing, onNext }: Prop
   const id = order[at];
   const missed = order.filter((i) => i in picks && picks[i] !== questions[i].correct);
   const right = order.filter((i) => picks[i] === questions[i].correct).length;
+  const total = Math.max(expected ?? 0, order.length);
 
   function start(only: number[] | null) {
     setSet(only);
@@ -49,16 +50,16 @@ export default function Quiz({ questions, title, onJump, growing, onNext }: Prop
   const bar = (
     <div className="mt-3 flex items-center gap-3">
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-well">
-        <div className="h-full origin-left rounded-full bg-brand transition-transform duration-500 ease-spring" style={{ transform: `scaleX(${order.filter((i) => i in picks).length / order.length})` }} />
+        <div className="h-full origin-left rounded-full bg-brand transition-transform duration-500 ease-spring" style={{ transform: `scaleX(${order.filter((i) => i in picks).length / total})` }} />
       </div>
       <span className="text-note font-medium text-quiet">
-        {Math.min(at + 1, order.length)} of {order.length}
+        {Math.min(at + 1, total)} of {total}
       </span>
     </div>
   );
 
   if (id === undefined) {
-    if (growing) {
+    if (expected) {
       return (
         <div>
           <h2 className="text-heading font-semibold">{title}</h2>
@@ -141,7 +142,7 @@ export default function Quiz({ questions, title, onJump, growing, onNext }: Prop
               <strong className="font-semibold text-ink">{picked === q.correct ? "Right." : "Not this time."}</strong> Here’s the line: <SourceChip source={q.source} onJump={onJump} />
             </p>
             <button type="button" autoFocus onClick={next} className="btn btn-primary">
-              {at + 1 < order.length || growing ? "Next" : "Finish"}
+              {at + 1 < order.length || expected ? "Next" : "Finish"}
             </button>
           </div>
         )}

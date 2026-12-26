@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from sqlalchemy import func, select
 
 from ..analytics import reviews_by_day, topic_stats
@@ -46,14 +46,14 @@ def _recent_attempts(user_id: int):
 
 
 @router.get("/overview", response_model=DashboardOut)
-def overview(user: CurrentUser):
+def overview(user: CurrentUser, offset: int = Query(0, ge=-900, le=900)):
     # Four independent pieces of the dashboard, none needing another's
     # result — run them concurrently rather than serially (see concurrency.py).
     stats, due_now, recent_attempts, by_day = run_parallel(
         lambda: topic_stats(user.id),
         lambda: _due_now(user.id),
         lambda: _recent_attempts(user.id),
-        lambda: reviews_by_day(user.id),
+        lambda: reviews_by_day(user.id, offset),
     )
 
     return DashboardOut(

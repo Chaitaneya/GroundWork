@@ -513,6 +513,12 @@
   .topbar.bare {
     @apply relative h-17 border-transparent sm:px-6;
   }
+  /* The library's bar runs edge to edge, and its content lines up with the page. */
+  @media (min-width: 80rem) {
+    .topbar.library {
+      padding-inline: calc(50% - 38.75rem);
+    }
+  }
   /* A phone held sideways has little height, and a notch on one side. */
   @media (max-height: 500px) {
     .topbar,

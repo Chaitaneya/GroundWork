@@ -37,6 +37,9 @@ export default function SettingsPage() {
     }
   }
 
+  // Someone who has only used Google so far.
+  const noPassword = user?.has_password === false;
+
   async function onChangePassword(e: FormEvent) {
     e.preventDefault();
     setChangingPassword(true);
@@ -44,7 +47,8 @@ export default function SettingsPage() {
       await changePassword(currentPassword, newPassword);
       setCurrentPassword("");
       setNewPassword("");
-      toast.success("Password changed. Your other devices are signed out.");
+      await refreshUser();
+      toast.success(noPassword ? "Password added. Google and your password both work now." : "Password changed. Your other devices are signed out.");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Your password didn’t change. Try again.");
     } finally {
@@ -91,16 +95,19 @@ export default function SettingsPage() {
         </section>
 
         <section className="sheet p-6 sm:p-8">
-          <h2 className="text-heading font-semibold">Password</h2>
+          <h2 className="text-heading font-semibold">{noPassword ? "Add a password" : "Password"}</h2>
+          {noPassword && <p className="mt-1 text-ui">You sign in with Google. Add a password, and your email address works too.</p>}
           <form onSubmit={onChangePassword} className="mt-5 space-y-4">
-            <Field label="Current password">
-              <PasswordInput value={currentPassword} onChange={setCurrentPassword} autoComplete="current-password" />
-            </Field>
+            {!noPassword && (
+              <Field label="Current password">
+                <PasswordInput value={currentPassword} onChange={setCurrentPassword} autoComplete="current-password" />
+              </Field>
+            )}
             <Field label="New password" hint="8 characters or more">
               <PasswordInput value={newPassword} onChange={setNewPassword} minLength={8} autoComplete="new-password" />
             </Field>
             <Button type="submit" disabled={changingPassword}>
-              {changingPassword ? "Changing" : "Change password"}
+              {changingPassword ? "Saving" : noPassword ? "Add password" : "Change password"}
             </Button>
           </form>
         </section>

@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from ..deps import CurrentUser, DbSession
+from ..marking import same_answer
 from ..models import AttemptAnswer, Question, QuestionOption, Quiz, QuizAttempt, Subject, Topic
 from ..schemas import (
     AttemptOut,
@@ -162,9 +163,8 @@ def grade_answer(question: Question, given: str) -> tuple[bool, str]:
         if correct_option is None:
             return False, ""
         return given == str(correct_option.id), correct_option.option_text
-    # short_answer: forgiving comparison — case/whitespace insensitive
-    expected = (question.answer_text or "").strip().lower()
-    return given.strip().lower() == expected, question.answer_text or ""
+    expected = question.answer_text or ""
+    return same_answer(given, expected), expected
 
 
 @router.post("/quizzes/{quiz_id}/attempts", response_model=AttemptResult)
@@ -208,12 +208,40 @@ def submit_attempt(quiz_id: int, body: AttemptSubmit, user: CurrentUser, db: DbS
                 is_correct=is_correct,
                 correct_answer=correct_answer,
                 explanation=question.explanation,
+                can_accept=question.qtype == "short_answer" and not is_correct and bool(answer.strip()),
             )
         )
 
     attempt.score_pct = round(100 * correct_count / len(questions), 1)
     db.commit()
     return AttemptResult(id=attempt.id, score_pct=attempt.score_pct, results=results)
+
+
+@router.post("/attempts/{attempt_id}/answers/{question_id}/accept", response_model=AttemptOut)
+def accept_answer(attempt_id: int, question_id: int, user: CurrentUser, db: DbSession):
+    """You typed the right thing in other words, and say so yourself."""
+    answer = db.scalar(
+        select(AttemptAnswer)
+        .join(Question, AttemptAnswer.question_id == Question.id)
+        .join(Quiz, Question.quiz_id == Quiz.id)
+        .join(Topic, Quiz.topic_id == Topic.id)
+        .join(Subject, Topic.subject_id == Subject.id)
+        .where(
+            AttemptAnswer.attempt_id == attempt_id,
+            AttemptAnswer.question_id == question_id,
+            Question.qtype == "short_answer",
+            Subject.user_id == user.id,
+        )
+    )
+    if answer is None or not answer.given_answer.strip():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Answer not found")
+    answer.is_correct = True
+    db.flush()
+    marks = db.scalars(select(AttemptAnswer.is_correct).where(AttemptAnswer.attempt_id == attempt_id)).all()
+    attempt = db.get(QuizAttempt, attempt_id)
+    attempt.score_pct = round(100 * sum(marks) / len(marks), 1)
+    db.commit()
+    return attempt
 
 
 @router.get("/quizzes/{quiz_id}/attempts", response_model=list[AttemptOut])

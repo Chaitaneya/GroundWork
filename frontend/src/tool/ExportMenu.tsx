@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon } from "../components/icons";
+import { cardsAsText, type OutCard } from "./lib/cards";
 import { count } from "./lib/count";
-import { cardsAsText, type Card } from "./lib/study";
 
 /** Take the cards along, to Anki or to Quizlet. */
-export default function ExportMenu({ cards, pdfName }: { cards: Card[]; pdfName: string }) {
+export default function ExportMenu({ cards, name }: { cards: OutCard[]; name: string }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const box = useRef<HTMLDivElement>(null);
@@ -35,10 +35,10 @@ export default function ExportMenu({ cards, pdfName }: { cards: Card[]; pdfName:
 
   async function anki() {
     const { ankiDeck } = await import("./lib/anki");
-    const url = URL.createObjectURL(await ankiDeck(cards, pdfName));
+    const url = URL.createObjectURL(await ankiDeck(cards, name));
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${pdfName.replace(/\.pdf$/i, "")}.apkg`;
+    a.download = `${name}.apkg`;
     a.click();
     count("anki");
     setTimeout(() => URL.revokeObjectURL(url), 60_000); // an iPhone asks first, and you may take a while

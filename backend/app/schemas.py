@@ -24,6 +24,7 @@ class UserOut(BaseModel):
     email: EmailStr
     display_name: str
     auth_provider: str  # "password" | "google" — never password_hash itself
+    has_password: bool
 
 
 class Token(BaseModel):
@@ -36,7 +37,7 @@ class ProfileUpdate(BaseModel):
 
 
 class ChangePasswordRequest(BaseModel):
-    current_password: str
+    current_password: str = ""  # empty when the account has none yet
     new_password: str = Field(min_length=8, max_length=128)
 
 
@@ -173,6 +174,7 @@ class FlashcardOut(BaseModel):
     front: str
     back: str
     origin: str
+    source: str | None = None  # "Cell biology, page 4". Only in a topic's list.
     ease_factor: float
     interval_days: float
     repetitions: int
@@ -262,6 +264,7 @@ class QuestionResult(BaseModel):
     is_correct: bool
     correct_answer: str
     explanation: str
+    can_accept: bool = False  # a typed answer you may count as right yourself
 
 
 class AttemptResult(BaseModel):

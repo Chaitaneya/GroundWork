@@ -11,6 +11,7 @@ const pages = Array.from({ length: 60 }, (_, i) => ({
   text: `Fact number ${i + 1} says the bridge span is ${i + 1}00 metres long. ` + "Plain filler words follow here. ".repeat(30),
 }));
 const card = (n: number) => JSON.stringify({ question: `How long is span ${n}?`, answer: `${n}00 metres`, page: n, quote: `the bridge span is ${n}00 metres` });
+const question = (n: number) => JSON.stringify({ question: `How long is span ${n}?`, answer: `${n}00 metres`, wrong: ["1 metre", "2 metres", "3 metres"], page: n, quote: `the bridge span is ${n}00 metres` });
 const reply = (text: string) =>
   new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`, { headers: { "Content-Type": "text/event-stream" } });
 
@@ -56,6 +57,33 @@ describe("without a sign-in", () => {
     expect(passages.reduce((n, p) => n + p.text.length, 0)).toBeLessThan(14_000);
     expect(freeLeft()).toBe(1);
     expect(onNeedKey).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["cards", "Make flashcards", card(1), "0 of 10"],
+    ["quiz", "Make a quiz", question(1), "1 of 10"],
+  ] as const)("counts to the end from the start, while the AI still writes the %s", async (kind, make, first, counter) => {
+    let write!: ReadableStreamDefaultController<Uint8Array>;
+    const send = (text: string) => write.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`));
+    const body = new ReadableStream<Uint8Array>({ start: (c) => void (write = c) });
+    fetchMock.mockResolvedValue(new Response(body, { headers: { "Content-Type": "text/event-stream" } }));
+    show(kind);
+    press(make);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    send(first + "\n");
+    expect(await screen.findByText(counter)).toBeTruthy();
+
+    // Faster than the AI? Then you wait for the next one, and it isn't the end.
+    if (kind === "cards") {
+      press("Show the answer");
+      press("Knew it");
+    } else {
+      press("100 metres");
+      press("Next");
+    }
+    expect(await screen.findByText(/^You’re quicker than the AI/)).toBeTruthy();
+    write.close();
+    expect(await screen.findByText("1 of 1")).toBeTruthy();
   });
 
   it("asks for a sign-in once the free ones are gone, or for a bigger deck", () => {

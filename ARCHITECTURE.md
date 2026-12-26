@@ -334,8 +334,8 @@ later without a data migration — the raw history is all still there.
 
 **`DocumentChunk.source_type` is a Python `@property`, not a column** — it reads
 through to the parent `Document`. Convenient, but it means any code calling it
-on a lazily-loaded chunk triggers an N+1 query. The Anki export deliberately
-uses `contains_eager` to avoid exactly that.
+on a lazily-loaded chunk triggers an N+1 query. `card_sources` in `topics.py`
+asks for the columns it needs in one query to avoid exactly that.
 
 #### `app/schemas.py` (365 lines)
 Request/response schemas grouped by resource. Mostly mechanical; the two worth
@@ -442,9 +442,22 @@ The subtle correctness detail: a topic with no data gets `weakness = None`, not
 `0`. Zero would rank it "strong" and hide it; `None` gets it listed separately
 as "not enough data yet." Absence of signal is rendered as absence.
 
-#### `app/email.py` (115 lines)
-Transactional email over SMTP, with the same graceful-degradation pattern: no
-credentials → the message is logged (at WARNING, with the link extracted from
+#### `app/marking.py` (40 lines)
+Decides whether a typed quiz answer is the right one. It ignores capitals,
+punctuation and opening words, and takes a list in any order. Typos stay wrong,
+because one letter can change the meaning. Decision 38 in `decisions.md`.
+
+#### `app/stuck.py` (40 lines)
+Background work lives inside the web server, so a restart cuts it off and its row
+would say "running" for good. This calls such rows failed after a while.
+
+#### `app/crash.py` (34 lines)
+Turns an unhandled exception into a JSON reply *inside* the CORS layer. Without
+it, the browser throws the reply away and the page says the server is down.
+
+#### `app/email.py` (131 lines)
+Transactional email, through Resend's HTTPS API or over SMTP, with the same
+graceful-degradation pattern: no credentials → the message is logged (at WARNING, with the link extracted from
 the HTML so it's directly clickable) instead of sent.
 
 `_IPv4SMTP` forces IPv4 because `smtp.gmail.com` publishes AAAA records and many
@@ -476,14 +489,14 @@ resource exists. 404 reveals nothing.
 
 | Router | What it owns |
 |---|---|
-| `auth.py` (266) | register, login, Google sign-in, `/me`, password change/reset |
+| `auth.py` (275) | register, login, Google sign-in, `/me`, password add/change/reset |
 | `subjects.py` (80) | subject CRUD |
-| `topics.py` (159) | topic CRUD + **Anki CSV export** |
-| `documents.py` (387) | upload, YouTube ingest, file serving, chunks, document & topic chat |
+| `topics.py` (161) | topic CRUD, where each card came from, and a CSV for Anki |
+| `documents.py` (389) | upload, YouTube ingest, file serving, chunks, document & topic chat |
 | `notes.py` (56) | note CRUD |
-| `flashcards.py` (148) | flashcard CRUD, SM-2 review, the review queue |
-| `quizzes.py` (226) | quiz/question CRUD and **server-side grading** |
-| `generate.py` (107) | start generation jobs, poll status, serve source chunks |
+| `flashcards.py` (150) | flashcard CRUD, SM-2 review, the review queue |
+| `quizzes.py` (254) | quiz/question CRUD and **server-side grading** |
+| `generate.py` (111) | start generation jobs, poll status, serve source chunks |
 | `analytics.py` (73) | the dashboard, assembled with `run_parallel` |
 
 Details worth knowing:
@@ -500,31 +513,37 @@ with the reasoning written at the call site.
 so the topics you're failing come back before the ones you're comfortable with.
 
 **`quizzes.py`** — grading is entirely server-side. For MCQ, `given_answer` is
-the option **id**, not its text; short answers are compared case- and
-whitespace-insensitively. True/false is stored as an MCQ with two fixed options,
+the option **id**, not its text; typed answers go through `marking.py`, and
+`/accept` lets you count your own wording as right. True/false is stored as an MCQ with two fixed options,
 so no code path has to branch on it.
 
-**`topics.py`** — the Anki export builds CSV with the stdlib `csv` module
-(correct escaping of commas, quotes, and newlines for free) and appends the
-source locator to each card's back as `<br><br>— page 7`. `<br>`, not `\n`,
+**`topics.py`** — `card_sources` gives each AI card its label, such as "Cell
+biology, page 7". The browser builds the Anki deck from that. The older CSV export
+is still here for the first version of the site. It writes `<br>`, not `\n`,
 because Anki renders fields as HTML and a bare newline would collapse.
 
-### Tests (`backend/tests/`, 35 passing)
+### Tests (`backend/tests/`, 93 passing)
 
-Deliberately all **pure-function** tests — no database, no HTTP client, no
-fixtures:
+Two kinds. **Pure functions**, and **requests** against the real app on an
+in-memory SQLite database. None of them needs the network, a real database or a
+key:
 
 | File | Covers |
 |---|---|
 | `test_sm2.py` | the scheduling algorithm across all four ratings |
 | `test_ai_validation.py` | `valid_citations` — the grounding guarantee |
 | `test_youtube.py` | URL parsing and `locator()` page-vs-timestamp formatting |
-| `test_export.py` | CSV shape and escaping |
+| `test_export.py` | where each card came from, CSV shape and escaping |
+| `test_accounts.py` | who gets into an account, passwords next to Google, limits, uploads |
+| `test_quizzes.py` | marking typed answers, and counting one as right |
+| `test_stuck.py` | work a restart cut off, and days that start at your midnight |
+| `test_live_faults.py` | Google's real package against a stand-in server, and crash replies |
+| `test_email.py` | what Resend receives |
 | `test_ai_retry.py` | the 429-vs-503 split, retry-then-give-up, recovery |
 
 This is the payoff for keeping `sm2.py`, `ingestion.py`, and the validation
 logic free of I/O: the most important logic in the app is testable in
-milliseconds. Endpoint behaviour is verified by hand against a running server.
+milliseconds.
 
 ### Migrations (`backend/alembic/`, 9 in order)
 
@@ -576,9 +595,8 @@ errors into `ApiError`, and handles one important case:
 Chrome tries IPv6 first — producing a hang that looks exactly like a dead
 backend. Pinning IPv4 makes it deterministic.
 
-Two functions bypass `request()` because their responses aren't JSON:
-`fetchDocumentFile` (the original file, for the viewer) and `exportAnkiCsv`
-(blob → synthetic `<a download>` click).
+`fetchDocumentFile` (the original file, for the viewer) bypasses `request()`
+because its response isn't JSON.
 
 #### `src/auth.tsx` (127)
 Auth context, plus the `RequireAuth` gate.
@@ -735,9 +753,9 @@ address Google can't vouch for the mailbox, and we ask for the password.
 - **YouTube ingestion fails on cloud hosting.** YouTube blocks cloud-provider IP
   ranges. It works when self-hosted; the deployed app says so instead of failing
   mysteriously.
-- **Password reset email doesn't send in production.** Render blocks outbound
-  SMTP (ports 25/465/587). It works locally. Fixing it needs an HTTP email API
-  and a verified sender domain.
+- **Password reset email needs a Resend key in production.** Render blocks
+  outbound SMTP (ports 25/465/587), so the server sends over HTTPS once
+  `RESEND_API_KEY` and `MAIL_FROM` are set.
 - **Render's free tier cold-starts** after ~15 minutes idle — the first request
   can take 30–60 seconds.
 - **Gemini's free tier returns 503 under load.** Handled with backoff and an

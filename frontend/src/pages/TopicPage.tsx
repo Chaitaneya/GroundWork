@@ -154,7 +154,7 @@ export default function TopicPage() {
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   // The list you came from already knew the name. Show it at once.
-  const from = useLocation().state as { topic?: Topic; subject?: string } | null;
+  const from = useLocation().state as { topic?: Topic; subject?: string; added?: number } | null;
   const at = Math.max(0, TABS.findIndex((t) => t.id === params.get("tab")));
   const tab: Tab = TABS[at].id;
   // The tab lives in the address, so Back from a quiz returns to Quizzes.
@@ -173,8 +173,8 @@ export default function TopicPage() {
         return getCached(`subject:${found.subject_id}`, () => getSubject(found.subject_id)).then((s) => setSubject(s.name));
       })
       .catch((e: Error) => setError(e.message));
-    void refresh();
-  }, [id, refresh]);
+  }, [id]);
+  useEffect(() => void refresh(), [refresh, from?.added]);
 
   // While the server reads a file, look again every two seconds.
   const waiting = documents?.some((d) => d.status === "processing") ?? false;

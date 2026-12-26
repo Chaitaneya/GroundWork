@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { QuoteChecker } from "./citations";
 import { AiError } from "./providers";
-import { cardsAsText, makeCards, makeQuiz, makeSummary, pagesFor, parseObjects, requestsFor, splitIntoParts, toQuizQuestion, type Ask } from "./study";
+import { cardsAsText } from "./cards";
+import { makeCards, makeQuiz, makeSummary, pagesFor, parseObjects, requestsFor, splitIntoParts, toQuizQuestion, type Ask } from "./study";
 import { estimateTokens } from "./text";
 
 const pages = Array.from({ length: 12 }, (_, i) => ({
@@ -120,7 +121,6 @@ describe("quiz and export", () => {
     expect(parseObjects(`Here you go: [${card(1)}, ${card(2)}, {"question": "How lo`)).toHaveLength(2);
   });
   it("keeps each card on one line for Quizlet", () => {
-    const source = checker.check(1, "the bridge span is 100 metres");
-    expect(cardsAsText([{ question: "a\tb", answer: "x\ny", source }, { question: "c", answer: "d", source }])).toBe("a b\tx y\nc\td");
+    expect(cardsAsText([{ question: "a\tb", answer: "x\ny" }, { question: "c", answer: "d" }])).toBe("a b\tx y\nc\td");
   });
 });
