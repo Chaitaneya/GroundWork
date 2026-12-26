@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { ApiError, type ChatReply, type ChatSource } from "../api";
 import { Reading } from "../brand";
 import AnswerText from "../tool/AnswerText";
+import { fitToText } from "../tool/fit";
 import { useNewestOnTop } from "../tool/newest";
 import { ArrowUpIcon, XIcon } from "./icons";
 
@@ -48,12 +49,7 @@ export default function ChatPanel({ title, hint, starters, placeholder, waiting,
     if (about) field.current?.focus();
   }, [about]);
 
-  useEffect(() => {
-    const el = field.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 150)}px`;
-  }, [draft, foot]);
+  useEffect(() => fitToText(field.current), [draft, foot]);
 
   async function ask(text: string) {
     const typed = text.trim();

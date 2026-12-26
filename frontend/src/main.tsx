@@ -4,7 +4,7 @@ import "./index.css";
 import Boundary from "./components/Boundary";
 import ConnectPage from "./tool/ConnectPage";
 import Site from "./tool/Site";
-import { PAGES } from "./tool/content";
+import { PAGES } from "./tool/pages";
 
 // Two apps share this site. The PDF tool's pages arrive as finished HTML and
 // only need waking up. The study app, with its router and login, loads when

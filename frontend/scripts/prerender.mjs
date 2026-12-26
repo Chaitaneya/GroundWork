@@ -21,10 +21,10 @@ for (const mark of [HEAD, BODY]) {
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
-// The fonts of the first screen: one for headlines, one for everything else.
+// The fonts of the first screen: one for the page, one for the three signs.
 // Preloading them avoids a late text swap.
 const files = readdirSync(join(dist, "assets"));
-const fonts = ["literata-display-latin-500", "schibsted-grotesk-latin-wght-normal"].map((name) => {
+const fonts = ["schibsted-grotesk-latin-wght-normal", "groundwork-pen"].map((name) => {
   const found = files.filter((f) => f.startsWith(`${name}-`) && f.endsWith(".woff2"));
   if (found.length !== 1) throw new Error(`Expected 1 file for ${name}, found ${found.length}`);
   return found[0];

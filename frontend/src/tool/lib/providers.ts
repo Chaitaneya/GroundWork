@@ -205,7 +205,8 @@ export function explain(provider: Provider, status: number, raw: string, headers
     return new AiError("credit", `This ${name} account has no credit left.`);
   }
   if (status === 401 || status === 403 || /\b(valid|invalid|incorrect) api key|api key (not valid|expired)/i.test(detail)) {
-    return new AiError("key", `${name} didn’t accept this key. Check it or make a new one.`);
+    // A sign-in with OpenRouter lasts 30 days.
+    return new AiError("key", provider.id === "openrouter" ? "Your OpenRouter sign-in has ended. Sign in again." : `${name} didn’t accept this key. Check it or make a new one.`);
   }
   if (status === 413 || /too large|context.?length|maximum context|too many tokens/i.test(raw)) {
     return new AiError("size", `That was too much text for this ${name} model in one go.`);

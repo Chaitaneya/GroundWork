@@ -124,11 +124,9 @@ interface Props {
   onTouch: () => void;
   /** Top edge of whatever covers the document, or null. */
   coveredFrom: () => number | null;
-  /** Say, once, that you can select text and ask about it. */
-  tip?: boolean;
 }
 
-export default function PdfPane({ pdf, target, evidence, onJump, onAskAbout, onTouch, coveredFrom, tip }: Props) {
+export default function PdfPane({ pdf, target, evidence, onJump, onAskAbout, onTouch, coveredFrom }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(1);
   const [typed, setTyped] = useState<string | null>(null);
@@ -265,21 +263,21 @@ export default function PdfPane({ pdf, target, evidence, onJump, onAskAbout, onT
               tabIndex={-1}
               onClick={() => onJump(source)}
               title={`p. ${source.page}`}
-              className="rise absolute right-0 h-[7px] w-3 rounded-[2px] bg-marker shadow-[0_0_0_1px_rgb(14_17_22/0.55)] transition-transform duration-200 after:absolute after:-inset-1.5 hover:scale-125"
+              className="rise absolute right-0 h-[7px] w-3 rounded-[2px] bg-marker shadow-[0_0_0_1px_rgb(18_20_26/0.4)] transition-transform duration-200 after:absolute after:-inset-1.5 hover:scale-125"
               style={{ top: `${at * 100}%`, "--delay": `${300 + i * 80}ms` } as CSSProperties}
             />
           ))}
         </div>
       )}
 
-      <p className="material absolute top-2 right-4 z-10 rounded-full px-2.5 py-1 text-note font-semibold text-ink lg:hidden" aria-hidden="true">
+      <p className="material absolute top-3 right-4 z-10 rounded-lg px-2.5 py-1 text-note font-semibold text-ink lg:hidden" aria-hidden="true">
         {current} <span className="font-medium text-quiet">of {pdf.pages.length}</span>
       </p>
-      <div className="material absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 items-center rounded-full p-1 text-ui font-medium text-ink max-lg:hidden">
+      <div className="material absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 items-center rounded-xl p-1 text-ui font-medium text-ink max-lg:hidden">
         <button type="button" onClick={() => step(-1)} disabled={zoom <= 0.5} className="btn-icon !h-9 !w-9" aria-label="Zoom out">
           <MinusIcon />
         </button>
-        <button type="button" onClick={() => zoomTo(1)} className="h-9 w-14 rounded-full text-note font-semibold" title="Fit to width">
+        <button type="button" onClick={() => zoomTo(1)} className="h-9 w-14 rounded-lg text-note font-semibold" title="Fit to width">
           {Math.round(zoom * 100)}%
         </button>
         <button type="button" onClick={() => step(1)} disabled={zoom >= 3} className="btn-icon !h-9 !w-9" aria-label="Zoom in">
@@ -295,18 +293,12 @@ export default function PdfPane({ pdf, target, evidence, onJump, onAskAbout, onT
             onFocus={(e) => e.target.select()}
             onBlur={(e) => typed !== null && goTo(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-            className="w-[var(--w)] rounded bg-transparent text-right font-semibold outline-none focus:bg-well"
+            className="h-7 w-[var(--w)] rounded bg-transparent text-right font-semibold outline-none focus:bg-well"
             style={{ "--w": `${String(pdf.pages.length).length + 0.6}ch` } as CSSProperties}
           />
           <span className="text-quiet">of {pdf.pages.length}</span>
         </label>
       </div>
-
-      {tip && !selection && (
-        <p role="status" className="tip material pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 rounded-full px-4 py-2 text-note font-medium whitespace-nowrap text-ink max-lg:top-2 lg:bottom-19">
-          Select any text to ask about it
-        </p>
-      )}
 
       {selection && (
         <button
@@ -317,7 +309,7 @@ export default function PdfPane({ pdf, target, evidence, onJump, onAskAbout, onT
             getSelection()?.removeAllRanges();
             setSelection(null);
           }}
-          className="btn btn-sm rise fixed z-40 -translate-x-1/2 bg-[#0e1116] text-white shadow-[var(--shadow-float)]"
+          className="btn btn-sm btn-primary rise fixed z-40 -translate-x-1/2 shadow-[var(--shadow-float)]"
           style={{ left: selection.x, top: selection.y }}
         >
           Ask about this

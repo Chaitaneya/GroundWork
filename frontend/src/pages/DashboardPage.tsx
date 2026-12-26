@@ -40,7 +40,7 @@ function SlippingTopic({ t }: { t: TopicStat }) {
           <span className="shrink-0 text-ui font-semibold text-ink">{t.weakness}</span>
         </span>
         <span className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-well">
-          <span className="block h-full rounded-full bg-ink transition-opacity group-hover:opacity-80" style={{ width: `${t.weakness}%` }} />
+          <span className="block h-full rounded-full bg-brand transition-opacity group-hover:opacity-80" style={{ width: `${t.weakness}%` }} />
         </span>
         {reasons.length > 0 && <span className="mt-2 block text-note text-quiet">{reasons.join(", ")}</span>}
       </Link>
@@ -110,7 +110,7 @@ export default function DashboardPage() {
               <div className="flex w-full flex-1 flex-col items-center justify-end">
                 <span className="h-6 text-note font-semibold text-ink">{d.count > 0 && d.count}</span>
                 {/* The number above takes 1.5rem. The bar gets its share of the rest. */}
-                <span className={`min-h-2 w-full max-w-9 shrink-0 rounded-full ${d.count > 0 ? "bg-ink" : "bg-well"}`} style={{ height: `calc((100% - 1.5rem) * ${d.count / maxDay})` }} />
+                <span className={`min-h-2 w-full max-w-9 shrink-0 rounded-md ${d.count > 0 ? "bg-brand" : "bg-well"}`} style={{ height: `calc((100% - 1.5rem) * ${d.count / maxDay})` }} />
               </div>
               <span className="mt-2 text-[0.75rem] font-medium text-quiet">{weekday(d.day)}</span>
             </div>

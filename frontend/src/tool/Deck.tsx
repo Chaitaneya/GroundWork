@@ -115,14 +115,14 @@ export default function Deck({ cards, title, onJump, actions }: Props) {
       {header}
       <div className="mt-3 flex items-center gap-3">
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-well">
-          <div className="h-full origin-left rounded-full bg-ink transition-transform duration-500 ease-spring" style={{ transform: `scaleX(${known / dealt})` }} />
+          <div className="h-full origin-left rounded-full bg-brand transition-transform duration-500 ease-spring" style={{ transform: `scaleX(${known / dealt})` }} />
         </div>
         <span className="text-note font-medium text-quiet">
           {known} of {dealt}
         </span>
       </div>
 
-      <div className="relative mt-5 mb-7 h-60 [perspective:1400px]">
+      <div className="relative mt-4 mb-6 h-48 [perspective:1400px] lg:mt-5 lg:mb-7 lg:h-60">
         <Pile>
           {queue.slice(0, 3).map((i, depth) => ({
             key: i,

@@ -19,11 +19,8 @@ export default function AuthShell({
         <a href="/" aria-label="GroundWork, home" className="flex transition-transform duration-300 ease-quick active:scale-95">
           <Logo />
         </a>
-        <a href="/library" className="ml-auto rounded-full px-3.5 py-2 text-ui font-medium text-quiet transition-colors hover:text-ink">
-          About the library
-        </a>
       </header>
-      <main className="flex flex-1 items-center justify-center px-3 pt-4 pb-24">
+      <main className="flex flex-1 items-center justify-center px-3 pt-8 pb-16">
         <div className="w-full max-w-[27rem]">
           <div className="sheet rise p-6 sm:p-9">
             <h1 className="title !text-[1.875rem]">{title}</h1>

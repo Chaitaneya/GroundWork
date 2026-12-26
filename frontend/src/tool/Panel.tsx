@@ -156,7 +156,7 @@ export default function Panel({ ref, label, tabs, foot, children }: Props) {
   return (
     <aside ref={box} className="panel" data-stop="peek" aria-label={label}>
       <div ref={head} className="panel-head shrink-0 px-3 pb-2 lg:p-3 lg:pb-2">
-        <button type="button" onClick={() => control.current?.toggle()} className="mx-auto flex h-5 w-24 items-center justify-center lg:hidden" aria-label="Show more or less">
+        <button type="button" onClick={() => control.current?.toggle()} className="mx-auto flex h-6 w-24 items-center justify-center lg:hidden" aria-label="Show more or less">
           <span className="h-[5px] w-9 rounded-full bg-quiet/40" />
         </button>
         {tabs}

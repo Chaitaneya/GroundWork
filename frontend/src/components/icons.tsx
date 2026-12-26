@@ -140,15 +140,6 @@ export function CopyIcon({ className = "h-4 w-4" }: P) {
   );
 }
 
-export function KeyIcon({ className = "h-4 w-4" }: P) {
-  return (
-    <svg {...base} className={className}>
-      <circle cx="8" cy="15.5" r="4.5" />
-      <path d="m11.5 12 8-8M16 7.5l3 3" />
-    </svg>
-  );
-}
-
 export function MinusIcon({ className = "h-4 w-4" }: P) {
   return (
     <svg {...base} className={className}>
@@ -157,27 +148,11 @@ export function MinusIcon({ className = "h-4 w-4" }: P) {
   );
 }
 
-export function PauseIcon({ className = "h-4 w-4" }: P) {
+export function UploadIcon({ className = "h-5 w-5" }: P) {
   return (
-    <svg {...base} strokeWidth={2.25} className={className}>
-      <path d="M9 6v12M15 6v12" />
-    </svg>
-  );
-}
-
-export function PlayIcon({ className = "h-4 w-4" }: P) {
-  return (
-    <svg {...base} className={className}>
-      <path d="m8 5 11 7-11 7z" />
-    </svg>
-  );
-}
-
-export function RepeatIcon({ className = "h-4 w-4" }: P) {
-  return (
-    <svg {...base} className={className}>
-      <path d="M20 11a8 8 0 1 0-2.3 6.2" />
-      <path d="M20 5v6h-6" />
+    <svg {...base} strokeWidth={2} className={className}>
+      <path d="M12 15.5V4M7.5 8.5 12 4l4.5 4.5" />
+      <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
     </svg>
   );
 }

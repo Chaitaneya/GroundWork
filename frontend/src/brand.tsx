@@ -1,36 +1,25 @@
-// The mark: five lines of text that form a G. The crossbar is the line the
-// highlighter found. The same drawing is in public/icon.svg.
+// The mark is a page with a cut corner that is also a G. One line is marked and
+// sticks out, because that's the product: you ask, and it hands you the line.
+// Drawn on a 64 grid. The left, top and bottom strokes of the G are 19 wide.
+// The same shapes are in public/favicon.svg.
 
-const TILE = "M0 32C0 6.4 6.4 0 32 0s32 6.4 32 32-6.4 32-32 32S0 57.6 0 32Z";
-const MARK = "M28.93 28.52Q29.2 27.25 30.5 27.25L51.9 27.25Q53.2 27.25 52.93 28.52L51.47 35.48Q51.2 36.75 49.9 36.75L28.5 36.75Q27.2 36.75 27.47 35.48Z";
-const LINES = [
-  [18, 12.2, 27.5],
-  [13, 20.7, 10.5],
-  [13, 29.2, 10.5],
-  [13, 37.7, 10.5],
-  [36.5, 37.7, 10.5],
-  [18, 46.2, 25],
-];
+const PAGE = "M15 3h22l14 14v5H28v9h23v24a6 6 0 0 1-6 6H15a6 6 0 0 1-6-6V9a6 6 0 0 1 6-6z";
+const LINE = "M28 31h32.5a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H28z";
 
 export function Icon({ size = 30, className }: { size?: number; className?: string }) {
   return (
     <svg viewBox="0 0 64 64" width={size} height={size} className={className} aria-hidden="true">
-      <path d={TILE} className="fill-[light-dark(#0e1116,#262b33)]" />
-      <g fill="#fff">
-        {LINES.map(([x, y, w]) => (
-          <rect key={`${x}-${y}`} x={x} y={y} width={w} height="5.6" rx="2.8" />
-        ))}
-      </g>
-      <path d={MARK} fill="#ffe14d" />
+      <path d={PAGE} className="fill-[light-dark(#2440e0,#6a81ff)]" />
+      <path d={LINE} fill="#ffc928" />
     </svg>
   );
 }
 
 export function Logo({ className = "" }: { className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-2.5 ${className}`}>
-      <Icon />
-      <span className="text-[1.1875rem] leading-none font-bold tracking-[-0.035em] text-ink">GroundWork</span>
+    <span className={`inline-flex items-center gap-2 ${className}`}>
+      <Icon size={31} />
+      <span className="text-[1.25rem] leading-none font-bold tracking-[-0.035em] text-ink">GroundWork</span>
     </span>
   );
 }
@@ -38,7 +27,7 @@ export function Logo({ className = "" }: { className?: string }) {
 /** Lines being read. Shown while something is on its way. */
 export function Reading({ className = "" }: { className?: string }) {
   return (
-    <span className={`reading inline-grid w-9 gap-[3px] text-quiet ${className}`} aria-hidden="true">
+    <span className={`reading inline-grid w-8 shrink-0 gap-[3px] text-pen ${className}`} aria-hidden="true">
       {["100%", "82%", "94%", "58%"].map((width, i) => (
         <i key={i} className="h-[3px]" style={{ width, "--i": i } as React.CSSProperties} />
       ))}

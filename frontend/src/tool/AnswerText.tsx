@@ -124,7 +124,7 @@ export function SourceChip({ source, onJump, current }: { source: Source; onJump
       aria-label={`Show the ${source.exact ? "quote" : "closest line"} on page ${source.page}`}
       className={`chip ${source.exact ? "" : "close"} ${current ? "on" : ""}`}
     >
-      p. {source.page}
+      Page {source.page}
       {!source.exact && ", close match"}
     </button>
   );

@@ -143,7 +143,7 @@ function Take({ quiz, onDone, onQuit }: { quiz: QuizDetail; onDone: (answers: Re
     <div className="mx-auto max-w-2xl pt-2 sm:pt-6">
       <div className="flex items-center gap-3 px-1">
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
-          <div className="h-full origin-left rounded-full bg-ink transition-transform duration-500 ease-spring" style={{ transform: `scaleX(${(quiz.questions.length - blank) / quiz.questions.length})` }} />
+          <div className="h-full origin-left rounded-full bg-brand transition-transform duration-500 ease-spring" style={{ transform: `scaleX(${(quiz.questions.length - blank) / quiz.questions.length})` }} />
         </div>
         <p className="text-note font-medium text-quiet">
           {at + 1} of {quiz.questions.length}

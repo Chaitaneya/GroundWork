@@ -39,7 +39,7 @@ export default function Quiz({ questions, title, onJump, growing }: Props) {
   const bar = (
     <div className="mt-3 flex items-center gap-3">
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-well">
-        <div className="h-full origin-left rounded-full bg-ink transition-transform duration-500 ease-spring" style={{ transform: `scaleX(${order.filter((i) => i in picks).length / order.length})` }} />
+        <div className="h-full origin-left rounded-full bg-brand transition-transform duration-500 ease-spring" style={{ transform: `scaleX(${order.filter((i) => i in picks).length / order.length})` }} />
       </div>
       <span className="text-note font-medium text-quiet">
         {Math.min(at + 1, order.length)} of {order.length}

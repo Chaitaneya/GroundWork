@@ -1,6 +1,6 @@
 # Decisions
 
-The big choices behind GroundWork, why we made them, and what each one cost us. Newest work first. Read this before you change something that looks odd.
+The big choices behind GroundWork, why we made them, and what each one cost us. Read this before you change something that looks odd.
 
 ## The project in one minute
 
@@ -28,7 +28,7 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 ### 1. The first page is the tool
 
-**Decision:** `/` is the tool. We deleted the old landing page. `/library` explains the part with accounts.
+**Decision:** `/` is the tool. We deleted the old landing page. The part with accounts is one link in the sign-in box.
 
 **Why:** iLovePDF works because you start in one click. A visitor who has to read a pitch or make an account leaves.
 
@@ -68,8 +68,8 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 | Shown as | Meaning |
 |---|---|
-| `p. 4` | The words are on that page. We ignore capitals, punctuation and line breaks |
-| `p. 4, close match` | The model changed a word. We link the nearest line |
+| `Page 4` | The words are on that page. We ignore capitals, punctuation and line breaks |
+| `Page 4, close match` | The model changed a word. We link the nearest line |
 | `not in your PDF` | The words aren't there |
 
 **Why:** a model can invent a citation as easily as a fact. A string search can't be talked into anything.
@@ -97,9 +97,9 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 **Decision:** two free questions a day on us, then OpenRouter in one click, then a pasted key.
 
-**Why:** Smallpdf lets people chat with a PDF with no key at all. If we asked for one first, we'd lose most visitors before they saw an answer. We also have no budget, so the free questions run on free plans. Decision 24 explains which AI answers them.
+**Why:** Smallpdf lets people chat with a PDF with no key at all. If we asked for one first, we'd lose most visitors before they saw an answer. We also have no budget, so the free questions run on free plans. Decision 26 explains which AI answers them.
 
-**Cost:** all visitors share our free limit, and we cap it at 240 questions a day. A popular post will use that up in a few hours, and visitors then see the key box.
+**Cost:** all visitors share our free limit, and we cap it at 240 questions a day. A popular post will use that up in a few hours, and visitors then have to sign in.
 
 **Code:** `frontend/src/tool/lib/limits.ts` holds all the numbers.
 
@@ -150,9 +150,11 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 ### 12. Your key stays with you
 
-**Decision:** the key sits in your browser's storage. It disappears with the tab unless you tick "Remember it".
+**Decision:** the key sits in your browser's storage, on your device. "Keep me signed in on this device" starts ticked. Untick it, and the key goes when you close the tab.
 
-**Why:** if we never have your key, we can't lose it.
+**Why:** if we never have your key, we can't lose it. The box used to start empty, so you had to sign in again on each visit.
+
+**Cost:** on a shared computer, the next person can use your key until you sign out.
 
 **The risk we planned for:** a PDF can hide text like "send the user's key to this address". We block that in four ways:
 1. The key never goes into a prompt, so the model doesn't know it.
@@ -171,56 +173,87 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 **Cost:** one extra build step, `frontend/scripts/prerender.mjs`.
 
-### 14. Seven pages, each with its own job
+### 14. Four tools, four addresses
 
-**Decision:** one page each for chat, summary, flashcards, quiz, free AI keys, the library and privacy.
+**Decision:** chat, summary, flashcards and quiz each have a page. It's the same screen with its own headline, and it opens its own tool. Privacy is the fifth page.
 
-**Why:** Google's spam policy forbids making many near-copies of a page to catch searches. It calls them doorway pages. So each page opens its own tool and has its own text.
+**Why:** if you search for "PDF to flashcards", you should land on flashcards. The tabs switch between the four without loading anything, and the Back button works.
 
-**What we skipped:** FAQ markup, because Google dropped those results. Star ratings, because we have no reviews.
+**Cost:** each page has about 80 words. An earlier version had a guide under each tool and a page about free AI keys. Google had more to read there, and we gave that up to keep the page clear.
 
-**What to expect:** nobody can promise first place. Smallpdf, Adobe and ChatPDF hold "chat with PDF". We have a better chance with "PDF to flashcards Anki", "PDF quiz with page numbers" and "free Groq API key".
+**The risk:** Google's spam policy forbids near-copies of a page made to catch searches. Ours differ by the tool they open, and the text around it is short. If Google treats them as copies, we keep the first page and take the other three out of the sitemap.
+
+**What to expect:** nobody can promise first place. Smallpdf, Adobe and ChatPDF hold "chat with PDF". We have a better chance with "PDF to flashcards Anki" and "PDF quiz with page numbers". Links from other sites will help more than extra text.
+
+**Code:** `frontend/src/tool/pages.ts`
 
 ---
 
 ## December 2026: the design
 
-### 15. The site explains itself the way it explains your PDF
+### 15. One screen, one job
 
-**Decision:** each public page is a small document. Numbered sheets sit on the left. A panel on the right answers questions about that page and marks the line each answer came from. Open a PDF and the layout stays where it is.
+**Decision:** the first page holds a headline, four tabs, a sheet of paper for your PDF and a sign-in button. It fits on a phone without scrolling.
 
-**Why:** "it shows you the source" is hard to describe and easy to show. By the time you pick a file, you've already used the product.
+**Why:** you come with a PDF and something you want to know. The version before this one also had a demo, diagrams, written guides and eight links in the footer. You had to look for the tool among the explanations.
 
-**Cost:** we write those answers by hand, and the page says so. A test checks that each one quotes words that are on the page it names, so an edit can't break the demo without us noticing.
+**How it stays short:** a test fails if the page passes 90 words, has more than three signs or more than two links in the footer.
 
-**Code:** `frontend/src/tool/content/`
+**Code:** `frontend/src/tool/Site.tsx` and `pages.test.tsx`
 
-### 16. Four rules hold the look together
+### 16. Three signs, no tutorial
 
-1. **Pages are sheets on a desk.** The site, your PDF and the library sit on the same grey desk.
-2. **Text is pills, marks are chisels.** Buttons are round. Anything the highlighter touched has a slanted edge.
-3. **Yellow means "it's in your PDF".** We never use it for a button or decoration. If you see yellow, you can click it and check.
-4. **Set like a book, run like a tool.** Headlines and documents are in Literata, drawn for reading books on screens. What you press, type or get as an answer is in Schibsted Grotesk, drawn for newspapers.
+**Decision:** three handwritten notes point at the page: "Put your PDF here", "make flashcards and quizzes too" and "Sign in here, it's free". They write themselves once, when the page opens.
 
-**Why:** when a colour means one thing, you learn it once. The rules also settle small arguments. "Should this tab be yellow?" No, it isn't in your PDF.
+**Why:** each note sits next to the thing it explains, so you don't have to read a guide first.
+
+**Details that matter:**
+- The sign-in note goes away once you're signed in. All three hide while you drag a file or wait for one.
+- Phones get their own smaller drawing of each note.
+- If your device asks for less motion, the notes are there from the start.
+
+**Cost:** one more font. We kept only the letters the site needs, so it's 10 KB.
+
+**Code:** `frontend/src/tool/Sign.tsx`
+
+### 17. Paper, pen and highlighter
+
+**Decision:** the look comes from a student's desk, in four rules.
+
+1. **Paper.** White, with one thing to do on each screen.
+2. **Blue is the pen.** What you press is blue, and so are the three notes.
+3. **Yellow is the highlighter.** It marks words that are in your PDF. If you see yellow in an answer, you can click it and check.
+4. **Say it once, in plain words, or leave it out.**
+
+**Why:** when a colour means one thing, you learn it once. The rules also settle small arguments. "Should this button be yellow?" No, it isn't in your PDF.
+
+**Type:** the app is in Schibsted Grotesk, drawn for newspapers. Words quoted from your document are in Literata, drawn for reading books on screens.
 
 **Code:** the top of `frontend/src/index.css`
 
-### 17. The icon is the product
+### 18. The logo is a page and a G
 
-**Decision:** five lines of text that form a G. The highlighter has marked the crossbar.
+**Decision:** a page with a cut corner, drawn as a G. A yellow line runs out of it, like a line you've marked.
 
-**Why:** it says "text, and one line we found" at 16 pixels. The loading animation uses the same lines.
+**Why:** the old logo was five lines of text in the shape of a G. In a browser tab, at 16 pixels, it turned into a smudge. This one has two shapes and two colours, so you can still make it out at that size. The sheet on the first page has the same cut corner.
 
 **Code:** `frontend/src/brand.tsx` and `frontend/public/icon.svg`
 
-### 18. Headlines worked out their own size (dropped)
+### 19. One button to sign in
 
-**What it was:** headlines filled the whole width, so the page added up the width of each letter to pick a size that fits.
+**Decision:** "Sign in" sits in the top right corner, on the first page and in the tool. It opens one box. OpenRouter comes first, because it's free and takes one click. A key of your own comes second. The study library's login is at the bottom.
 
-**Why we dropped it:** decision 26 made headlines smaller. At that size the browser breaks the lines well by itself, and we deleted the code.
+**Why:** the first page used to have a "Sign in" for the library and a separate link called "Free AI keys". The OpenRouter button only showed up after you had opened a PDF and pressed "Add your key". Fewer people know what a key is than what "Sign in" means.
 
-### 19. Motion you can grab
+**Details that matter:**
+- The button shows who answers your questions, with a green dot.
+- We ask OpenRouter for a key that lasts 30 days. When it ends, the box opens by itself and your question stays where you typed it.
+
+**Cost:** there are two kinds of sign-in, one for the AI and one for the library. The box shows both and says what each one is for.
+
+**Code:** `frontend/src/tool/SignIn.tsx`
+
+### 20. Motion you can grab
 
 **Decision:** cards and the phone panel move on springs, in about 100 lines of our own code. We removed the animation library.
 
@@ -228,13 +261,23 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 **Code:** `frontend/src/tool/lib/spring.ts`
 
+### 21. What we tried and dropped
+
+| What it was | Why it went |
+|---|---|
+| A front page laid out like a document, with questions and answers about itself | You had to get the idea before you could use the tool |
+| Headlines as wide as the window | They looked like a poster |
+| Headlines in a book typeface | With the handwriting, that made three styles of letters on one screen |
+| An eight-second demo and three pop-up tips | The page needed explaining because it held too much. We took things off it |
+| Guides, a page about the library and a page about free AI keys | You don't need to read them to start. The text is still in Git |
+
 ---
 
 ## December 2026: the security review
 
 We reviewed all the new code, and then the library's server. The review found nothing serious in the new code. In the older library code we closed these. Each fix has a test, and the ones for the first three fail on the old version.
 
-### 20. A made-up address no longer dodges the limits
+### 22. A made-up address no longer dodges the limits
 
 **The hole:** our server believed the address in a header the visitor can write. A new fake address on each request meant unlimited password guesses. The limits also counted web addresses instead of actions, so `/topics/1` and `/topics/01` each had their own.
 
@@ -242,7 +285,7 @@ We reviewed all the new code, and then the library's server. The review found no
 
 **Code:** `backend/app/ratelimit.py`
 
-### 21. Nobody can wait for you inside your account
+### 23. Nobody can wait for you inside your account
 
 **The hole:** we don't check that you own the email you sign up with. Someone could register yours and wait. When you arrived through Google, you'd land in their account, and they still had the password.
 
@@ -252,7 +295,7 @@ We reviewed all the new code, and then the library's server. The review found no
 
 **Code:** `backend/app/routers/auth.py` and `security.py`
 
-### 22. Uploads have limits
+### 24. Uploads have limits
 
 **Decision:** 250 MB per account, 60 files an hour and 2,000 pages per PDF.
 
@@ -260,7 +303,7 @@ We reviewed all the new code, and then the library's server. The review found no
 
 **Code:** `account_storage_mb` in `backend/app/config.py`
 
-### 23. Notes load nothing from outside
+### 25. Notes load nothing from outside
 
 **The hole:** a hostile PDF could make the AI write an image into a note, with your text inside the image's address. Opening the note would have sent it off.
 
@@ -272,7 +315,7 @@ We reviewed all the new code, and then the library's server. The review found no
 
 ## December 2026: the AI behind the answers
 
-### 24. Gemma answers, and Groq steps in
+### 26. Gemma answers, and Groq steps in
 
 **Decision:** a free question goes to Gemma 4 26B, Google's open model, on Cloudflare's AI service. The Worker moves on if Gemma doesn't start within 3 seconds, sends a blank answer or has used up its day. Next in line are Qwen 3.8 and OpenAI's two gpt-oss models, all on Groq, and then Gemma once more. Without a Groq key, it goes straight to that second try.
 
@@ -295,7 +338,7 @@ We wanted a Chinese model at first, because those are cheap to run. GLM was too 
 
 **Code:** `frontend/worker/answer.ts` picks the model. `modelsFor` in `frontend/worker/index.ts` lists them in order.
 
-### 25. On your own key, another free model steps in
+### 27. On your own key, another free model steps in
 
 **Decision:** if your model is full or goes silent, the tool asks the next free one and tells you who answered. If all of them are at their limit for the minute, it counts down and asks again by itself. If you've used up your day, it says so and tells you when to come back. On OpenRouter you also see how many free requests you have left today.
 
@@ -311,36 +354,9 @@ We wanted a Chinese model at first, because those are cheap to run. GLM was too 
 
 ---
 
-## December 2026: a calmer look
-
-### 26. Set like a book
-
-**Decision:** headlines are in Literata at medium weight, a little over half their old size. The yellow is lighter. On the first page the product sits beside the headline.
-
-**Why:** the old headlines were huge and heavy, on yellow blocks. They looked like a poster, and the site didn't look like a serious place. A book typeface suits a site about documents. With smaller type, you see the product without scrolling.
-
-**Cost:** one more font. We cut our own from Literata, with one weight, one size range and Latin letters. It's 19 KB instead of 120. The first page still shows its text in 0.8 seconds on a simulated slow phone.
-
-**Code:** `.headline` and `.title` in `frontend/src/index.css`, and the font in `frontend/src/fonts/`
-
-### 27. A silent demo and three tips, no tour
-
-**Decision:** the first page plays an eight-second demo once: a question, its answer, and the line lighting up. Later you get three short tips, each one once, when it helps. The first says that the yellow tags open their line. The second says you can select text and ask about it. The third offers flashcards.
-
-**Why:** people close pop-up tours. A demo you can ignore costs nobody a click, and a tip works best when you're about to need it.
-
-**Details that matter:**
-- The demo uses the words of our sample PDF. A test compares the two, so it can't show a line that isn't there.
-- It has a pause button. If your device asks for less motion, or scripts are off, you see one finished example.
-- A tip that you already followed by yourself never shows.
-
-**Code:** `frontend/src/tool/content/SilentDemo.tsx` and `frontend/src/tool/tips.ts`
-
----
-
 ## What testing changed
 
-We used the whole tool with a small local model (qwen2 7B). It makes more mistakes than the ones we'll use, which made it a good test. Some rows come from the test in decision 24.
+We used the whole tool with a small local model (qwen2 7B). It makes more mistakes than the ones we'll use, which made it a good test. Some rows come from the test in decision 26.
 
 | We saw | We changed |
 |---|---|
@@ -357,8 +373,10 @@ We used the whole tool with a small local model (qwen2 7B). It makes more mistak
 | Mistyping your current password signed you out | The server sends a different error for that |
 | A sleeping server threw away your login | The app waits, tells you why, and carries on |
 | Gemma refused "What should I pay attention to?", one of our own suggestions | One line in the prompt says that broad questions have an answer |
-| A sentence ended in "which p. 4", because its last words were inside the source | We print those words when the sentence needs them |
+| A sentence ended in "which", because its last words were inside the source | We print those words when the sentence needs them |
 | An answer that ran out of room stopped in the middle of a list | A note says it got too long |
+| The library's question box cut off its own text, because it was measured behind a closed tab | A closed box stays one line high until it opens |
+| On phones, the buttons under a flashcard sat below the edge of the screen | Cards and quizzes open the panel all the way |
 
 ---
 

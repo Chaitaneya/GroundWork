@@ -35,10 +35,8 @@ function NotFoundPage() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center p-6 text-center">
       <Logo />
-      <h1 className="mt-10 title">
-        This page is <span className="chip-missing !text-[1em]">not in our PDF</span>
-      </h1>
-      <p className="mt-3 text-body">The address may have changed, or the link has a typo.</p>
+      <h1 className="mt-10 title">Page not found</h1>
+      <p className="mt-2 text-body">The link may be old or have a typo.</p>
       <a href="/" className="btn btn-primary mt-7">
         Go to the first page
       </a>
@@ -107,25 +105,25 @@ function Layout() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[80rem] px-3 pt-2 pb-32 sm:px-5 md:pb-16">
+      <main className="mx-auto max-w-[80rem] px-3 pt-4 pb-32 sm:px-5 sm:pt-6 md:pb-16">
         <Suspense fallback={<Waiting />}>
           <Outlet />
         </Suspense>
       </main>
 
-      <nav aria-label="Library" className="material fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-30 mx-auto flex max-w-md items-center gap-1 rounded-full p-1.5 md:hidden">
+      <nav aria-label="Library" className="material fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-30 mx-auto flex max-w-md items-center gap-1 rounded-2xl p-1.5 md:hidden">
         {TABS.map(({ to, label, Icon }, i) => (
           <Link
             key={to}
             to={to}
             aria-current={i === at ? "page" : undefined}
-            className="flex h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[0.6875rem] font-semibold text-quiet transition-[background-color,color,transform] duration-200 active:scale-95 aria-[current]:bg-well aria-[current]:text-ink"
+            className="flex h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.6875rem] font-semibold text-quiet transition-[background-color,color,transform] duration-200 active:scale-95 aria-[current]:bg-well aria-[current]:text-ink"
           >
             <Icon className="h-5 w-5" />
             {label}
           </Link>
         ))}
-        <button type="button" onClick={() => quickAdd.open()} aria-label="Add material" className="btn btn-primary !h-12 !w-12 !px-0">
+        <button type="button" onClick={() => quickAdd.open()} aria-label="Add material" className="btn btn-primary !h-12 !w-12 !rounded-xl !px-0">
           <PlusIcon className="h-5 w-5" />
         </button>
       </nav>

@@ -122,7 +122,7 @@ export default function ReviewPage() {
     <div className="mx-auto flex max-w-xl flex-col pt-2 sm:pt-6">
       <div className="flex items-center gap-3 px-1">
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
-          <div className="h-full origin-left rounded-full bg-ink transition-transform duration-500 ease-spring" style={{ transform: `scaleX(${done / (done + queue.length)})` }} />
+          <div className="h-full origin-left rounded-full bg-brand transition-transform duration-500 ease-spring" style={{ transform: `scaleX(${done / (done + queue.length)})` }} />
         </div>
         <p className="text-note font-medium text-quiet">{queue.length} left</p>
       </div>

@@ -3,7 +3,7 @@ import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
 import Boundary from "../components/Boundary";
 import Site from "./Site";
-import { PAGES } from "./content";
+import { PAGES } from "./pages";
 
 export { TOOL_HEADERS } from "../../worker/headers";
 

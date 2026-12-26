@@ -3,17 +3,17 @@ import { createPortal } from "react-dom";
 import { Reading } from "../brand";
 import { ArrowUpIcon, CheckIcon, CopyIcon, StopIcon, XIcon } from "../components/icons";
 import AnswerText from "./AnswerText";
+import { fitToText } from "./fit";
 import Waiting from "./Waiting";
 import { ask as askOnKey, shortName, steppedIn, type Wait } from "./lib/ask";
 import { backUp, parseAnswer, type QuoteChecker, type Source } from "./lib/citations";
 import { askFree, FreeUnavailable } from "./lib/free";
 import { FREE_BUDGET, FREE_LIMITS } from "./lib/limits";
 import { askMessages } from "./lib/prompt";
-import { freeLeftToday, providerById, type Connection } from "./lib/providers";
+import { AiError, freeLeftToday, providerById, type Connection } from "./lib/providers";
 import type { PdfIndex } from "./lib/search";
 import { estimateTokens } from "./lib/text";
 import { useNewestOnTop } from "./newest";
-import { isNew, spend, useTip, type Tip } from "./tips";
 
 interface Turn {
   question: string;
@@ -29,7 +29,7 @@ interface Turn {
   error?: string;
 }
 
-const STARTERS = ["What is this document about?", "List the main facts and numbers.", "What should I pay attention to?"];
+const STARTERS = ["What is this about?", "List the main facts and numbers", "What should I pay attention to?"];
 const withoutSources = (s: string) => s.replace(/\[\[[^\]]*\]\]/g, "").slice(0, 1500);
 /** What the AI gets when you select a passage and ask about it. */
 const withPassage = (question: string, about: string | undefined, room: number) =>
@@ -49,14 +49,14 @@ interface Props {
   onAsk: () => void;
   onFreeUsed: () => void;
   onNeedKey: (reason?: string) => void;
+  /** The key stopped working. Sign out, and ask to sign in again. */
+  onKeyEnded: (reason: string) => void;
   onJump: (s: Source) => void;
   onArrive: (s: Source) => void;
   onEvidence: (s: Source[]) => void;
-  /** Off to the flashcards, with the same file. */
-  onStudy: () => void;
 }
 
-export default function AskPane({ active, foot, index, checker, connection, freeLeft, about, current, onAbout, onAsk, onFreeUsed, onNeedKey, onJump, onArrive, onEvidence, onStudy }: Props) {
+export default function AskPane({ active, foot, index, checker, connection, freeLeft, about, current, onAbout, onAsk, onFreeUsed, onNeedKey, onKeyEnded, onJump, onArrive, onEvidence }: Props) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const stop = useRef<AbortController | null>(null);
@@ -65,10 +65,6 @@ export default function AskPane({ active, foot, index, checker, connection, free
   const busy = turns.at(-1)?.state === "thinking" || turns.at(-1)?.state === "writing";
 
   useEffect(() => () => stop.current?.abort(), []);
-
-  // Which tip the newest answer earned, if any. Decided once per answer.
-  const [earned, setEarned] = useState<Tip | null>(null);
-  const tip = useTip(earned);
 
   // OpenRouter counts your free requests for the day. Look again after each answer.
   const [today, setToday] = useState<{ left: number; of: number } | null>(null);
@@ -84,12 +80,7 @@ export default function AskPane({ active, foot, index, checker, connection, free
   }, [about]);
 
   // Grow the box with the question, up to about five lines.
-  useEffect(() => {
-    const el = field.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 150)}px`;
-  }, [draft, foot, active]);
+  useEffect(() => fitToText(field.current), [draft, foot, active]);
 
   async function ask(text: string) {
     const typed = text.trim();
@@ -104,7 +95,6 @@ export default function AskPane({ active, foot, index, checker, connection, free
     const earlier = turns.filter((t) => t.state === "done");
     setTurns([...turns, { question: typed, about: passage, answer: "", state: "thinking" }]);
     setDraft("");
-    setEarned(null);
     onAbout(null);
     onAsk();
     const abort = (stop.current = new AbortController());
@@ -154,18 +144,18 @@ export default function AskPane({ active, foot, index, checker, connection, free
       patch({ ...done, state: "done" });
       const sources = parseAnswer(done.answer, checker).flatMap((s) => (s.type === "source" && s.source.found ? [s.source] : []));
       onEvidence(sources);
-      setEarned(sources.length && isNew("line") ? "line" : earlier.length ? "study" : null);
       if (!shown && sources[0]) onArrive(sources[0]);
     } catch (err) {
       if ((err as Error).name === "AbortError") {
         patch({ state: "stopped" });
-      } else if (err instanceof FreeUnavailable) {
-        // Not a failure. Put the question back and offer a key.
+      } else if (err instanceof FreeUnavailable || (err instanceof AiError && err.kind === "key")) {
+        // Not a failure. Put the question back and offer to sign in.
         setTurns((all) => all.slice(0, -1));
         setDraft(typed);
         onAbout(passage ?? null);
         onFreeUsed();
-        onNeedKey(err.message);
+        if (err instanceof AiError) onKeyEnded(err.message);
+        else onNeedKey(err.message);
       } else {
         patch({ state: "failed", error: (err as Error).message });
       }
@@ -183,9 +173,8 @@ export default function AskPane({ active, foot, index, checker, connection, free
     <div className="px-5 pt-3 pb-5 lg:pt-4">
       {turns.length === 0 && (
         <div className="rise">
-          <h2 className="text-heading font-semibold">Ask this PDF anything.</h2>
-          <p className="mt-1.5 text-ui">Each answer shows you the line it came from.</p>
-          <div className="mt-5 flex flex-col items-start gap-2">
+          <h2 className="text-heading font-semibold">Ask anything about it</h2>
+          <div className="mt-3.5 flex flex-col items-start gap-2">
             {STARTERS.map((s) => (
               <button key={s} type="button" onClick={() => void ask(s)} className="ask min-h-10">
                 {s}
@@ -201,7 +190,7 @@ export default function AskPane({ active, foot, index, checker, connection, free
             {t.about && <blockquote className="mb-2 line-clamp-3 font-doc text-ui text-quiet">“{t.about}”</blockquote>}
             <h2 className="text-heading font-semibold [overflow-wrap:anywhere]">{t.question}</h2>
             <div className="mt-2.5" aria-live="polite" aria-busy={isLast && busy}>
-              {t.answer && <AnswerText raw={t.answer} checker={checker} onJump={(s) => (spend("line"), onJump(s))} current={current} />}
+              {t.answer && <AnswerText raw={t.answer} checker={checker} onJump={onJump} current={current} />}
               {t.state === "thinking" && (
                 <p className="rise flex items-center gap-3 text-ui text-quiet">
                   <Reading />
@@ -232,16 +221,6 @@ export default function AskPane({ active, foot, index, checker, connection, free
               </p>
             )}
             {t.state === "done" && t.switched && <p className="mt-3 text-note text-quiet">{t.switched}</p>}
-            {isLast && tip === "line" && <p className="rise mt-3 text-note text-quiet">Each yellow tag opens its line in the PDF.</p>}
-            {isLast && tip === "study" && (
-              <p className="rise mt-3 text-note text-quiet">
-                Learning this?{" "}
-                <button type="button" onClick={onStudy} className="link">
-                  Make flashcards
-                </button>{" "}
-                from the same file.
-              </p>
-            )}
             {t.state === "done" && <Copy text={() => asPlainText(t, checker)} />}
           </article>
         );
@@ -292,11 +271,16 @@ export default function AskPane({ active, foot, index, checker, connection, free
               )}
             </div>
             <p className="mt-2 px-1 text-[0.75rem] leading-snug text-quiet">
-              {connection
-                ? `${today ? `${today.left} of ${today.of} free requests left today. ` : ""}AI can misread a page, so read the marked line.`
-                : freeLeft > 0
-                  ? `${freeLeft} free ${freeLeft === 1 ? "question" : "questions"} left today. The text that matches goes through our server to an AI on Cloudflare or Groq.`
-                  : "Today’s free questions are used. Add a key to keep going."}
+              {connection ? (
+                today ? `${today.left} of ${today.of} free questions left today` : "AI makes mistakes. Check the marked line."
+              ) : (
+                <>
+                  {freeLeft > 0 ? `${freeLeft} free ${freeLeft === 1 ? "question" : "questions"} left today. ` : "Today’s free questions are used. "}
+                  <button type="button" onClick={() => onNeedKey()} className="link">
+                    Sign in for more
+                  </button>
+                </>
+              )}
             </p>
           </form>,
           foot,
@@ -328,7 +312,7 @@ export function Copy({ text }: { text: () => string }) {
           setTimeout(() => setCopied(false), 1600);
         });
       }}
-      className="mt-3 -ml-2 inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-note font-medium text-quiet transition-colors hover:text-ink"
+      className="mt-3 -ml-2 inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-note font-medium text-quiet transition-colors hover:text-ink"
     >
       {copied ? <CheckIcon /> : <CopyIcon />}
       <span aria-live="polite">{copied ? "Copied" : "Copy with page numbers"}</span>

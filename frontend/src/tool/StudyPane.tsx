@@ -7,16 +7,16 @@ import Quiz from "./Quiz";
 import Waiting from "./Waiting";
 import { ask, type Wait } from "./lib/ask";
 import { backUp, parseAnswer, type QuoteChecker, type Source } from "./lib/citations";
-import { providerById, type Connection } from "./lib/providers";
+import { AiError, providerById, type Connection } from "./lib/providers";
 import type { PdfIndex } from "./lib/search";
 import { cardsToAnki, makeCards, makeQuiz, makeSummary, requestsFor, type Card, type JobOptions, type Progress, type QuizQuestion } from "./lib/study";
 
 export type StudyKind = "summary" | "cards" | "quiz";
 
-const WORDS: Record<StudyKind, { title: string; about: string; make: string; again: string }> = {
-  summary: { title: "Get the short version.", about: "The main points, each with a link to its line.", make: "Summarize", again: "Summarize again" },
-  cards: { title: "Turn pages into flashcards.", about: "Each card names the page it came from. You can export them to Anki.", make: "Make flashcards", again: "Make new cards" },
-  quiz: { title: "Test yourself.", about: "Four options a question. After each answer you see the line that settles it.", make: "Make a quiz", again: "Make a new quiz" },
+const WORDS: Record<StudyKind, { title: string; make: string; again: string }> = {
+  summary: { title: "Summarize it", make: "Summarize", again: "Summarize again" },
+  cards: { title: "Make flashcards", make: "Make flashcards", again: "Make new cards" },
+  quiz: { title: "Make a quiz", make: "Make a quiz", again: "Make a new quiz" },
 };
 
 interface Props {
@@ -28,11 +28,12 @@ interface Props {
   current: Source | null;
   onStart: () => void;
   onNeedKey: (reason?: string) => void;
+  onKeyEnded: (reason: string) => void;
   onJump: (s: Source) => void;
   onEvidence: (s: Source[]) => void;
 }
 
-export default function StudyPane({ kind, index, checker, pdfName, connection, current, onStart, onNeedKey, onJump, onEvidence }: Props) {
+export default function StudyPane({ kind, index, checker, pdfName, connection, current, onStart, onNeedKey, onKeyEnded, onJump, onEvidence }: Props) {
   const last = index.pages.length;
   const [from, setFrom] = useState("1");
   const [to, setTo] = useState(String(last));
@@ -56,7 +57,7 @@ export default function StudyPane({ kind, index, checker, pdfName, connection, c
   const hasResult = Boolean(summary || cards.length || quiz.length);
 
   async function make() {
-    if (!connection || !provider) return onNeedKey("This reads the whole file, which is more than a free question covers.");
+    if (!connection || !provider) return onNeedKey("This one needs a sign-in. It’s free.");
     setError("");
     setSummary("");
     setCards([]);
@@ -88,7 +89,8 @@ export default function StudyPane({ kind, index, checker, pdfName, connection, c
       if (kind === "cards") onEvidence((await makeCards(count, job, setCards)).map((c) => c.source));
       if (kind === "quiz") await makeQuiz(count, job, setQuiz);
     } catch (err) {
-      if ((err as Error).name !== "AbortError") setError((err as Error).message);
+      if (err instanceof AiError && err.kind === "key") onKeyEnded(err.message);
+      else if ((err as Error).name !== "AbortError") setError((err as Error).message);
     } finally {
       setProgress(null);
     }
@@ -150,7 +152,7 @@ export default function StudyPane({ kind, index, checker, pdfName, connection, c
           : provider && requests > 1
             ? `This takes about ${requests} requests on your ${provider.name} key.`
             : !provider
-              ? "Runs on your own AI key. A free one works."
+              ? "Sign in first. It’s free."
               : ""}
       </p>
     </form>
@@ -159,9 +161,8 @@ export default function StudyPane({ kind, index, checker, pdfName, connection, c
   return (
     <div className="px-5 pt-3 pb-8 lg:pt-4">
       {!hasResult && !progress && (
-        <div className="rise">
+        <div className="rise mb-4">
           <h2 className="text-heading font-semibold">{WORDS[kind].title}</h2>
-          <p className="mt-1.5 mb-6 text-ui">{WORDS[kind].about}</p>
         </div>
       )}
       {error && (

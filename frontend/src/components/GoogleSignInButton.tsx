@@ -27,7 +27,7 @@ export default function GoogleSignInButton() {
           <GoogleOAuthProvider clientId={CLIENT_ID}>
             <GoogleLogin
               theme={matchMedia("(prefers-color-scheme: dark)").matches ? "filled_black" : "outline"}
-              shape="pill"
+              shape="rectangular"
               size="large"
               text="continue_with"
               width={width}

@@ -17,7 +17,7 @@ describe("AnswerText", () => {
     expect(out).toMatch(/<ol start="3"/);
   });
   it("survives our own marker characters coming from outside", () => {
-    expect(html("a \uE0007\uE001 b [[p2|real words]]")).toContain("p. 2");
+    expect(html("a \uE0007\uE001 b [[p2|real words]]")).toContain("Page 2");
   });
   it("flags a quote that isn't in the PDF", () => {
     expect(html("x [[p2|made up]]")).toContain("not in your PDF");

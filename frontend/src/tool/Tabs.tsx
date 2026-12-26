@@ -1,59 +1,54 @@
-import type { CSSProperties } from "react";
-import type { Mode } from "./content/types";
+import type { CSSProperties, MouseEvent } from "react";
+import { PAGES, type Mode, type PageInfo } from "./pages";
 
-export const TABS: { id: Mode; label: string; path: string }[] = [
-  { id: "ask", label: "Ask", path: "/" },
-  { id: "summary", label: "Summary", path: "/pdf-summarizer" },
-  { id: "cards", label: "Flashcards", path: "/pdf-to-flashcards" },
-  { id: "quiz", label: "Quiz", path: "/pdf-to-quiz" },
-];
+const TOOLS = PAGES.filter((p): p is PageInfo & { mode: Mode; tab: string } => p.mode !== undefined);
+export const MODES = TOOLS.map((t) => t.mode);
+const at = (mode: Mode) => MODES.indexOf(mode);
 
-const at = (mode?: Mode) => TABS.findIndex((t) => t.id === mode);
-
-/** On the public pages each tab is a page of its own, so these are links. */
-export function PageTabs({ mode }: { mode?: Mode }) {
+/** Before a PDF is open. Each tab has its own address, and switches in place. */
+export function PageTabs({ mode, onPick }: { mode: Mode; onPick: (page: PageInfo, e: MouseEvent) => void }) {
   return (
-    <nav aria-label="Tools" className="segments" data-none={mode ? undefined : ""} style={{ "--n": TABS.length, "--i": Math.max(0, at(mode)) } as CSSProperties}>
-      {TABS.map((t) => (
-        <a key={t.id} href={t.path} aria-current={t.id === mode ? "page" : undefined} className="segment">
-          {t.label}
+    <nav aria-label="Tools" className="segments" style={{ "--n": TOOLS.length, "--i": at(mode) } as CSSProperties}>
+      {TOOLS.map((t) => (
+        <a key={t.mode} href={t.path} onClick={(e) => onPick(t, e)} aria-current={t.mode === mode ? "page" : undefined} className="segment">
+          {t.tab}
         </a>
       ))}
     </nav>
   );
 }
 
-/** With a PDF open they switch in place. */
+/** With a PDF open. */
 export function ToolTabs({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void }) {
   const step = (by: number) => {
-    const next = TABS[(at(mode) + by + TABS.length) % TABS.length];
-    onChange(next.id);
-    document.getElementById(`tab-${next.id}`)?.focus();
+    const next = MODES[(at(mode) + by + MODES.length) % MODES.length];
+    onChange(next);
+    document.getElementById(`tab-${next}`)?.focus();
   };
   return (
     <div
       role="tablist"
       aria-label="Tools"
       className="segments"
-      style={{ "--n": TABS.length, "--i": at(mode) } as CSSProperties}
+      style={{ "--n": TOOLS.length, "--i": at(mode) } as CSSProperties}
       onKeyDown={(e) => {
         if (e.key === "ArrowRight") step(1);
         if (e.key === "ArrowLeft") step(-1);
       }}
     >
-      {TABS.map((t) => (
+      {TOOLS.map((t) => (
         <button
-          key={t.id}
+          key={t.mode}
           type="button"
           role="tab"
-          id={`tab-${t.id}`}
-          aria-selected={mode === t.id}
-          aria-controls={`panel-${t.id}`}
-          tabIndex={mode === t.id ? 0 : -1}
-          onClick={() => onChange(t.id)}
+          id={`tab-${t.mode}`}
+          aria-selected={mode === t.mode}
+          aria-controls={`panel-${t.mode}`}
+          tabIndex={mode === t.mode ? 0 : -1}
+          onClick={() => onChange(t.mode)}
           className="segment"
         >
-          {t.label}
+          {t.tab}
         </button>
       ))}
     </div>

@@ -423,9 +423,8 @@ including exceptions, writes a terminal status.
 The SM-2 spaced repetition algorithm. Pure functions, no I/O, fully tested.
 
 Rating a new card "Good" four times in a row gives **1 day → 6 days → 15 days →
-37.5 days** (the chart on `/library` is these exact numbers, not an
-illustration). "Again" resets the interval and returns the card in 10 minutes,
-and drops its ease factor so it grows more slowly in future.
+37.5 days**. "Again" resets the interval, returns the card in 10 minutes and
+drops its ease factor, so it grows more slowly in future.
 
 #### `app/analytics.py` (219 lines)
 Per-topic weakness scoring, computed in SQL at read time:
@@ -631,13 +630,13 @@ so auth-gating, the QuickAdd context, and the header/nav are declared exactly
 once. `/documents/:id` is the exception: it's behind `RequireAuth` but outside
 `Layout`, because a document fills the screen.
 
-#### `src/index.css` (1040)
+#### `src/index.css` (964)
 Tailwind v4, configured **entirely in CSS**. There is no `tailwind.config.js`.
 
 The comment at the top holds the four design rules. `@theme` defines the
 tokens, named by **role**: `desk`, `sheet` and `well` are surfaces, `ink`,
-`soft` and `quiet` are text from loudest to calmest, `marker` is the
-highlighter. Each color is a `light-dark()` pair, so dark mode follows the
+`soft` and `quiet` are text from loudest to calmest, `pen` is what you press
+and `marker` is the highlighter. Each color is a `light-dark()` pair, so dark mode follows the
 device with no second stylesheet and no script.
 
 `@layer components` defines the shared pieces: `.sheet`, `.card`, `.page`,
@@ -670,9 +669,9 @@ with `linear()`. Things you can drag use the live version in
 | `ComboBox.tsx` (173) | Generic `<T>` type-to-filter-or-create picker with full ARIA combobox semantics. The list is a `popover`, so the dialog around it can't clip it. Blur is handled on the wrapper with a `relatedTarget` containment check, the standard fix for "clicking an option closes the list first." The create row is a virtual last index, so keyboard nav is one flat index space. |
 | `GenerateBar.tsx` (104) | Generation progress. No real percentage exists, so it names the stages of the actual pipeline rather than inventing a number. |
 | `SourcesView.tsx` (40) | "Where does this come from?" Each passage links to `/documents/{id}?page={n}` in a new tab, so checking one never discards a quiz. `find.ts` hands the words to the new tab through local storage, which keeps them out of the address bar. |
-| `ChatPanel.tsx` (187) | Shared by document chat and topic chat. The caller decides what a source link does: mark the page, seek the video, or open another file. |
+| `ChatPanel.tsx` (183) | Shared by document chat and topic chat. The caller decides what a source link does: mark the page, seek the video, or open another file. |
 | `Toast.tsx` (70) | Context + hook. The hook throws if the provider is missing, which is what makes the returned type non-nullable so call sites never write `toast?.success()`. The value is memoized: pages list it as an effect dependency, and a fresh object per toast made them load again. |
-| `AuthShell.tsx` (38) | Shared frame for signed-out pages. |
+| `AuthShell.tsx` (35) | Shared frame for signed-out pages. |
 | `icons.tsx` (158) | Hand-rolled inline SVG, `stroke="currentColor"` so icons inherit text colour. Zero third-party JS. |
 | `Button`, `Field`, `EmptyState`, `Skeleton`, `PasswordInput` | Thin wrappers over the CSS component classes. |
 
