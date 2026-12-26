@@ -5,6 +5,10 @@
       "source": "/((?!(?:login|register|forgot-password|reset-password|status|dashboard|subjects|topics|quizzes|review|documents|settings)(?:/|$)).*)",
       "headers": [
         {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000"
+        },
+        {
           "key": "X-Content-Type-Options",
           "value": "nosniff"
         },
@@ -26,6 +30,10 @@
       "source": "/(login|register|forgot-password|reset-password|status|dashboard|subjects|topics|quizzes|review|documents|settings)",
       "headers": [
         {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000"
+        },
+        {
           "key": "X-Content-Type-Options",
           "value": "nosniff"
         },
@@ -46,6 +54,10 @@
     {
       "source": "/(login|register|forgot-password|reset-password|status|dashboard|subjects|topics|quizzes|review|documents|settings)/(.*)",
       "headers": [
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000"
+        },
         {
           "key": "X-Content-Type-Options",
           "value": "nosniff"

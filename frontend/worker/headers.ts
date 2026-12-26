@@ -19,6 +19,8 @@ const AI_COMPANIES = [
 ];
 
 const COMMON = {
+  // For a year, a browser that has been here refuses to load the site without encryption.
+  "Strict-Transport-Security": "max-age=31536000",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
