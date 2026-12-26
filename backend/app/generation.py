@@ -5,6 +5,7 @@ Pipeline per job: backfill embeddings → retrieve top-k chunks → prompt Gemin
 (origin='ai') with their source rows → mark the job done/failed.
 """
 
+import logging
 from datetime import datetime, timezone
 
 from sqlalchemy import select
@@ -25,6 +26,8 @@ from .models import (
     Quiz,
     Topic,
 )
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_COUNT = 10
 
@@ -57,7 +60,7 @@ def run_generation_job(
             chunks = ai.retrieve_chunks(db, topic)
             if not chunks:
                 raise ai.AIConfigError(
-                    "No processed documents on this topic — upload reading material first."
+                    "This topic has no files yet. Add one first."
                 )
             allowed_ids = {c.id for c in chunks}
             context = ai.build_context(chunks)
@@ -155,8 +158,9 @@ def run_generation_job(
             # unexpected failures, where knowing the class is worth the noise.
             job.status = "failed"
             job.error = str(exc)[:1000]
-        except Exception as exc:  # network, SDK errors
+        except Exception:  # network, SDK errors
+            logger.exception("Generation job %s failed", job.id)
             job.status = "failed"
-            job.error = f"{type(exc).__name__}: {exc}"[:1000]
+            job.error = "Something went wrong while the AI was writing. Try again."
         job.finished_at = datetime.now(timezone.utc)
         db.commit()

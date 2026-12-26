@@ -1,4 +1,10 @@
+import os
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Fine on your own computer. Anywhere else it's a public key, because this file
+# is public: anyone could sign themselves in as anyone.
+DEV_SECRET = "dev-only-insecure-secret"
 
 
 class Settings(BaseSettings):
@@ -30,8 +36,8 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
     ]
 
-    # Signs JWTs — anyone holding this key can mint valid logins.
-    secret_key: str = "dev-only-insecure-secret"
+    # Signs JWTs. Anyone holding this key can mint valid logins.
+    secret_key: str = DEV_SECRET
     access_token_expire_minutes: int = 60 * 24 * 7  # 7 days
 
     # Gemini (Phase 4). Empty key = AI features cleanly disabled.
@@ -48,6 +54,10 @@ class Settings(BaseSettings):
     # Google "Continue with Google" sign-in. Empty = the feature is cleanly
     # disabled server-side (same pattern as gemini_api_key above).
     google_client_id: str = ""
+
+    # How much one account can upload in total. The files sit in the database,
+    # and Neon's free plan holds 1 GB.
+    account_storage_mb: int = 250
 
     # Where password-reset links point. The deployed frontend origin in
     # production; Vite's dev server locally.
@@ -82,4 +92,13 @@ class Settings(BaseSettings):
     webshare_proxy_password: str = ""
 
 
+def check_secret(s: Settings) -> None:
+    """Refuse to go live on the key everyone can read. Render sets RENDER=true,
+    and any other live copy has to set CORS_ORIGINS to work at all."""
+    live = os.getenv("RENDER") == "true" or os.getenv("CORS_ORIGINS")
+    if live and s.secret_key in ("", DEV_SECRET):
+        raise RuntimeError("Set SECRET_KEY to a random value first: python3 -c 'import secrets; print(secrets.token_hex(32))'")
+
+
 settings = Settings()
+check_secret(settings)

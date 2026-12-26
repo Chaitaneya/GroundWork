@@ -1,4 +1,5 @@
 import csv
+import html
 import io
 import re
 from urllib.parse import quote
@@ -96,6 +97,13 @@ def flashcards_to_anki_csv(rows: list[tuple[str, str]]) -> str:
     return buf.getvalue()
 
 
+def _anki_field(text: str) -> str:
+    """Anki draws fields as HTML. Without escaping, "if a < b" loses its end,
+    and a card written from a hostile file could make Anki load a stranger's
+    image. Newlines become <br>, or they'd collapse."""
+    return html.escape(text, quote=False).replace("\n", "<br>")
+
+
 def _safe_ascii_filename(name: str) -> str:
     cleaned = re.sub(r"[^\x20-\x7E]", "_", name).replace('"', "").strip()
     return cleaned or "flashcards"
@@ -134,10 +142,8 @@ def export_anki(topic_id: int, user: CurrentUser, db: DbSession) -> Response:
     rows = []
     for card in cards:
         chunk = first_chunk_by_card.get(card.id)
-        # <br>, not \n — Anki renders fields as HTML, so a bare newline
-        # collapses instead of showing as a line break.
-        back = f"{card.back}<br><br>— {locator(chunk)}" if chunk else card.back
-        rows.append((card.front, back))
+        back = _anki_field(card.back)
+        rows.append((_anki_field(card.front), f"{back}<br><br>{locator(chunk)}" if chunk else back))
 
     csv_text = flashcards_to_anki_csv(rows)
     ascii_name = _safe_ascii_filename(topic.name)

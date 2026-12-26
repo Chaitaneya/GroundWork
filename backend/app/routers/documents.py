@@ -1,7 +1,11 @@
+import logging
+from urllib.parse import quote
+
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response, UploadFile, status
 from sqlalchemy import func, select
 
 from .. import ai
+from ..config import settings
 from ..db import SessionLocal, get_engine
 from ..deps import CurrentUser, DbSession
 from ..ingestion import ExtractionError, ingest_file, ingest_youtube, youtube_id, youtube_title
@@ -18,6 +22,7 @@ from ..schemas import (
 from .topics import get_owned_topic
 
 router = APIRouter(prefix="/api", tags=["documents"])
+logger = logging.getLogger(__name__)
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MB
 ALLOWED_EXTENSIONS = (".pdf", ".txt", ".md")
@@ -66,7 +71,8 @@ def process_document(document_id: int, filename: str, data: bytes) -> None:
             document.error = str(exc)[:500]
         except Exception as exc:  # unexpected bug — still don't strand the doc
             document.status = "failed"
-            document.error = f"Unexpected processing error: {exc}"[:500]
+            logger.exception("Processing document %s failed", document_id)
+            document.error = "Something went wrong while we read this. Delete it and try again."
         db.commit()
 
 
@@ -105,7 +111,8 @@ def process_youtube(document_id: int, url: str) -> None:
             document.error = str(exc)[:500]
         except Exception as exc:  # unexpected bug — still don't strand the doc
             document.status = "failed"
-            document.error = f"Unexpected processing error: {exc}"[:500]
+            logger.exception("Processing document %s failed", document_id)
+            document.error = "Something went wrong while we read this. Delete it and try again."
         db.commit()
 
 
@@ -114,7 +121,9 @@ def process_youtube(document_id: int, url: str) -> None:
     response_model=DocumentOut,
     status_code=status.HTTP_201_CREATED,
 )
+@limiter.limit("30/hour")  # keyed by user, see ratelimit.py
 def add_youtube(
+    request: Request,
     topic_id: int,
     body: YouTubeRequest,
     background_tasks: BackgroundTasks,
@@ -152,7 +161,9 @@ def add_youtube(
     response_model=DocumentOut,
     status_code=status.HTTP_201_CREATED,
 )
+@limiter.limit("60/hour")  # keyed by user, see ratelimit.py
 def upload_document(
+    request: Request,
     topic_id: int,
     file: UploadFile,
     background_tasks: BackgroundTasks,
@@ -173,6 +184,20 @@ def upload_document(
         )
     if not data:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "File is empty")
+
+    # Files live in the database, and one account shouldn't be able to fill it.
+    used = db.scalar(
+        select(func.coalesce(func.sum(func.length(Document.file_data)), 0))
+        .join(Topic)
+        .join(Subject)
+        .where(Subject.user_id == user.id)
+    )
+    if used + len(data) > settings.account_storage_mb * 1024 * 1024:
+        raise HTTPException(
+            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            f"Your library holds {settings.account_storage_mb} MB of files, and this one doesn’t fit. "
+            "Delete a file you’re done with, then try again.",
+        )
 
     document = Document(
         topic_id=topic_id,
@@ -234,19 +259,24 @@ def get_document_file(document_id: int, user: CurrentUser, db: DbSession):
     if document.source_type == "youtube":
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
-            "This source is a video — it plays from YouTube, there's no stored file.",
+            "This is a YouTube video, so there’s no file to open.",
         )
     if document.file_data is None:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
-            "Original file not stored (uploaded before the viewer existed) — re-upload it.",
+            "We don’t have the original file. Upload it again to read it here.",
         )
     lower = document.original_filename.lower()
     media = "application/pdf" if lower.endswith(".pdf") else "text/plain; charset=utf-8"
     return Response(
         content=document.file_data,
         media_type=media,
-        headers={"Content-Disposition": f'inline; filename="{document.original_filename}"'},
+        # The encoded form takes any name. A plain filename="..." crashed on
+        # every name outside Latin-1, such as one in Hindi.
+        headers={
+            "Content-Disposition": f"inline; filename*=UTF-8''{quote(document.original_filename, safe='')}",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 

@@ -40,7 +40,7 @@ def get_client() -> genai.Client:
     global _client
     if not settings.gemini_api_key:
         raise AIConfigError(
-            "GEMINI_API_KEY is not set — add it to backend/.env to enable AI generation."
+            "This copy of GroundWork has no AI key yet. Add GEMINI_API_KEY to backend/.env."
         )
     if _client is None:
         _client = genai.Client(api_key=settings.gemini_api_key)
@@ -102,11 +102,9 @@ def with_fallback(call):
 
     if last is not None and (_is_model_overloaded(last) or _is_out_of_quota(last)):
         raise AIOverloadedError(
-            "Gemini is busy right now — Google returned 'model overloaded' for "
-            "the shared free tier this demo runs on. Nothing is wrong with your "
-            "material, and it usually clears within a minute, so try again "
-            "shortly. If it keeps happening, you can run GroundWork on your own "
-            "machine with your own API key: github.com/Chaitaneya/GroundWork"
+            "The free AI model we use is overloaded right now. Your files are fine. "
+            "Try again in a minute. If it keeps happening, you can run GroundWork "
+            "on your own computer with your own key: github.com/Chaitaneya/GroundWork"
         ) from last
     raise last if last is not None else RuntimeError("with_fallback made no attempt")
 

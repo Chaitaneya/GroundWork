@@ -1,3 +1,4 @@
+import hmac
 from typing import Annotated
 
 import jwt
@@ -7,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from .db import get_db
 from .models import User
-from .security import decode_access_token
+from .security import decode_access_token, password_mark
 
 # tokenUrl tells the interactive /docs page where to POST credentials,
 # which is what makes its "Authorize" button work.
@@ -29,11 +30,14 @@ def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        user_id = decode_access_token(token)
+        claims = decode_access_token(token)
     except jwt.InvalidTokenError:
         raise credentials_error
-    user = db.get(User, user_id)
+    user = db.get(User, claims.user_id)
     if user is None:
+        raise credentials_error
+    # Issued under an older password? Then it's over. See password_mark().
+    if not hmac.compare_digest(claims.password_mark, password_mark(user.password_hash)):
         raise credentials_error
     return user
 

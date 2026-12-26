@@ -1,16 +1,15 @@
 import logging
 import os
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
-from slowapi.middleware import SlowAPIMiddleware
 from sqlalchemy import text
 
 from .config import settings
 from .db import get_engine, warm_pool
-from .ratelimit import limiter
+from .ratelimit import limiter, overall_limit
 from .routers import (
     analytics,
     auth,
@@ -40,10 +39,10 @@ app = FastAPI(
     docs_url="/docs" if settings.enable_docs else None,
     redoc_url="/redoc" if settings.enable_docs else None,
     openapi_url="/openapi.json" if settings.enable_docs else None,
+    dependencies=[Depends(overall_limit)],
 )
 
 app.state.limiter = limiter
-app.add_middleware(SlowAPIMiddleware)
 
 
 @app.exception_handler(RateLimitExceeded)
@@ -51,7 +50,7 @@ def _rate_limit_exceeded(request: Request, exc: RateLimitExceeded) -> JSONRespon
     # {"detail": ...} matches every other error response in this app, so
     # the frontend's existing ApiError parsing surfaces this with no
     # special-casing.
-    return JSONResponse(status_code=429, content={"detail": f"Too many requests ({exc.detail}) — try again shortly."})
+    return JSONResponse(status_code=429, content={"detail": f"That’s over the limit of {exc.detail}. Try again later."})
 
 app.include_router(auth.router)
 app.include_router(subjects.router)
@@ -115,7 +114,10 @@ def db_check():
         }
     try:
         with get_engine().connect() as conn:
-            version, now = conn.execute(text("SELECT version(), now()")).one()
-    except Exception as exc:  # surface the real error to the UI during dev
-        return {"connected": False, "detail": str(exc)}
-    return {"connected": True, "postgres_version": version, "server_time": str(now)}
+            conn.execute(text("SELECT 1"))
+    except Exception:
+        # Anyone can call this, and the driver's message names the database
+        # host and user. That belongs in the log.
+        logging.getLogger(__name__).exception("Database check failed")
+        return {"connected": False, "detail": "The database didn’t answer."}
+    return {"connected": True}

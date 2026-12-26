@@ -22,6 +22,9 @@ TARGET_TOKENS = 650
 OVERLAP_TOKENS = 100
 MIN_CHUNK_TOKENS = 20
 
+# A long textbook has about 1,500 pages.
+MAX_PAGES = 2000
+
 # A line must appear on at least this fraction of pages to count as a
 # repeating header/footer.
 REPEAT_LINE_THRESHOLD = 0.6
@@ -57,7 +60,7 @@ def youtube_id(url: str) -> str:
         bare = url.strip()
         if re.fullmatch(r"[A-Za-z0-9_-]{11}", bare):
             return bare
-        raise ExtractionError("That doesn't look like a YouTube link.")
+        raise ExtractionError("That doesn’t look like a YouTube link.")
     return m.group(1)
 
 
@@ -117,14 +120,12 @@ def ingest_youtube(url: str) -> tuple[str, list["PreparedChunk"]]:
         # server's IP outright (see _transcript_api's docstring). Telling the
         # user "captions may be disabled" here would be actively misleading.
         raise ExtractionError(
-            "YouTube video ingestion isn't reliably available on this server right now "
-            "(YouTube is rate-limiting our hosting provider's IP, not this specific "
-            "video). Upload the reading material as a PDF or paste it as text instead."
+            "YouTube is blocking this server right now, so the video didn’t load. "
+            "The video itself is fine. Upload a PDF or a text file instead."
         ) from exc
     except Exception as exc:
         raise ExtractionError(
-            "Couldn't get a transcript for this video — it may have captions "
-            f"disabled or be region-locked. ({type(exc).__name__})"
+            "We couldn’t get the words of this video. It may have no captions, or be blocked in some countries."
         ) from exc
 
     # Each transcript snippet becomes a (start_second, text) "page"; the shared
@@ -136,11 +137,11 @@ def ingest_youtube(url: str) -> tuple[str, list["PreparedChunk"]]:
     ]
     segments = [(sec, txt) for sec, txt in segments if txt]
     if not segments:
-        raise ExtractionError("This video's transcript was empty.")
+        raise ExtractionError("This video has no words in its captions.")
 
     chunks = chunk_pages(segments)
     if not chunks:
-        raise ExtractionError("Couldn't build any study text from this transcript.")
+        raise ExtractionError("This video has too little speech to study from.")
     return vid, chunks
 
 
@@ -149,18 +150,28 @@ def extract_pdf_pages(data: bytes) -> list[tuple[int, str]]:
     try:
         reader = PdfReader(io.BytesIO(data))
     except Exception as exc:
-        raise ExtractionError(f"Could not open PDF: {exc}") from exc
+        raise ExtractionError("This file didn’t open as a PDF. It may be damaged, or have a password.") from exc
+
+    try:
+        count = len(reader.pages)
+    except Exception as exc:  # pypdf only notices a password here
+        raise ExtractionError("This file didn’t open as a PDF. It may be damaged, or have a password.") from exc
+    if count > MAX_PAGES:
+        raise ExtractionError(
+            f"This PDF has {count:,} pages, and the library takes up to {MAX_PAGES:,}. "
+            "Split it and upload the chapters you need."
+        )
 
     pages = [(i + 1, page.extract_text() or "") for i, page in enumerate(reader.pages)]
     if not pages:
-        raise ExtractionError("PDF has no pages")
+        raise ExtractionError("This PDF has no pages.")
 
     # Scanned PDFs are page images — no text layer to extract.
     total_chars = sum(len(text) for _, text in pages)
     if total_chars < 20 * len(pages):
         raise ExtractionError(
-            "Almost no text could be extracted — this looks like a scanned PDF. "
-            "Only digital PDFs (with selectable text) are supported."
+            "This PDF is a scan, so it has pictures of pages and no text to read. "
+            "Scans aren’t supported yet."
         )
     return pages
 
@@ -273,7 +284,7 @@ def ingest_file(filename: str, data: bytes) -> tuple[int, list[PreparedChunk]]:
         text = data.decode("utf-8", errors="replace")
         pages = [(1, text)]  # plain text has no pages; call it all page 1
     else:
-        raise ExtractionError("Unsupported file type — upload a .pdf, .txt, or .md file")
+        raise ExtractionError("Upload a PDF, TXT or MD file.")
 
     pages = clean_pages(pages)
     chunks = chunk_pages(pages)

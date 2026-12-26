@@ -4,15 +4,15 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 
 from ..config import settings
 from ..deps import CurrentUser, DbSession
 from ..email import send_email
 from ..models import PasswordResetToken, User
-from ..ratelimit import limiter
+from ..ratelimit import client_ip, limiter
 from ..schemas import (
     ChangePasswordRequest,
     ForgotPasswordRequest,
@@ -32,8 +32,19 @@ logger = logging.getLogger(__name__)
 RESET_TOKEN_TTL_MINUTES = 30
 
 
+def find_user(db: DbSession, email: str) -> User | None:
+    """Sam@Gmail.com and sam@gmail.com are one mailbox, so they're one account.
+    An exact match wins, for accounts made before we compared this way."""
+    return db.scalar(
+        select(User)
+        .where(func.lower(User.email) == email.strip().lower())
+        .order_by((User.email == email).desc(), User.id)
+        .limit(1)
+    )
+
+
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-@limiter.limit("3/hour")
+@limiter.limit("3/hour", key_func=client_ip)
 def register(request: Request, body: RegisterRequest, db: DbSession):
     # This 409 does tell a caller that an address is registered, unlike login
     # and forgot-password, which are deliberately vague. That's a deliberate
@@ -45,11 +56,10 @@ def register(request: Request, body: RegisterRequest, db: DbSession):
     # needs verified signup (identical response either way, and the real
     # answer sent by email), which is a feature, not a patch. Worth doing if
     # this ever stores anything sensitive.
-    exists = db.scalar(select(User).where(User.email == body.email))
-    if exists:
+    if find_user(db, body.email):
         raise HTTPException(status.HTTP_409_CONFLICT, "Email is already registered")
     user = User(
-        email=body.email,
+        email=body.email.lower(),
         password_hash=hash_password(body.password),
         display_name=body.display_name,
     )
@@ -59,26 +69,38 @@ def register(request: Request, body: RegisterRequest, db: DbSession):
 
 
 @router.post("/login", response_model=Token)
-@limiter.limit("10/minute")
+@limiter.limit("10/minute", key_func=client_ip)
 def login(request: Request, form: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession):
     # OAuth2 password form calls the field "username"; ours is the email.
-    user = db.scalar(select(User).where(User.email == form.username))
+    user = find_user(db, form.username)
     # Same error whether the email is unknown or the password is wrong —
     # never reveal which emails have accounts.
     if user is None or user.password_hash is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
     if not verify_password(form.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
-    return Token(access_token=create_access_token(user.id))
+    return Token(access_token=create_access_token(user.id, user.password_hash))
+
+
+def _google_runs_mailbox(info: dict) -> bool:
+    """Can Google vouch for the address itself?
+
+    Only for Gmail and Workspace addresses. A Google account can also be built
+    on, say, an Outlook address, and that mailbox may have a new owner by now.
+    developers.google.com/identity/gsi/web/guides/verify-google-id-token
+    """
+    return info["email"].lower().endswith("@gmail.com") or bool(info.get("hd"))
 
 
 @router.post("/google", response_model=Token)
-@limiter.limit("10/minute")
-def google_login(request: Request, body: GoogleLoginRequest, db: DbSession):
+@limiter.limit("10/minute", key_func=client_ip)
+def google_login(
+    request: Request, body: GoogleLoginRequest, background_tasks: BackgroundTasks, db: DbSession
+):
     if not settings.google_client_id:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
-            "Google sign-in isn't configured yet — use email and password.",
+            "Google sign-in isn’t set up here. Use your email and password.",
         )
     from google.auth.transport import requests as g_requests
     from google.oauth2 import id_token
@@ -91,20 +113,44 @@ def google_login(request: Request, body: GoogleLoginRequest, db: DbSession):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Google sign-in failed")
 
     email = info.get("email")
-    if not email:
+    if not email or info.get("email_verified") is not True:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Google sign-in failed")
 
-    user = db.scalar(select(User).where(User.email == email))
+    user = find_user(db, email)
     if user is None:
         user = User(
-            email=email,
+            email=email.lower(),
             password_hash=None,
             auth_provider="google",
             display_name=(info.get("name") or email.split("@")[0])[:100],
         )
         db.add(user)
         db.commit()
-    return Token(access_token=create_access_token(user.id))
+    elif user.password_hash is not None:
+        # Signing up never proves you own an address. So this password may
+        # belong to someone who typed in an address that isn't theirs, hoping
+        # its owner would turn up one day and upload files next to them.
+        # Google has now told us who the owner is. They keep the account, the
+        # old password goes, and so does every session opened with it.
+        if not _google_runs_mailbox(info):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "This address already has an account with a password. Sign in with the password.",
+            )
+        user.password_hash = None
+        user.auth_provider = "google"
+        db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == user.id))
+        db.commit()
+        background_tasks.add_task(
+            _send_or_log,
+            user.email,
+            "You now sign in to GroundWork with Google",
+            "<p>You signed in to GroundWork with Google, so we turned off the old password for this "
+            "address. From now on, use the Google button.</p>"
+            "<p>If you never made this account with a password, somebody else signed up with your address. "
+            "Look through what’s in it, or delete the account in Settings.</p>",
+        )
+    return Token(access_token=create_access_token(user.id, user.password_hash))
 
 
 @router.get("/me", response_model=UserOut)
@@ -119,16 +165,21 @@ def update_profile(body: ProfileUpdate, user: CurrentUser, db: DbSession):
     return user
 
 
-@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
-def change_password(body: ChangePasswordRequest, user: CurrentUser, db: DbSession):
+@router.post("/change-password", response_model=Token)
+@limiter.limit("10/hour")
+def change_password(request: Request, body: ChangePasswordRequest, user: CurrentUser, db: DbSession):
     if user.password_hash is None:
         raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "This account uses Google sign-in — there's no password to change."
+            status.HTTP_400_BAD_REQUEST, "You sign in with Google, so this account has no password to change."
         )
     if not verify_password(body.current_password, user.password_hash):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Current password is incorrect")
+        # 400, not 401: the token is fine, and a 401 tells the app to sign out.
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That’s not your current password.")
     user.password_hash = hash_password(body.new_password)
     db.commit()
+    # Every older token just stopped working, on every device. Hand this one a
+    # new token so the person who made the change stays signed in.
+    return Token(access_token=create_access_token(user.id, user.password_hash))
 
 
 def _send_or_log(to: str, subject: str, html: str) -> None:
@@ -147,19 +198,23 @@ def _send_or_log(to: str, subject: str, html: str) -> None:
 
 
 @router.post("/forgot-password", status_code=status.HTTP_204_NO_CONTENT)
-@limiter.limit("3/hour")
-def forgot_password(request: Request, body: ForgotPasswordRequest, db: DbSession):
-    # Same response either way — whether the email exists, and if it does,
-    # which auth method it uses, is never revealed to the caller.
-    user = db.scalar(select(User).where(User.email == body.email))
+@limiter.limit("3/hour", key_func=client_ip)
+def forgot_password(
+    request: Request, body: ForgotPasswordRequest, background_tasks: BackgroundTasks, db: DbSession
+):
+    # Same response either way: whether the address has an account, and how it
+    # signs in, is never revealed. The mail goes out after the reply, or the
+    # wait would give it away.
+    user = find_user(db, body.email)
     if user is None:
         return
     if user.password_hash is None:
-        _send_or_log(
+        background_tasks.add_task(
+            _send_or_log,
             user.email,
             "Sign in to GroundWork",
-            "<p>This account uses Google sign-in, so there's no password to reset — "
-            'use the "Continue with Google" button on the sign-in page instead.</p>',
+            "<p>You sign in to GroundWork with Google, so there’s no password to reset. "
+            "Use the Google button on the sign-in page.</p>",
         )
         return
     # Any earlier outstanding link becomes invalid the moment a new one is
@@ -174,8 +229,11 @@ def forgot_password(request: Request, body: ForgotPasswordRequest, db: DbSession
         )
     )
     db.commit()
-    reset_link = f"{settings.frontend_url}/reset-password?token={raw_token}"
-    _send_or_log(
+    # After the #, so the browser never sends it. A token in the query string
+    # would sit in the web host's request logs.
+    reset_link = f"{settings.frontend_url}/reset-password#token={raw_token}"
+    background_tasks.add_task(
+        _send_or_log,
         user.email,
         "Reset your GroundWork password",
         f"<p>Click below to choose a new password. This link expires in "
@@ -186,7 +244,7 @@ def forgot_password(request: Request, body: ForgotPasswordRequest, db: DbSession
 
 
 @router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT)
-@limiter.limit("10/hour")
+@limiter.limit("10/hour", key_func=client_ip)
 def reset_password(request: Request, body: ResetPasswordRequest, db: DbSession):
     token_hash = hashlib.sha256(body.token.encode()).hexdigest()
     row = db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash))
