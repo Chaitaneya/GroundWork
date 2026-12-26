@@ -37,10 +37,12 @@ let opened = 0;
 
 let library: Promise<typeof import("pdfjs-dist")> | null = null;
 
+/** The "legacy" build, because the normal one needs a browser from this year.
+ *  On an older phone it couldn't open any PDF at all. */
 export function loadPdfLibrary() {
   library ??= Promise.all([
-    import("pdfjs-dist"),
-    import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+    import("pdfjs-dist/legacy/build/pdf.mjs"),
+    import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
   ]).then(([pdfjs, worker]) => {
     pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
     return pdfjs;
