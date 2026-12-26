@@ -6,7 +6,7 @@ import { articleFor } from "./guides";
 import { PAGES } from "./pages";
 import Site from "./Site";
 
-export { TOOL_HEADERS } from "../../worker/headers";
+export { CONNECT_POLICY, TOOL_HEADERS } from "../../worker/headers";
 
 export const pages = PAGES.map((info) => ({
   path: info.path,

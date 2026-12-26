@@ -17,6 +17,9 @@
   "ai": { "binding": "AI", "remote": true },
   "durable_objects": { "bindings": [{ "name": "QUOTA", "class_name": "FreeQuota" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FreeQuota"] }],
+  // Daily totals: "14 decks on Sunday". Wrangler makes this small table by itself on
+  // the first deploy. "npm run stats" shows it.
+  "d1_databases": [{ "binding": "STATS", "database_name": "groundwork-stats" }],
   // Errors get logged, visits don't: a log line per visit would hold the visitor's
   // network address, and the privacy page says we don't keep that.
   "observability": { "enabled": true, "logs": { "invocation_logs": false } }

@@ -36,8 +36,10 @@ export const TOOL_HEADERS: Record<string, string> = {
   "Content-Security-Policy": csp({
     "default-src": "'none'",
     // pdf.js decodes some images with WebAssembly. Speculation rules only name
-    // pages to load early; they can't run code.
-    "script-src": "'self' 'wasm-unsafe-eval' 'inline-speculation-rules'",
+    // pages to load early; they can't run code. The last one is Cloudflare's visit
+    // counter. Cloudflare serves the whole site already, so it's nobody new, and
+    // it can only report back to our own address.
+    "script-src": "'self' 'wasm-unsafe-eval' 'inline-speculation-rules' https://static.cloudflareinsights.com",
     "worker-src": "'self'",
     "style-src": "'self' 'unsafe-inline'",
     "font-src": "'self' data:",
@@ -49,6 +51,10 @@ export const TOOL_HEADERS: Record<string, string> = {
     "frame-ancestors": "'none'",
   }),
 };
+
+/** /connect has a sign-in code in its address for a moment, so nothing from
+ *  outside runs there. The browser applies both this policy and the one above. */
+export const CONNECT_POLICY = "script-src 'self'";
 
 /** The study app also talks to its own backend, Google sign-in and YouTube.
  *  The build narrows "https:" to the one backend it was built for, with a

@@ -11,7 +11,8 @@
     "test": "vitest run",
     "dev:worker": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
-    "announce": "node scripts/announce.mjs"
+    "announce": "node scripts/announce.mjs",
+    "stats": "node scripts/stats.mjs"
   },
   "dependencies": {
     "@fontsource-variable/literata": "^6.0.0",

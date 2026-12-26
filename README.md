@@ -74,7 +74,7 @@ Your browser                                   Outside
 6. Click a page link, see the marked line
 ```
 
-React 19, TypeScript, Tailwind and pdf.js, with one small Cloudflare Worker for the free questions. No database.
+React 19, TypeScript, Tailwind and pdf.js, with one small Cloudflare Worker for the free questions. It stores no questions and no files, only daily totals. `npm run stats` shows them.
 
 - [decisions.md](decisions.md) explains each big choice: what we picked, why, and what it cost.
 - [frontend/src/tool](frontend/src/tool) is the tool. Start with `lib/pdf.ts`, `lib/search.ts` and `lib/citations.ts`.

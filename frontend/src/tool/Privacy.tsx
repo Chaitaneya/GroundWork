@@ -21,11 +21,15 @@ export default function Privacy() {
       <h2>Your sign-in</h2>
       <p>The key from OpenRouter, or the one you paste, stays in your browser. It goes only to the AI company it belongs to. “Sign out” deletes it.</p>
       <h2>What we count</h2>
+      <p>To share the free questions fairly, we count how many each network uses in a day. We scramble the network address with a secret that changes every day, and delete old counts.</p>
       <p>
-        To share the free questions fairly, we count how many each network uses in a day. We scramble the network address with a secret that changes every day, and delete old counts. Cloudflare hosts the site under its own <A href="https://www.cloudflare.com/privacypolicy/">privacy policy</A>.
+        To see if GroundWork is any use, we keep daily totals, such as “14 quizzes”. <A href="https://www.cloudflare.com/web-analytics/">Cloudflare Web Analytics</A> also counts visits: which page, from which country and website, and on what kind of device. It sets no cookies.
+      </p>
+      <p>
+        These numbers don’t say who you are, what you asked or what your PDF is called. Cloudflare hosts the site under its own <A href="https://www.cloudflare.com/privacypolicy/">privacy policy</A>.
       </p>
       <h2>Cookies and accounts</h2>
-      <p>The PDF tool sets no cookies, shows no ads and runs no trackers. If you make a study library account, we store your email and the files you save there, and delete them when you delete the account.</p>
+      <p>The PDF tool sets no cookies, shows no ads and doesn’t follow you to other sites. If you make a study library account, we store your email and the files you save there, and delete them when you delete the account.</p>
     </>
   );
 }

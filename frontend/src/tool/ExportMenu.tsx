@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon } from "../components/icons";
+import { count } from "./lib/count";
 import { cardsAsText, type Card } from "./lib/study";
 
 /** Take the cards along, to Anki or to Quizlet. */
@@ -39,11 +40,13 @@ export default function ExportMenu({ cards, pdfName }: { cards: Card[]; pdfName:
     a.href = url;
     a.download = `${pdfName.replace(/\.pdf$/i, "")}.apkg`;
     a.click();
+    count("anki");
     setTimeout(() => URL.revokeObjectURL(url), 60_000); // an iPhone asks first, and you may take a while
     return "Saved";
   }
   async function quizlet() {
     await navigator.clipboard.writeText(cardsAsText(cards));
+    count("quizlet");
     return "Copied";
   }
 

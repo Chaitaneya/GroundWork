@@ -1,8 +1,9 @@
-// The only server code the open tool needs. It does three things:
+// The only server code the open tool needs. It does four things:
 //   1. POST /api/ask   a free question, summary, deck or quiz, written by Gemma on
 //      Cloudflare or by Groq
-//   2. /login, /dashboard, ...   the page shell of the study app
-//   3. anything else   a real 404
+//   2. POST /api/count adds one to a daily total, such as "a quiz was made"
+//   3. /login, /dashboard, ...   the page shell of the study app
+//   4. anything else   a real 404
 // Pages, scripts and the PDF reader are static files and never reach this code.
 
 import { FREE_LIMITS } from "../src/tool/lib/limits";
@@ -11,6 +12,7 @@ import { firstToAnswer, Refusal, type Model } from "./answer";
 import { APP_HEADERS, LIBRARY } from "./headers";
 import { readRequest } from "./question";
 import type { FreeQuota } from "./quota";
+import { addOne, isCounted } from "./totals";
 
 export { FreeQuota } from "./quota";
 
@@ -23,6 +25,8 @@ export interface Env {
   GROQ_API_KEY?: string;
   /** Tests point this at a fake Groq. */
   GROQ_URL?: string;
+  /** A small table for the daily totals. */
+  STATS?: D1Database;
 }
 
 const MAX_BODY = 60_000; // characters
@@ -140,10 +144,22 @@ async function ask(request: Request, env: Env): Promise<Response> {
   return new Response(readable, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store" } });
 }
 
+async function count(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  if (request.method !== "POST") return fail("bad_request", 405);
+  // Browsers name the page they're on, and only ours may count.
+  if (request.headers.get("origin") !== new URL(request.url).origin) return fail("bad_request", 403);
+  const word = Number(request.headers.get("content-length")) > 20 ? "" : await request.text();
+  if (!isCounted(word)) return fail("bad_request", 400);
+  // Nobody has to wait for this, or notice when it fails.
+  if (env.STATS) ctx.waitUntil(addOne(env.STATS, word).catch((err) => console.warn("not counted:", String(err))));
+  return new Response(null, { status: 204 });
+}
+
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === "/api/ask") return ask(request, env);
+    if (pathname === "/api/count") return count(request, env, ctx);
     if (pathname.startsWith("/api/")) return fail("not_found", 404);
 
     const isApp = STUDY_APP.test(pathname);

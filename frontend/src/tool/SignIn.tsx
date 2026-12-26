@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useBackdrop } from "../components/backdrop";
 import { XIcon } from "../components/icons";
+import { count } from "./lib/count";
 import { forgetConnection, isRemembered, saveConnection } from "./lib/keys";
 import { connectOpenRouter } from "./lib/openrouter";
 import { connectTo, detectProvider, freeLeftToday, listModels, providerById, providers, type Connection, type Model, type ProviderId } from "./lib/providers";
@@ -68,6 +69,7 @@ export default function SignIn({ open, onClose, connection, onChange, reason }: 
     setChosen("");
     setByKey(false);
     onChange(next);
+    count("signin");
     onClose();
   }
 

@@ -130,15 +130,15 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 **Where it runs:** since 27 December 2026 the site lives at [groundworkpdf.app](https://groundworkpdf.app). It started on a free Cloudflare address, which still works, and we tell search engines to skip that one. `npm run deploy` in `frontend/` builds the site and puts it live. The settings for our own copy stay out of Git, or other people's copies would call our server.
 
-**No log of visits:** Cloudflare can keep a line for each visit, with the visitor's network address. We turned that off, because the privacy page says we don't keep it. Errors still get logged.
+**No log of visits:** Cloudflare can keep a line for each visit, with the visitor's network address. We turned that off. Errors still get logged. Decision 35 says what we count instead.
 
 **Cost:** each Worker request gets 10 milliseconds of computing time. Waiting for the AI doesn't count, so that's enough for passing an answer along. It isn't enough for reading PDFs on the server.
 
 ### 10. Neon stays
 
-**Decision:** the library keeps its Neon Postgres database. The open tool uses no database.
+**Decision:** the library keeps its Neon Postgres database. The open tool doesn't use it.
 
-**Why:** the tool has nothing to save. The library depends on Postgres and its pgvector extension, and Neon's free plan has no time limit. Cloudflare's D1 is SQLite with no pgvector, so moving would mean rewriting working code for no gain.
+**Why:** the tool has nothing to save about anyone. The library depends on Postgres and its pgvector extension, and Neon's free plan has no time limit. Cloudflare's D1 is SQLite with no pgvector, so moving would mean rewriting working code for no gain.
 
 **When to look again:** if the library passes 1 GB of stored data, the free limit. The first fix would be moving uploaded files out of Postgres into file storage.
 
@@ -457,6 +457,25 @@ We wanted a Chinese model at first, because those are cheap to run. GLM was too 
 **What to remember:** it runs out on 26 December 2027. Move it to Cloudflare before then, for the lower price.
 
 **Cost:** changing the address later would cost us the reputation it has built up with Google.
+
+### 35. We count, but we don't watch
+
+**Decision:** two sets of numbers. Cloudflare Web Analytics counts visits. Our own Worker keeps daily totals of what people do: PDFs opened, answers, summaries, decks, quizzes, errors, sign-ins and exports.
+
+**Why:** without numbers we can't tell whether anyone uses the chat, or whether it fails for them. Web Analytics only sees pages. The totals show the rest.
+
+**What we don't keep:** questions, answers, file names, or anything that links two actions to one person. The browser sends one word, such as "cards", and the table holds a day, that word and a number.
+
+**Details that matter:**
+- We read Cloudflare's script before letting it in. It touches no page text, titles, cookies or saved data, and it reports to our own address.
+- It doesn't run on the sign-in return page or in the library, where the address can hold something private.
+- Test copies don't count.
+
+**Cost:** one script on the page that isn't ours. Cloudflare serves the whole site already, so we trust nobody new. Ad blockers stop it, so real visits are higher than the number.
+
+**Where to look:** Web Analytics in Cloudflare, and `npm run stats` in `frontend/`.
+
+**Code:** `frontend/worker/totals.ts` and `frontend/src/tool/lib/count.ts`
 
 ---
 

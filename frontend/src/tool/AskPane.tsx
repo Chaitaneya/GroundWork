@@ -7,6 +7,7 @@ import { fitToText, putKeyboardAway } from "./field";
 import Waiting from "./Waiting";
 import { ask as askOnKey, shortName, steppedIn, type Wait } from "./lib/ask";
 import { backUp, parseAnswer, type QuoteChecker, type Source } from "./lib/citations";
+import { count } from "./lib/count";
 import { askFree, FreeUnavailable, spendFree, USED_UP } from "./lib/free";
 import { FREE_BUDGET, FREE_LIMITS } from "./lib/limits";
 import { askMessages } from "./lib/prompt";
@@ -89,6 +90,7 @@ export default function AskPane({ active, foot, index, silent, checker, connecti
     if (!typed || busy) return;
     if (!connection && freeLeft <= 0) {
       setDraft(typed);
+      count("limit");
       onNeedKey(USED_UP);
       return;
     }
@@ -146,6 +148,7 @@ export default function AskPane({ active, foot, index, silent, checker, connecti
       const seen = new Set(sent.map((p) => p.page));
       const done = backUp(answer, checker, index.pages.filter((p) => seen.has(p.page)));
       patch({ ...done, state: "done" });
+      count("ask");
       const sources = parseAnswer(done.answer, checker).flatMap((s) => (s.type === "source" && s.source.found ? [s.source] : []));
       onEvidence(sources);
       if (!shown && sources[0]) onArrive(sources[0]);
@@ -158,10 +161,12 @@ export default function AskPane({ active, foot, index, silent, checker, connecti
         setDraft(typed);
         onAbout(passage ?? null);
         onFreeUsed();
+        count("limit");
         if (err instanceof AiError) onKeyEnded(err.message);
         else onNeedKey(err.message);
       } else {
         patch({ state: "failed", error: (err as Error).message });
+        count("failed");
       }
     }
   }

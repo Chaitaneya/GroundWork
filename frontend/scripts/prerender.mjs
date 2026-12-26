@@ -7,7 +7,7 @@
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { pages, TOOL_HEADERS } from "../node_modules/.tmp/render/render.js";
+import { CONNECT_POLICY, pages, TOOL_HEADERS } from "../node_modules/.tmp/render/render.js";
 import { env, indexNowKey, site } from "./site.mjs";
 
 const dist = join(import.meta.dirname, "../dist");
@@ -121,5 +121,5 @@ if (site) {
 // should only know the real one.
 const hidden = site.endsWith(".workers.dev") ? "" : "\nhttps://:version.:subdomain.workers.dev/*\n  X-Robots-Tag: noindex\n";
 const rules = Object.entries(TOOL_HEADERS).map(([k, v]) => `  ${k}: ${v}`).join("\n");
-write("_headers", `/*\n${rules}\n\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/pdfjs/*\n  Cache-Control: public, max-age=604800\n${hidden}`);
+write("_headers", `/*\n${rules}\n\n/connect\n  Content-Security-Policy: ${CONNECT_POLICY}\n\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/pdfjs/*\n  Cache-Control: public, max-age=604800\n${hidden}`);
 console.log(`Wrote ${pages.length} pages: ${pages.map((p) => p.path).join(" ")}`);

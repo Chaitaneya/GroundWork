@@ -8,6 +8,7 @@ import Quiz from "./Quiz";
 import Waiting from "./Waiting";
 import { ask, type Wait } from "./lib/ask";
 import { backUp, parseAnswer, type QuoteChecker, type Source } from "./lib/citations";
+import { count as countOne } from "./lib/count";
 import { askFree, FreeUnavailable, spendFree, USED_UP } from "./lib/free";
 import { FREE_BUDGET, FREE_LIMITS } from "./lib/limits";
 import type { StudyKind } from "./lib/prompt";
@@ -75,7 +76,10 @@ export default function StudyPane({ kind, index, silent, checker, pdfName, conne
   const hasResult = Boolean(summary || cards.length || quiz.length);
 
   async function make() {
-    if (!connection && freeLeft <= 0) return onNeedKey(USED_UP);
+    if (!connection && freeLeft <= 0) {
+      countOne("limit");
+      return onNeedKey(USED_UP);
+    }
     if (tooMany) return onNeedKey(`More than ${FREE_LIMITS.items} at once needs a sign-in. It’s free.`);
     setError("");
     setSummary("");
@@ -112,10 +116,14 @@ export default function StudyPane({ kind, index, silent, checker, pdfName, conne
       if (kind === "cards") onEvidence((await makeCards(count, job, setCards)).map((c) => c.source));
       if (kind === "quiz") await makeQuiz(count, job, setQuiz);
       if (!connection) spendFree();
+      countOne(kind);
     } catch (err) {
-      if (err instanceof AiError && err.kind === "key") onKeyEnded(err.message);
-      else if (err instanceof FreeUnavailable) onNeedKey(err.message);
-      else if ((err as Error).name !== "AbortError") setError((err as Error).message);
+      if ((err as Error).name === "AbortError") return; // you pressed Stop
+      const needsKey = err instanceof FreeUnavailable || (err instanceof AiError && err.kind === "key");
+      countOne(needsKey ? "limit" : "failed");
+      if (err instanceof FreeUnavailable) onNeedKey(err.message);
+      else if (needsKey) onKeyEnded((err as Error).message);
+      else setError((err as Error).message);
     } finally {
       setProgress(null);
       onFreeUsed();

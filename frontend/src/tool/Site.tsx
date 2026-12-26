@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { Logo } from "../brand";
 import { ArrowLeftIcon, UploadIcon } from "../components/icons";
 import DropLayer from "./DropLayer";
+import { count } from "./lib/count";
 import { loadConnection } from "./lib/keys";
 import { loadPdfLibrary, openPdf, type OpenPdf } from "./lib/pdf";
 import { providerById, type Connection } from "./lib/providers";
@@ -72,6 +73,7 @@ export default function Site({ info, article }: { info: PageInfo; article?: Reac
           return { pdf, Workspace };
         });
       });
+      count(file.name === SAMPLE ? "sample" : "pdf");
       if (!history.state?.pdf) history.pushState({ pdf: true }, "");
       scrollTo(0, 0);
     } catch (err) {

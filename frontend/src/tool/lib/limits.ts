@@ -25,3 +25,20 @@ export const FREE_LIMITS = {
 };
 /** What the browser aims for, in tokens, so the Worker never has to refuse. */
 export const FREE_BUDGET = { ask: 3000, cards: 3000, quiz: 3000, summary: 8000 };
+
+/** What we keep daily totals of. The browser sends one of these words and nothing
+ *  else: no name, no question, no file. */
+export const COUNTED = [
+  "pdf", // someone opened a PDF of their own
+  "sample", // or the sample
+  "ask", // an answer arrived, on a free question or on their own key
+  "summary",
+  "cards",
+  "quiz",
+  "failed", // it ended in an error message
+  "limit", // they had to sign in, because the free ones were gone or a key had ended
+  "signin",
+  "anki",
+  "quizlet",
+] as const;
+export type Counted = (typeof COUNTED)[number];
