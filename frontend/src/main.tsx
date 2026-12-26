@@ -23,9 +23,12 @@ const show = (ui: ReactNode) => {
   else createRoot(root).render(app);
 };
 
-if (page) {
+if (page?.tab) {
   document.title = page.title;
   show(<Site info={page} />);
+} else if (page) {
+  // A page you read. Its text is in the HTML already, so this can take a moment.
+  void import("./tool/guides").then(({ articleFor }) => show(<Site info={page} article={articleFor(page.path)} />));
 } else if (path === "/connect") {
   show(<ConnectPage />);
 } else {

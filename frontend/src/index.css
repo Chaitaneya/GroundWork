@@ -385,6 +385,70 @@
     background: color-mix(in srgb, var(--color-bad) 11%, transparent);
   }
 
+  /* ---------- pages you read: the guides and the privacy page ---------- */
+  .article {
+    @apply mt-10 text-body;
+  }
+  .article > * + * {
+    margin-top: 1rem;
+  }
+  .article h2 {
+    @apply font-semibold;
+    margin-top: 2.5rem;
+    font-size: 1.3125rem;
+    line-height: 1.25;
+    letter-spacing: -0.022em;
+  }
+  .article > h2:first-child {
+    margin-top: 0;
+  }
+  .article h2 + * {
+    margin-top: 0.625rem;
+  }
+  .article :is(ol, ul) {
+    padding-left: 1.375rem;
+  }
+  .article ol {
+    list-style: decimal;
+  }
+  .article li + li {
+    margin-top: 0.5rem;
+  }
+  .article .small {
+    @apply text-note text-quiet;
+  }
+  .article .table {
+    overflow-x: auto;
+  }
+  .article table {
+    @apply w-full border-collapse text-left text-ui leading-snug max-sm:text-[0.875rem];
+  }
+  .article :is(th, td) {
+    @apply border-b border-line py-3 pr-4 align-top;
+    text-wrap: pretty;
+  }
+  .article :is(th, td):last-child {
+    padding-right: 0;
+  }
+  .article thead th {
+    @apply py-2 text-note font-medium text-quiet;
+  }
+  .article tbody th {
+    @apply font-semibold text-ink;
+    min-width: 6.5rem;
+  }
+  /* The two sides of a flashcard in Anki. */
+  .article .anki {
+    @apply mt-4 grid gap-3 sm:grid-cols-2;
+  }
+  .article .anki > div {
+    @apply flex min-h-44 flex-col items-center justify-center rounded-box bg-sheet p-6 text-center text-ink;
+    box-shadow: var(--shadow-sheet);
+  }
+  .article .anki figcaption {
+    @apply text-note text-quiet sm:col-span-2;
+  }
+
   /* Notes you read. Documents are in the serif. */
   .note {
     @apply font-doc text-[1.0625rem] leading-[1.7] text-ink;

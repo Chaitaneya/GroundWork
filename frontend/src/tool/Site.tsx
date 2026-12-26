@@ -1,14 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType, type MouseEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Logo } from "../brand";
-import { UploadIcon } from "../components/icons";
+import { ArrowLeftIcon, UploadIcon } from "../components/icons";
 import DropLayer from "./DropLayer";
 import { loadConnection } from "./lib/keys";
 import { loadPdfLibrary, openPdf, type OpenPdf } from "./lib/pdf";
 import { providerById, type Connection } from "./lib/providers";
 import { device } from "./lib/store";
 import { PAGES, type PageInfo } from "./pages";
-import Privacy from "./Privacy";
 import { Progress, type ReadingState } from "./Progress";
 import Sign from "./Sign";
 import { PageTabs } from "./Tabs";
@@ -39,8 +38,10 @@ const SAMPLE = "How bread rises.pdf";
 
 /** The site is one screen. Your PDF goes in, and the screen turns into the tool.
  *  An open PDF is one step in the browser's history, so Back leads to the start
- *  page, on a phone as well. The PDF and its answers wait there. */
-export default function Site({ info }: { info: PageInfo }) {
+ *  page, on a phone as well. The PDF and its answers wait there.
+ *
+ *  A page with an `article` is one you read. Guides have the same sheet on top. */
+export default function Site({ info, article }: { info: PageInfo; article?: ReactNode }) {
   const [page, setPage] = useState(info);
   const [open, setOpen] = useState<{ pdf: OpenPdf; Workspace: ComponentType<WorkspaceProps> } | null>(null);
   const [away, setAway] = useState(false); // on the start page while a PDF waits
@@ -227,7 +228,68 @@ export default function Site({ info }: { info: PageInfo }) {
   }
 
   const waiting = reading !== null || over;
-  const signs = !waiting && !open;
+  const signs = !waiting && !open && !article;
+
+  // The paper that takes your PDF.
+  const sheet = (
+    <label htmlFor="pdf-file" className="pile" data-over={over || undefined} onPointerEnter={warmUp}>
+      <span className="paper" />
+      <span className="paper" />
+      <span className={`paper text-ink ${signs ? "max-lg:pt-9 short:pt-0" : ""}`} style={{ viewTransitionName: "first-page" }}>
+        {reading ? (
+          <Progress reading={reading} />
+        ) : over ? (
+          <span className="text-title font-bold">Let go to open it</span>
+        ) : (
+          <>
+            <span className="btn btn-primary btn-lg">
+              <UploadIcon className="-ml-0.5 h-5 w-5" />
+              Choose a PDF
+            </span>
+            {error ? (
+              <span role="alert" className="max-w-sm text-ui text-bad">
+                {error}
+              </span>
+            ) : (
+              <span className="text-ui text-quiet pointer-coarse:hidden">or drop it here</span>
+            )}
+          </>
+        )}
+      </span>
+    </label>
+  );
+  const under = open ? (
+    <p className="mt-[clamp(1.375rem,3svh,1.75rem)] flex max-w-full items-baseline justify-center gap-1.5 text-ui text-quiet">
+      <span className="shrink-0">Still open:</span>
+      <button type="button" onClick={resume} className="link truncate">
+        {open.pdf.name}
+      </button>
+    </p>
+  ) : (
+    <p className="mt-[clamp(1.375rem,3svh,1.75rem)] text-center text-ui text-quiet">
+      No PDF with you?{" "}
+      <a
+        href="/sample.pdf"
+        className="link"
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey) return;
+          e.preventDefault();
+          void openSample();
+        }}
+      >
+        Try a sample
+      </a>
+    </p>
+  );
+
+  const paper = page.mode && (
+    <>
+      {picker}
+      <div className="mt-9 flex h-44">{sheet}</div>
+      {under}
+    </>
+  );
+
   return (
     <>
       {workspace}
@@ -246,87 +308,52 @@ export default function Site({ info }: { info: PageInfo }) {
               {connection && <span className="h-2 w-2 rounded-full bg-good" aria-hidden="true" />}
               {connection ? providerById(connection.provider).name.replace(/ \(.*/, "") : "Sign in"}
             </button>
-            {page.mode && !connection && signs && <Sign to="signin" />}
+            {!connection && signs && <Sign to="signin" />}
           </div>
         </header>
 
-        {page.mode ? (
+        {article ? (
+          <main className="mx-auto w-full max-w-[42rem] flex-1 px-5 pt-7 pb-16 sm:pt-12">
+            {page.checked && (
+              <a href="/guides" className="mb-2 -ml-2 inline-flex h-9 items-center gap-1 rounded-lg px-2 text-ui font-medium text-quiet hover:text-ink">
+                <ArrowLeftIcon className="h-4 w-4" />
+                Guides
+              </a>
+            )}
+            <h1 className="headline">{page.heading}</h1>
+            <p className="mt-3 text-lead text-quiet">{page.line}</p>
+            {!page.paperLast && paper}
+            <article className="article">{article}</article>
+            {page.paperLast && paper}
+          </main>
+        ) : (
           <main className="flex flex-1 flex-col items-center justify-center px-5 pt-[clamp(1.75rem,4.6svh,3.5rem)] pb-3 text-center short:pt-1">
             <div key={page.path} className={page === info ? undefined : "rise"}>
               <h1 className="headline">{page.heading}</h1>
               <p className="mt-3 text-lead text-balance text-quiet short:mt-1">{page.line}</p>
             </div>
             <div className="relative mt-[clamp(1.375rem,3.6svh,2.125rem)] w-full max-w-[25rem] short:mt-3">
-              <PageTabs mode={page.mode} onPick={pick} />
+              <PageTabs mode={page.mode!} onPick={pick} />
               {signs && <Sign to="tools" />}
             </div>
             {picker}
             {/* The paper takes the height that is left, so the page fits without scrolling. */}
             <div className="mt-12 flex max-h-[21.5rem] min-h-40 w-full flex-1 justify-center lg:mt-[clamp(1.625rem,4.2svh,2.75rem)] short:mt-5 short:min-h-28">
               <div className="relative flex w-full max-w-[35rem]">
-                <label htmlFor="pdf-file" className="pile" data-over={over || undefined} onPointerEnter={warmUp}>
-                  <span className="paper" />
-                  <span className="paper" />
-                  <span className={`paper text-ink ${signs ? "max-lg:pt-9 short:pt-0" : ""}`} style={{ viewTransitionName: "first-page" }}>
-                    {reading ? (
-                      <Progress reading={reading} />
-                    ) : over ? (
-                      <span className="text-title font-bold">Let go to open it</span>
-                    ) : (
-                      <>
-                        <span className="btn btn-primary btn-lg">
-                          <UploadIcon className="-ml-0.5 h-5 w-5" />
-                          Choose a PDF
-                        </span>
-                        {error ? (
-                          <span role="alert" className="max-w-sm text-ui text-bad">
-                            {error}
-                          </span>
-                        ) : (
-                          <span className="text-ui text-quiet pointer-coarse:hidden">or drop it here</span>
-                        )}
-                      </>
-                    )}
-                  </span>
-                </label>
+                {sheet}
                 {signs && <Sign to="drop" />}
               </div>
             </div>
-            {open ? (
-              <p className="mt-[clamp(1.375rem,3svh,1.75rem)] flex max-w-full items-baseline gap-1.5 text-ui text-quiet">
-                <span className="shrink-0">Still open:</span>
-                <button type="button" onClick={resume} className="link truncate">
-                  {open.pdf.name}
-                </button>
-              </p>
-            ) : (
-              <p className="mt-[clamp(1.375rem,3svh,1.75rem)] text-ui text-quiet">
-                No PDF with you?{" "}
-                <a
-                  href="/sample.pdf"
-                  className="link"
-                  onClick={(e) => {
-                    if (e.metaKey || e.ctrlKey) return;
-                    e.preventDefault();
-                    void openSample();
-                  }}
-                >
-                  Try a sample
-                </a>
-              </p>
-            )}
-          </main>
-        ) : (
-          <main className="mx-auto w-full max-w-[40rem] flex-1 px-5 pt-8 pb-16 sm:pt-14">
-            <h1 className="headline">{page.heading}</h1>
-            <p className="mt-3 text-lead text-quiet">{page.line}</p>
-            <Privacy />
+            {under}
           </main>
         )}
 
         <footer className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 px-5 pt-3 pb-4 text-center text-note text-quiet sm:justify-between sm:px-6">
           <p>Your file stays on your device. The AI reads its text.</p>
           <nav aria-label="More" className="flex gap-5 font-medium">
+            <a href="/guides" className="hover:text-ink">
+              Guides
+            </a>
             <a href="/privacy" className="hover:text-ink">
               Privacy
             </a>

@@ -1,7 +1,6 @@
 import type { CSSProperties, MouseEvent } from "react";
-import { PAGES, type Mode, type PageInfo } from "./pages";
+import { TOOLS, type Mode, type PageInfo } from "./pages";
 
-const TOOLS = PAGES.filter((p): p is PageInfo & { mode: Mode; tab: string } => p.mode !== undefined);
 export const MODES = TOOLS.map((t) => t.mode);
 const at = (mode: Mode) => MODES.indexOf(mode);
 
