@@ -193,7 +193,7 @@ const tidy = (answer: string) => answer.replace(BARE, "").replace(PAGELESS, "$1"
 const MARKER = /\[\[\s*(?:p(?:age|\.)?\s*)?(\d+)\s*\|([\s\S]*?)\]\]/gi;
 
 /** A sentence that needs the words in the brackets, like "At low light, [[p5|light
- *  is the limit]]". You'd see "At low light, p. 5", so print the words as well.
+ *  is the limit]]". You'd see "At low light, Page 5", so print the words as well.
  *  Knows English connecting words, and commas and colons in any language. */
 const LEANS = /(?:[,:，：、]|\b(?:which|that|meaning|because|and|or|but|is|are|was|were|the|a|an|of|as|if|when|while|says?|states?))\s*$/i;
 const leans = (before: string) => LEANS.test(before) && /[\p{L}\p{N}]/u.test(before.replace(LEANS, ""));

@@ -17,7 +17,7 @@ export function youtubeId(url: string | null): string | null {
  *  stored number is a start-second, not a page — same column, different
  *  meaning, disambiguated by source_type. */
 export function locatorLabel(sourceType: string, n: number): string {
-  if (sourceType !== "youtube") return `p. ${n}`;
+  if (sourceType !== "youtube") return `Page ${n}`;
   const hours = Math.floor(n / 3600);
   const minutes = Math.floor((n % 3600) / 60);
   const seconds = n % 60;

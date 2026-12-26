@@ -97,7 +97,7 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 **Decision:** two free questions a day on us, then OpenRouter in one click, then a pasted key.
 
-**Why:** Smallpdf lets people chat with a PDF with no key at all. If we asked for one first, we'd lose most visitors before they saw an answer. We also have no budget, so the free questions run on free plans. Decision 26 explains which AI answers them.
+**Why:** Smallpdf lets people chat with a PDF with no key at all. If we asked for one first, we'd lose most visitors before they saw an answer. We also have no budget, so the free questions run on free plans. Decision 27 explains which AI answers them.
 
 **Cost:** all visitors share our free limit, and we cap it at 240 questions a day. A popular post will use that up in a few hours, and visitors then have to sign in.
 
@@ -257,7 +257,17 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 **Code:** `frontend/src/tool/SignIn.tsx`
 
-### 20. Motion you can grab
+### 20. Back never loses your work
+
+**Decision:** an open PDF is one step in the browser's history. The arrow in the corner, the browser's Back and a swipe on a phone all lead to the start page. The PDF, its answers and its cards wait there under "Still open". Pulling down doesn't reload the page while a PDF is open.
+
+**Why:** a phone had no way out of an open PDF, and a swipe back left the site and dropped everything in it. We store nothing on a server, so we couldn't bring it back.
+
+**Cost:** your browser keeps one PDF in memory while you're on the start page. A new PDF replaces it, and closing the tab still forgets it all.
+
+**Code:** `frontend/src/tool/Site.tsx`
+
+### 21. Motion you can grab
 
 **Decision:** cards and the phone panel move on springs, in about 100 lines of our own code. We removed the animation library.
 
@@ -265,7 +275,7 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 **Code:** `frontend/src/tool/lib/spring.ts`
 
-### 21. What we tried and dropped
+### 22. What we tried and dropped
 
 | What it was | Why it went |
 |---|---|
@@ -281,7 +291,7 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 We reviewed all the new code, and then the library's server. The review found nothing serious in the new code. In the older library code we closed these. Each fix has a test, and the ones for the first three fail on the old version.
 
-### 22. A made-up address no longer dodges the limits
+### 23. A made-up address no longer dodges the limits
 
 **The hole:** our server believed the address in a header the visitor can write. A new fake address on each request meant unlimited password guesses. The limits also counted web addresses instead of actions, so `/topics/1` and `/topics/01` each had their own.
 
@@ -289,7 +299,7 @@ We reviewed all the new code, and then the library's server. The review found no
 
 **Code:** `backend/app/ratelimit.py`
 
-### 23. Nobody can wait for you inside your account
+### 24. Nobody can wait for you inside your account
 
 **The hole:** we don't check that you own the email you sign up with. Someone could register yours and wait. When you arrived through Google, you'd land in their account, and they still had the password.
 
@@ -299,7 +309,7 @@ We reviewed all the new code, and then the library's server. The review found no
 
 **Code:** `backend/app/routers/auth.py` and `security.py`
 
-### 24. Uploads have limits
+### 25. Uploads have limits
 
 **Decision:** 250 MB per account, 60 files an hour and 2,000 pages per PDF.
 
@@ -307,7 +317,7 @@ We reviewed all the new code, and then the library's server. The review found no
 
 **Code:** `account_storage_mb` in `backend/app/config.py`
 
-### 25. Notes load nothing from outside
+### 26. Notes load nothing from outside
 
 **The hole:** a hostile PDF could make the AI write an image into a note, with your text inside the image's address. Opening the note would have sent it off.
 
@@ -319,7 +329,7 @@ We reviewed all the new code, and then the library's server. The review found no
 
 ## December 2026: the AI behind the answers
 
-### 26. Gemma answers, and Groq steps in
+### 27. Gemma answers, and Groq steps in
 
 **Decision:** a free question goes to Gemma 4 26B, Google's open model, on Cloudflare's AI service. The Worker moves on if Gemma doesn't start within 3 seconds, sends a blank answer or has used up its day. Next in line are Qwen 3.8 and OpenAI's two gpt-oss models, all on Groq, and then Gemma once more. Without a Groq key, it goes straight to that second try.
 
@@ -342,7 +352,7 @@ We wanted a Chinese model at first, because those are cheap to run. GLM was too 
 
 **Code:** `frontend/worker/answer.ts` picks the model. `modelsFor` in `frontend/worker/index.ts` lists them in order.
 
-### 27. On your own key, another free model steps in
+### 28. On your own key, another free model steps in
 
 **Decision:** if your model is full or goes silent, the tool asks the next free one and tells you who answered. If all of them are at their limit for the minute, it counts down and asks again by itself. If you've used up your day, it says so and tells you when to come back. On OpenRouter you also see how many free requests you have left today.
 
@@ -360,7 +370,7 @@ We wanted a Chinese model at first, because those are cheap to run. GLM was too 
 
 ## What testing changed
 
-We used the whole tool with a small local model (qwen2 7B). It makes more mistakes than the ones we'll use, which made it a good test. Some rows come from the test in decision 26.
+We used the whole tool with a small local model (qwen2 7B). It makes more mistakes than the ones we'll use, which made it a good test. Some rows come from the test in decision 27.
 
 | We saw | We changed |
 |---|---|
@@ -381,6 +391,12 @@ We used the whole tool with a small local model (qwen2 7B). It makes more mistak
 | An answer that ran out of room stopped in the middle of a list | A note says it got too long |
 | The library's question box cut off its own text, because it was measured behind a closed tab | A closed box stays one line high until it opens |
 | On phones, the buttons under a flashcard sat below the edge of the screen | Cards and quizzes open the panel all the way |
+| In a browser more than a year old, no PDF opened. The PDF reader's normal build needs newer ones | We use its build for older browsers |
+| On pages stored sideways, the yellow mark landed next to the words | Marks follow the direction of the text |
+| A phone scan with "Scanned by CamScanner" on each page passed for text | Stamps don't count, and the tool tells you how many pages it can't read |
+| Pulling down on an iPhone reloaded the page, and the PDF was gone | That gesture is off while a PDF is open |
+| Held sideways, a phone showed the answers and no PDF | It shows them next to each other |
+| OpenRouter's safety filter uses the same code as a bad key, so a refused question signed you out | You stay signed in unless the key is the problem |
 
 ---
 
@@ -397,7 +413,7 @@ We used the whole tool with a small local model (qwen2 7B). It makes more mistak
 
 ## Known problems
 
-1. **We haven't tried a real Groq or OpenRouter key yet.** Gemma is tested for real. The Groq models ran on Cloudflare's copies, and the hand-over to Groq ran against a stand-in. We tested switching models with the companies' own error messages, copied from their docs, but not on their servers. The OpenRouter sign-in runs from start to finish against a stand-in that follows their docs. Nobody has done it with a real account yet, or imported a card file into Anki.
+1. **We haven't tried a real Groq key yet.** Gemma is tested for real. The Groq models ran on Cloudflare's copies, and the hand-over to Groq ran against a stand-in. We tested switching models with the companies' own error messages, copied from their docs, but not on their servers. The OpenRouter sign-in works with a real account. Nobody has imported a card file into Anki yet.
 2. **Scans don't work.** They need text recognition.
 3. **The library doesn't confirm email addresses.** Sign-up can tell a stranger that an address has an account, so we limit it to 3 tries an hour. If somebody registers your Outlook address first, you need a reset email to get in.
 4. **Reset emails don't leave Render.** Its free plan blocks outgoing mail. The fix is an email service with an API, and a domain of our own.

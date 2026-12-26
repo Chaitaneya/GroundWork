@@ -183,7 +183,7 @@ export default function StudyPane({ kind, index, silent, checker, pdfName, conne
         <article>
           <h2 className="mb-3 text-heading font-semibold">Summary</h2>
           <AnswerText raw={summary} checker={checker} onJump={onJump} current={current} />
-          {!progress && <Copy text={() => parseAnswer(summary, checker).map((s) => (s.type === "text" ? s.text : s.source.found ? ` (p. ${s.source.page})` : "")).join("").replace(/ +/g, " ")} />}
+          {!progress && <Copy text={() => parseAnswer(summary, checker).map((s) => (s.type === "text" ? s.text : s.source.found ? ` (page ${s.source.page})` : "")).join("").replace(/ +/g, " ")} />}
         </article>
       )}
       {cards.length > 0 && (

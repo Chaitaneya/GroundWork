@@ -303,7 +303,7 @@ const hasSource = (answer: string, checker: QuoteChecker) => parseAnswer(answer,
 /** The answer with page numbers in brackets, ready to paste into notes. */
 function asPlainText(turn: Turn, checker: QuoteChecker): string {
   const answer = parseAnswer(turn.answer, checker)
-    .map((s) => (s.type === "text" ? s.text : !s.source.found ? " (not in the PDF)" : ` (p. ${s.source.page}${s.source.exact ? "" : ", close match"})`))
+    .map((s) => (s.type === "text" ? s.text : !s.source.found ? " (not in the PDF)" : ` (page ${s.source.page}${s.source.exact ? "" : ", close match"})`))
     .join("")
     .replace(/ +/g, " ")
     .replace(/\*\*/g, "");
