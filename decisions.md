@@ -95,7 +95,7 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 ### 7. Three ways to pay for the AI
 
-**Decision:** two free questions a day on us, then OpenRouter in one click, then a pasted key.
+**Decision:** two free questions a day on us, then OpenRouter in one click, then a pasted key. A summary, a deck or a quiz counts as one question.
 
 **Why:** Smallpdf lets people chat with a PDF with no key at all. If we asked for one first, we'd lose most visitors before they saw an answer. We also have no budget, so the free questions run on free plans. Decision 27 explains which AI answers them.
 
@@ -111,7 +111,7 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 **How it limits people:** 2 questions per browser, 10 per network, 240 in total each day. A college shares one network, which is why that number is higher. We scramble the address with a random secret that lasts one day. Once we delete the secret, we can't work out who asked.
 
-**How it stops abuse:** the browser sends a question and page text, never a prompt. The Worker writes the prompt and limits the length, which makes it a poor free chatbot for anyone looking for one.
+**How it stops abuse:** the browser sends page text and a question, or the word "summary", "cards" or "quiz". It never sends a prompt. The Worker writes the prompt and limits the length, which makes it a poor free chatbot for anyone looking for one.
 
 **Code:** `frontend/worker/`
 
@@ -183,7 +183,7 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 **Why:** if you search for "PDF to flashcards", you should land on flashcards. The tabs switch between the four without loading anything, and the Back button works.
 
-**Cost:** each page has about 80 words. An earlier version had a guide under each tool and a page about free AI keys. Google had more to read there, and we gave that up to keep the page clear.
+**Cost:** each page has about 80 words, which gives Google little to read. The words live on pages of their own instead. Decision 32 explains those.
 
 **The risk:** Google's spam policy forbids near-copies of a page made to catch searches. Ours differ by the tool they open, and the text around it is short. If Google treats them as copies, we keep the first page and take the other three out of the sitemap.
 
@@ -201,7 +201,7 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 **Why:** you come with a PDF and something you want to know. The version before this one also had a demo, diagrams, written guides and eight links in the footer. You had to look for the tool among the explanations.
 
-**How it stays short:** a test fails if the page passes 90 words, has more than three signs or more than two links in the footer.
+**How it stays short:** a test fails if the page passes 90 words, has more than three signs or more than three links in the footer.
 
 **Code:** `frontend/src/tool/Site.tsx` and `pages.test.tsx`
 
@@ -283,7 +283,7 @@ There are two apps in this repo. The **open tool** is the public page above. The
 | Headlines as wide as the window | They looked like a poster |
 | Headlines in a book typeface | With the handwriting, that made three styles of letters on one screen |
 | An eight-second demo and three pop-up tips | The page needed explaining because it held too much. We took things off it |
-| Guides, a page about the library and a page about free AI keys | You don't need to read them to start. The text is still in Git |
+| Guides under each tool, and a page about the library | You don't need to read them to start. Short guides came back later, on their own pages |
 
 ---
 
@@ -368,6 +368,80 @@ We wanted a Chinese model at first, because those are cheap to run. GLM was too 
 
 ---
 
+## December 2026: being found
+
+### 29. The first two are free, whatever you make
+
+**Decision:** a visitor can make a summary, a deck or a quiz without signing in, inside the same two free questions a day.
+
+**Why:** we looked at what Google suggests when you type "PDF to flashcards", "PDF to quiz" or "PDF summarizer". "Free", "no sign up" and "without login" come up for all of them. Only questions worked that way, so a visitor from such a search met a sign-in box.
+
+**The limits:** a free set holds 10 cards or questions. A free summary reads about 11 full pages and says where it stopped.
+
+**Cost:** a quiz writes more than an answer does, so Cloudflare's daily allowance covers about 110 quizzes or 150 long questions.
+
+**Code:** `frontend/worker/question.ts` and `freeMessages` in `frontend/src/tool/lib/prompt.ts`
+
+### 30. Cards come from the whole PDF
+
+**Decision:** for 10 cards the AI gets five pages, spread over the PDF. From each stretch we take the page with the most text.
+
+**Why:** Gemma writes about two cards per page and stops when it has enough. We gave it 11 pages and got 10 cards, all from the first five. Telling it to cover each page didn't help. Handing it fewer pages did.
+
+**What else it fixed:** 10 cards used to take 3 requests and 40 cards took 10. Now it's 1 and 4, so a free plan of 50 requests a day goes further.
+
+**Cost:** a good fact on a page we skip never becomes a card. If you care about a chapter, set the page range to it.
+
+**Code:** `pagesFor` in `frontend/src/tool/lib/study.ts`
+
+### 31. A real Anki file, written by hand
+
+**Decision:** "Export" gives you an `.apkg` file. We build it in the browser, in about 300 lines of our own code.
+
+**Why:** you double-click that file and the cards are in Anki. The old export was a text file you had to set up in a dialog. An `.apkg` is a zip with a SQLite database inside, and a full SQLite for the browser is a 600 KB download. We only write a few rows, once.
+
+**What's on a card:** the question, the answer, the words from the PDF and the page. If a card looks wrong, you can check it without opening the PDF.
+
+**How we know it works:** the tests open the file with the real SQLite. We also imported it into Anki 2.1.66, 23.10, 24.11 and 26.11. The same deck twice adds nothing. Text from a PDF can't give Anki orders, because we escape HTML, LaTeX and sound tags.
+
+**Code:** `anki.ts`, `sqlite.ts` and `zip.ts` in `frontend/src/tool/lib/`
+
+### 32. Guides on their own pages
+
+**Decision:** five short guides: PDF to Anki, NotebookLM cards to Anki, PDF to Quizlet, GroundWork next to ChatPDF, and using your own AI key. One link in the footer leads to them.
+
+**Why:** we can't beat Adobe or Smallpdf at "chat with PDF" with a new address. These searches are smaller, and we have something to say that the pages on top don't:
+
+| Search | What we add |
+|---|---|
+| PDF to Anki | A deck without an account. The five rivals we checked want one, or don't make a deck file |
+| NotebookLM flashcards to Anki | NotebookLM has its own download, so you don't need the extensions that fill the results |
+| PDF to Quizlet | The four steps, for free |
+| ChatPDF alternative | Both sides from their own pages, and when ChatPDF fits better |
+| Chat with PDF using your own API key | It works in the browser, with nothing to install or buy |
+
+**The rules:** one search, one page. A test fails over 420 words. Facts about other tools come from their own site, with the date on the page.
+
+**Cost:** those facts get old. Someone has to check them every few months and change the date in `pages.ts`.
+
+**Code:** `frontend/src/tool/guides.tsx`
+
+### 33. What search engines get
+
+**Decision:** titles use the words people type. Each tool has its own picture for shared links. Behind the page, the build lists the same facts in the form search engines read.
+
+**Details that matter:**
+- `SITE_URL` switches all of it on. Without it, a copy of the project stays quiet.
+- `npm run announce` tells Bing and Yandex about new pages within hours. DuckDuckGo and ChatGPT's search lean on Bing.
+- OpenRouter lists the apps that use it, with a link. We name ourselves in each request from the real site.
+- `www` leads to the plain address, so search engines see one site.
+
+**What it can't do:** none of this puts a new site first. Links from places people trust do, and those take months.
+
+**Code:** `frontend/scripts/prerender.mjs` and `announce.mjs`
+
+---
+
 ## What testing changed
 
 We used the whole tool with a small local model (qwen2 7B). It makes more mistakes than the ones we'll use, which made it a good test. Some rows come from the test in decision 27.
@@ -413,7 +487,7 @@ We used the whole tool with a small local model (qwen2 7B). It makes more mistak
 
 ## Known problems
 
-1. **We haven't tried a real Groq key yet.** Gemma is tested for real. The Groq models ran on Cloudflare's copies, and the hand-over to Groq ran against a stand-in. We tested switching models with the companies' own error messages, copied from their docs, but not on their servers. The OpenRouter sign-in works with a real account. Nobody has imported a card file into Anki yet.
+1. **We haven't tried a real Groq key yet.** Gemma is tested for real. The Groq models ran on Cloudflare's copies, and the hand-over to Groq ran against a stand-in. We tested switching models with the companies' own error messages, copied from their docs, but not on their servers. The OpenRouter sign-in works with a real account.
 2. **Scans don't work.** They need text recognition.
 3. **The library doesn't confirm email addresses.** Sign-up can tell a stranger that an address has an account, so we limit it to 3 tries an hour. If somebody registers your Outlook address first, you need a reset email to get in.
 4. **Reset emails don't leave Render.** Its free plan blocks outgoing mail. The fix is an email service with an API, and a domain of our own.
