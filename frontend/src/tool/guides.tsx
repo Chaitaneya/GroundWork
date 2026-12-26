@@ -10,6 +10,7 @@ const Out = ({ href, children }: { href: string; children: ReactNode }) => (
     {children}
   </a>
 );
+const out = (text: string, href: string) => <Out href={href}>{text}</Out>;
 const Go = ({ to, children }: { to: string; children: ReactNode }) => (
   <a href={to} className="link">
     {children}
@@ -97,11 +98,11 @@ const TEXTS: Record<string, ReactNode> = {
         rows={[
           ["Tool", "Account", "What’s free", "Anki file"],
           ["GroundWork", "No", "2 decks of 10 cards a day. With a free OpenRouter sign-in, 50 requests a day", "Yes"],
-          [<Out href="https://studycardsai.com/tools/pdf-to-anki-converter">StudyCards AI</Out>, "Yes", "One deck", "Yes"],
-          [<Out href="https://scholarly.so/tools/pdf-to-anki-cards">Scholarly</Out>, "Yes", "One deck from up to 32 pages", "Yes, once"],
-          [<Out href="https://flashcards.world/pdf-to-flashcards/">Flashcards World</Out>, "Yes", "3 decks of 10 cards a day", "Not mentioned"],
-          [<Out href="https://panquiz.com/en/tools/pdf-to-flashcards/">PanQuiz</Out>, "No", "10 cards from up to 5 pages", "No"],
-          [<Out href="https://otio.ai/tools/pdf-to-flashcards">Otio</Out>, "Not for the first file", "One PDF of up to 100 pages", "No, text to copy"],
+          [out("StudyCards AI", "https://studycardsai.com/tools/pdf-to-anki-converter"), "Yes", "One deck", "Yes"],
+          [out("Scholarly", "https://scholarly.so/tools/pdf-to-anki-cards"), "Yes", "One deck from up to 32 pages", "Yes, once"],
+          [out("Flashcards World", "https://flashcards.world/pdf-to-flashcards/"), "Yes", "3 decks of 10 cards a day", "Not mentioned"],
+          [out("PanQuiz", "https://panquiz.com/en/tools/pdf-to-flashcards/"), "No", "10 cards from up to 5 pages", "No"],
+          [out("Otio", "https://otio.ai/tools/pdf-to-flashcards"), "Not for the first file", "One PDF of up to 100 pages", "No, text to copy"],
         ]}
       />
       <p className="small">From each tool’s own page, {checkedOn("/pdf-to-anki")}. Limits change, so look before you plan around them.</p>
@@ -176,7 +177,7 @@ const TEXTS: Record<string, ReactNode> = {
           ["Flashcards", "Yes, with an Anki file", "Yes"],
           ["Several files in one chat", "No", "Yes, with an account"],
           ["Word and PowerPoint", "No", "Yes"],
-          ["Code", <Out href="https://github.com/Chaitaneya/GroundWork">On GitHub</Out>, "Not public"],
+          ["Code", out("On GitHub", "https://github.com/Chaitaneya/GroundWork"), "Not public"],
         ]}
       />
       <h2>When ChatPDF fits better</h2>
@@ -204,9 +205,9 @@ const TEXTS: Record<string, ReactNode> = {
         label="AI companies whose keys work"
         rows={[
           ["Company", "Free plan", "Good for"],
-          [<Out href="https://openrouter.ai/keys">OpenRouter</Out>, "50 requests a day on its free models", "Long PDFs, flashcards, quizzes"],
-          [<Out href="https://console.groq.com/docs/rate-limits">Groq</Out>, "100 requests a day and 8,000 tokens a minute for each model", "Fast answers to single questions"],
-          [<Out href="https://ai.google.dev/gemini-api/docs/rate-limits">Google Gemini</Out>, "Yes. AI Studio shows your limit", "Long PDFs"],
+          [out("OpenRouter", "https://openrouter.ai/keys"), "50 requests a day on its free models", "Long PDFs, flashcards, quizzes"],
+          [out("Groq", "https://console.groq.com/docs/rate-limits"), "100 requests a day and 8,000 tokens a minute for each model", "Fast answers to single questions"],
+          [out("Google Gemini", "https://ai.google.dev/gemini-api/docs/rate-limits"), "Yes. AI Studio shows your limit", "Long PDFs"],
           ["OpenAI, DeepSeek, xAI", "No, you pay for what you use", "Their own models"],
         ]}
       />
