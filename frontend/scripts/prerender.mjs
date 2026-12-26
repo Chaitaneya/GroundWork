@@ -11,7 +11,8 @@ import { loadEnv } from "vite";
 import { pages, TOOL_HEADERS } from "../node_modules/.tmp/render/render.js";
 
 const dist = join(import.meta.dirname, "../dist");
-const site = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
+const env = loadEnv("production", join(import.meta.dirname, ".."), ["VITE_", "SITE_"]);
+const site = (env.SITE_URL ?? "").replace(/\/+$/, "");
 const template = readFileSync(join(dist, "index.html"), "utf8");
 const HEAD = "<!--page-head-->";
 const BODY = "<!--page-body-->";
@@ -84,7 +85,7 @@ for (const page of pages) {
 // Empty shells for pages that only make sense with JavaScript running.
 const shell = (title, more = "") => fill(`<title>${title}</title>\n    <meta name="robots" content="noindex" />${more}`, "");
 // The library may talk to its own backend and Google sign-in, and nobody else.
-const api = loadEnv("production", join(import.meta.dirname, ".."), "VITE_").VITE_API_URL || "http://127.0.0.1:8000";
+const api = env.VITE_API_URL || "http://127.0.0.1:8000";
 const policy = `connect-src 'self' ${new URL(api).origin} https://accounts.google.com/gsi/`;
 write("app.html", shell("GroundWork library", `\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`));
 write("connect.html", shell("Sign in with OpenRouter | GroundWork"));
@@ -97,6 +98,9 @@ if (site) {
   console.warn("SITE_URL is not set: no canonical links and no sitemap. Set it for the live build.");
 }
 
+// Cloudflare also serves the site on its own workers.dev address. Search engines
+// should only know the real one.
+const hidden = site.endsWith(".workers.dev") ? "" : "\nhttps://:version.:subdomain.workers.dev/*\n  X-Robots-Tag: noindex\n";
 const rules = Object.entries(TOOL_HEADERS).map(([k, v]) => `  ${k}: ${v}`).join("\n");
-write("_headers", `/*\n${rules}\n\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/pdfjs/*\n  Cache-Control: public, max-age=604800\n`);
+write("_headers", `/*\n${rules}\n\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/pdfjs/*\n  Cache-Control: public, max-age=604800\n${hidden}`);
 console.log(`Wrote ${pages.length} pages: ${pages.map((p) => p.path).join(" ")}`);
