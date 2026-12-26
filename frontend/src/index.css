@@ -424,7 +424,7 @@
     @apply w-full border-collapse text-left text-ui leading-snug max-sm:text-[0.875rem];
   }
   .article :is(th, td) {
-    @apply border-b border-line py-3 pr-4 align-top;
+    @apply border-b border-line py-3 pr-4 align-top max-sm:pr-2.5;
     text-wrap: pretty;
   }
   .article :is(th, td):last-child {
@@ -434,8 +434,7 @@
     @apply py-2 text-note font-medium text-quiet;
   }
   .article tbody th {
-    @apply font-semibold text-ink;
-    min-width: 6.5rem;
+    @apply font-semibold text-ink sm:min-w-26;
   }
   /* The two sides of a flashcard in Anki. */
   .article .anki {

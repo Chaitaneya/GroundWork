@@ -3,6 +3,8 @@
   "name": "groundwork",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
+  // The free address stays on next to your own domain. The build hides it from search engines.
+  "workers_dev": true,
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

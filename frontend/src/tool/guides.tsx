@@ -100,7 +100,7 @@ const TEXTS: Record<string, ReactNode> = {
           ["GroundWork", "No", "2 decks of 10 cards a day. With a free OpenRouter sign-in, 50 requests a day", "Yes"],
           [out("StudyCards AI", "https://studycardsai.com/tools/pdf-to-anki-converter"), "Yes", "One deck", "Yes"],
           [out("Scholarly", "https://scholarly.so/tools/pdf-to-anki-cards"), "Yes", "One deck from up to 32 pages", "Yes, once"],
-          [out("Flashcards World", "https://flashcards.world/pdf-to-flashcards/"), "Yes", "3 decks of 10 cards a day", "Not mentioned"],
+          [out("Flashcards World", "https://flashcards.world/pdf-to-flashcards/"), "Yes", "3 decks of 10 cards a day", "Not stated"],
           [out("PanQuiz", "https://panquiz.com/en/tools/pdf-to-flashcards/"), "No", "10 cards from up to 5 pages", "No"],
           [out("Otio", "https://otio.ai/tools/pdf-to-flashcards"), "Not for the first file", "One PDF of up to 100 pages", "No, text to copy"],
         ]}
@@ -173,7 +173,7 @@ const TEXTS: Record<string, ReactNode> = {
           ["Account", "Not needed", "Not needed to start"],
           ["Your file", "Your browser opens it. The AI gets the text it needs", "Uploaded and stored encrypted. You can delete it"],
           ["Checking an answer", "The line is marked in your PDF, and code checks that the words are there", "Citations that link to the PDF"],
-          ["Your own AI key", "Yes", "Not mentioned"],
+          ["Your own AI key", "Yes", "Not stated"],
           ["Flashcards", "Yes, with an Anki file", "Yes"],
           ["Several files in one chat", "No", "Yes, with an account"],
           ["Word and PowerPoint", "No", "Yes"],
