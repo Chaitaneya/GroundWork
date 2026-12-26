@@ -87,7 +87,7 @@ const shell = (title, more = "") => fill(`<title>${title}</title>\n    <meta nam
 const api = loadEnv("production", join(import.meta.dirname, ".."), "VITE_").VITE_API_URL || "http://127.0.0.1:8000";
 const policy = `connect-src 'self' ${new URL(api).origin} https://accounts.google.com/gsi/`;
 write("app.html", shell("GroundWork library", `\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`));
-write("connect.html", shell("Connect OpenRouter | GroundWork"));
+write("connect.html", shell("Sign in with OpenRouter | GroundWork"));
 
 write("robots.txt", `User-agent: *\nAllow: /\nDisallow: /api/\n${site ? `\nSitemap: ${site}/sitemap.xml\n` : ""}`);
 if (site) {

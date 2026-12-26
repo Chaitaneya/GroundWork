@@ -1,4 +1,4 @@
-// "Connect OpenRouter": the visitor signs in there, clicks approve, and a key
+// "Continue with OpenRouter": the visitor signs in there, clicks approve, and a key
 // comes back. No copying. This is OAuth with PKCE, which OpenRouter requires.
 //
 // It runs in a popup so the PDF stays open in the main tab. The popup hands
@@ -57,7 +57,7 @@ export async function finishConnect(search: string): Promise<void> {
     const params = new URLSearchParams(search);
     const code = params.get("code");
     const pending = JSON.parse(localStorage.getItem(PENDING) ?? "null") as { verifier: string; state: string } | null;
-    if (!code) throw new Error("OpenRouter didn’t approve the connection.");
+    if (!code) throw new Error("The sign-in didn’t finish. Try again when you’re ready.");
     if (!pending || params.get("state") !== pending.state) {
       throw new Error("This sign-in link is old or came from another tab. Start again from GroundWork.");
     }
