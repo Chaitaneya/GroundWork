@@ -8,16 +8,18 @@
 // backend is up and healthy. Whether it happens at all depends on which
 // family the browser picks, so the bug comes and goes. Pinning IPv4 makes it
 // deterministic. Override with VITE_API_URL for anything non-local.
+import { device } from "./tool/lib/store";
+
 const API_BASE = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
 
 const TOKEN_KEY = "groundwork_token";
 
-let token: string | null = localStorage.getItem(TOKEN_KEY);
+let token: string | null = device.getItem(TOKEN_KEY);
 
 export function setToken(next: string | null) {
   token = next;
-  if (next) localStorage.setItem(TOKEN_KEY, next);
-  else localStorage.removeItem(TOKEN_KEY);
+  if (next) device.setItem(TOKEN_KEY, next);
+  else device.removeItem(TOKEN_KEY);
 }
 
 export function hasToken(): boolean {
@@ -43,7 +45,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   // A 401 while we sent a token means the token is over. (A 401 without one is
   // a wrong password on /login.)
   if (res.status === 401 && sent) {
-    const saved = localStorage.getItem(TOKEN_KEY);
+    const saved = device.getItem(TOKEN_KEY);
     if (saved && saved !== sent) {
       // Another tab signed in again or changed the password. Use its token.
       token = saved;

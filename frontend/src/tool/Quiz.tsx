@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { CheckIcon, XIcon } from "../components/icons";
 import { SourceChip } from "./AnswerText";
+import { BESIDE } from "./lib/layout";
 import type { Source } from "./lib/citations";
 import type { QuizQuestion } from "./lib/study";
 
@@ -10,13 +11,22 @@ interface Props {
   onJump: (s: Source) => void;
   /** More questions are on their way. */
   growing?: boolean;
+  /** You moved on to the next question. */
+  onNext?: () => void;
 }
 
 /** One question at a time. After each answer you see the line that settles it. */
-export default function Quiz({ questions, title, onJump, growing }: Props) {
+export default function Quiz({ questions, title, onJump, growing, onNext }: Props) {
   const [set, setSet] = useState<number[] | null>(null); // null means all of them
   const [at, setAt] = useState(0);
   const [picks, setPicks] = useState<Record<number, number>>({});
+
+  const box = useRef<HTMLDivElement>(null);
+  function next() {
+    setAt(at + 1);
+    onNext?.();
+    requestAnimationFrame(() => box.current?.scrollIntoView({ block: "start" }));
+  }
 
   const order = set ?? questions.map((_, i) => i);
   const id = order[at];
@@ -33,7 +43,7 @@ export default function Quiz({ questions, title, onJump, growing }: Props) {
     if (id in picks) return;
     setPicks({ ...picks, [id]: option });
     // Beside the document there's room to show the line right away.
-    if (matchMedia("(min-width: 1024px)").matches) onJump(questions[id].source);
+    if (matchMedia(BESIDE).matches) onJump(questions[id].source);
   }
 
   const bar = (
@@ -94,6 +104,7 @@ export default function Quiz({ questions, title, onJump, growing }: Props) {
   const done = picked !== undefined;
   return (
     <div
+      ref={box}
       onKeyDown={(e) => {
         const n = Number(e.key);
         if (n >= 1 && n <= q.options.length) pick(n - 1);
@@ -125,11 +136,11 @@ export default function Quiz({ questions, title, onJump, growing }: Props) {
           })}
         </div>
         {done && (
-          <div className="rise mt-5 flex items-center justify-between gap-3" role="status">
+          <div className="rise mt-5 flex items-center justify-between gap-3" role="status" data-keep>
             <p className="text-ui">
               <strong className="font-semibold text-ink">{picked === q.correct ? "Right." : "Not this time."}</strong> Here’s the line: <SourceChip source={q.source} onJump={onJump} />
             </p>
-            <button type="button" autoFocus onClick={() => setAt(at + 1)} className="btn btn-primary">
+            <button type="button" autoFocus onClick={next} className="btn btn-primary">
               {at + 1 < order.length || growing ? "Next" : "Finish"}
             </button>
           </div>

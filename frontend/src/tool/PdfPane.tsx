@@ -255,7 +255,7 @@ export default function PdfPane({ pdf, target, evidence, onJump, onAskAbout, onT
       </div>
 
       {ticks.length > 0 && pdf.pages.length > 1 && (
-        <div className="absolute inset-y-4 right-3 w-3 max-lg:hidden" aria-hidden="true">
+        <div className="absolute inset-y-4 right-3 w-3 over:hidden" aria-hidden="true">
           {ticks.map(({ source, at }, i) => (
             <button
               key={i}
@@ -270,10 +270,10 @@ export default function PdfPane({ pdf, target, evidence, onJump, onAskAbout, onT
         </div>
       )}
 
-      <p className="material absolute top-3 right-4 z-10 rounded-lg px-2.5 py-1 text-note font-semibold text-ink lg:hidden" aria-hidden="true">
+      <p className="material absolute top-3 right-4 z-10 rounded-lg px-2.5 py-1 text-note font-semibold text-ink beside:hidden short:block" aria-hidden="true">
         {current} <span className="font-medium text-quiet">of {pdf.pages.length}</span>
       </p>
-      <div className="material absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 items-center rounded-xl p-1 text-ui font-medium text-ink max-lg:hidden">
+      <div className="material absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 items-center rounded-xl p-1 text-ui font-medium whitespace-nowrap text-ink over:hidden short:hidden">
         <button type="button" onClick={() => step(-1)} disabled={zoom <= 0.5} className="btn-icon !h-9 !w-9" aria-label="Zoom out">
           <MinusIcon />
         </button>

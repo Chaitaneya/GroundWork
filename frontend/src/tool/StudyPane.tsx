@@ -29,13 +29,15 @@ interface Props {
   connection: Connection | null;
   current: Source | null;
   onStart: () => void;
+  /** The next card or question came up. */
+  onNext: () => void;
   onNeedKey: (reason?: string) => void;
   onKeyEnded: (reason: string) => void;
   onJump: (s: Source) => void;
   onEvidence: (s: Source[]) => void;
 }
 
-export default function StudyPane({ kind, index, silent, checker, pdfName, connection, current, onStart, onNeedKey, onKeyEnded, onJump, onEvidence }: Props) {
+export default function StudyPane({ kind, index, silent, checker, pdfName, connection, current, onStart, onNext, onNeedKey, onKeyEnded, onJump, onEvidence }: Props) {
   const last = index.pages.length;
   const [from, setFrom] = useState("1");
   const [to, setTo] = useState(String(last));
@@ -165,7 +167,7 @@ export default function StudyPane({ kind, index, silent, checker, pdfName, conne
   );
 
   return (
-    <div className="px-5 pt-3 pb-8 lg:pt-4">
+    <div className="px-5 pt-3 pb-8 beside:pt-4">
       {!hasResult && !progress && (
         <div className="rise mb-4">
           <h2 className="text-heading font-semibold">{WORDS[kind].title}</h2>
@@ -190,6 +192,7 @@ export default function StudyPane({ kind, index, silent, checker, pdfName, conne
           cards={cards}
           title="Flashcards"
           onJump={onJump}
+          onNext={onNext}
           actions={
             <button type="button" onClick={download} className="btn btn-sm btn-quiet">
               Export to Anki
@@ -197,7 +200,7 @@ export default function StudyPane({ kind, index, silent, checker, pdfName, conne
           }
         />
       )}
-      {quiz.length > 0 && <Quiz key={run} questions={quiz} title="Quiz" onJump={onJump} growing={progress !== null} />}
+      {quiz.length > 0 && <Quiz key={run} questions={quiz} title="Quiz" onJump={onJump} onNext={onNext} growing={progress !== null} />}
 
       {waiting && <div className={hasResult ? "mt-7" : ""}>{waiting}</div>}
       {!progress && <div className={hasResult ? "mt-9 border-t border-line pt-6" : ""}>{controls}</div>}

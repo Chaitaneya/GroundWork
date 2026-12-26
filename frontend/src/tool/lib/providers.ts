@@ -204,6 +204,16 @@ export function explain(provider: Provider, status: number, raw: string, headers
   if (status === 402 || /insufficient.(quota|balance|credits)|have any credits|openrouter_key_limit/i.test(raw)) {
     return new AiError("credit", `This ${name} account has no credit left.`);
   }
+  // A 403 often has nothing to do with the key: a safety filter, or a country
+  // the company doesn't serve. The key stays.
+  if (status === 403 && !/api.?key|permission/i.test(detail)) {
+    return new AiError(
+      "other",
+      /flagged|moderation/i.test(raw)
+        ? "The AI’s safety filter turned this text down. Ask in another way, or pick another model."
+        : `${name} refused this request.${detail ? ` It said: ${detail.slice(0, 200)}` : ""}`,
+    );
+  }
   if (status === 401 || status === 403 || /\b(valid|invalid|incorrect) api key|api key (not valid|expired)/i.test(detail)) {
     // A sign-in with OpenRouter lasts 30 days.
     return new AiError("key", provider.id === "openrouter" ? "Your OpenRouter sign-in has ended. Sign in again." : `${name} didn’t accept this key. Check it or make a new one.`);

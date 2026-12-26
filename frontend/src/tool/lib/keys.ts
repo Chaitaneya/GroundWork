@@ -2,11 +2,12 @@
 // By default it goes when the tab closes. "Remember" keeps it on the device.
 
 import type { Connection } from "./providers";
+import { device, tab } from "./store";
 
 const NAME = "groundwork_ai_key";
 
 export function loadConnection(): Connection | null {
-  for (const store of [sessionStorage, localStorage]) {
+  for (const store of [tab, device]) {
     try {
       const saved = JSON.parse(store.getItem(NAME) ?? "null") as Connection | null;
       if (saved?.provider && saved.model) return saved;
@@ -18,17 +19,17 @@ export function loadConnection(): Connection | null {
 }
 
 export function isRemembered(): boolean {
-  return localStorage.getItem(NAME) !== null;
+  return device.getItem(NAME) !== null;
 }
 
 export function saveConnection(conn: Connection, remember: boolean) {
   const value = JSON.stringify(conn);
-  sessionStorage.setItem(NAME, value);
-  if (remember) localStorage.setItem(NAME, value);
-  else localStorage.removeItem(NAME);
+  tab.setItem(NAME, value);
+  if (remember) device.setItem(NAME, value);
+  else device.removeItem(NAME);
 }
 
 export function forgetConnection() {
-  sessionStorage.removeItem(NAME);
-  localStorage.removeItem(NAME);
+  tab.removeItem(NAME);
+  device.removeItem(NAME);
 }

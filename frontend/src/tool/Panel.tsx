@@ -1,4 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref } from "react";
+import { BESIDE } from "./lib/layout";
 import { nearest, project, SpeedTracker, Spring, TOSS, within } from "./lib/spring";
 
 export type Stop = "peek" | "half" | "full";
@@ -7,6 +8,7 @@ export interface PanelHandle {
   show: (stop: Stop) => void;
   /** Brings a lowered panel back to where it was. */
   raise: () => void;
+  at: () => Stop;
   /** Where the panel's top edge will rest, or null when it sits beside the page. */
   edge: () => number | null;
 }
@@ -21,7 +23,6 @@ interface Props {
   children: ReactNode;
 }
 
-const PHONE = "(max-width: 1023.9px)";
 const SLOP = 6; // how far a finger moves before a tap turns into a drag
 const FLICK = 220; // px a second. Slower than this, you're placing it, not flicking it
 
@@ -37,7 +38,7 @@ export default function Panel({ ref, label, under = "PDF", tabs, foot, children 
     const panel = box.current!;
     const grip = head.current!;
     const footer = base.current!;
-    const phone = matchMedia(PHONE);
+    const wide = matchMedia(BESIDE);
     let stop: Stop = "peek";
     let before: Stop = "half"; // where it was before it went down
 
@@ -56,13 +57,13 @@ export default function Panel({ ref, label, under = "PDF", tabs, foot, children 
       if (stop !== "peek") before = stop;
       stop = next;
       panel.dataset.stop = next;
-      if (!phone.matches) return;
+      if (wide.matches) return;
       spring.to(stops()[next], { velocity, feel: velocity ? TOSS : undefined, onRest: rest });
       if (next !== "peek") rest();
     };
 
     const layout = () => {
-      if (phone.matches) {
+      if (!wide.matches) {
         spring.set(stops()[stop]);
         rest();
       } else {
@@ -79,7 +80,8 @@ export default function Panel({ ref, label, under = "PDF", tabs, foot, children 
     control.current = {
       show: (next) => go(next),
       raise: () => stop === "peek" && go(before),
-      edge: () => (phone.matches ? innerHeight - panel.offsetHeight + stops()[stop] : null),
+      at: () => stop,
+      edge: () => (!wide.matches ? innerHeight - panel.offsetHeight + stops()[stop] : null),
       toggle: () => go(stop === "peek" ? "half" : stop === "half" ? "full" : "peek"),
     };
 
@@ -89,7 +91,7 @@ export default function Panel({ ref, label, under = "PDF", tabs, foot, children 
     let swallowClick = false;
 
     const down = (e: PointerEvent) => {
-      if (!phone.matches || !e.isPrimary) return;
+      if (wide.matches || !e.isPrimary) return;
       drag = { id: e.pointerId, from: e.clientY, y: spring.value, moving: false };
       speed = new SpeedTracker();
       speed.add(e.clientY, e.timeStamp);
@@ -141,11 +143,11 @@ export default function Panel({ ref, label, under = "PDF", tabs, foot, children 
     grip.addEventListener("pointercancel", up);
     grip.addEventListener("click", click, true);
     footer.addEventListener("focusin", typing);
-    phone.addEventListener("change", layout);
+    wide.addEventListener("change", layout);
     return () => {
       spring.stop();
       sizes.disconnect();
-      phone.removeEventListener("change", layout);
+      wide.removeEventListener("change", layout);
       grip.removeEventListener("pointerdown", down);
       grip.removeEventListener("pointermove", move);
       grip.removeEventListener("pointerup", up);
@@ -158,13 +160,14 @@ export default function Panel({ ref, label, under = "PDF", tabs, foot, children 
   useImperativeHandle(ref, () => ({
     show: (stop) => control.current?.show(stop),
     raise: () => control.current?.raise(),
+    at: () => control.current?.at() ?? "half",
     edge: () => control.current?.edge() ?? null,
   }));
 
   return (
     <aside ref={box} className="panel" data-stop="peek" aria-label={label}>
-      <div ref={head} className="panel-head shrink-0 px-3 pb-2 lg:p-3 lg:pb-2">
-        <div className="relative flex h-9 justify-center lg:hidden">
+      <div ref={head} className="panel-head shrink-0 px-3 pb-2 beside:p-3 beside:pb-2">
+        <div className="relative flex h-9 justify-center beside:hidden">
           <button type="button" onClick={() => control.current?.toggle()} className="flex h-6 w-24 items-center justify-center" aria-label="Show more or less">
             <span className="h-[5px] w-9 rounded-full bg-quiet/40" />
           </button>

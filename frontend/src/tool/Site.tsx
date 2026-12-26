@@ -6,6 +6,7 @@ import DropLayer from "./DropLayer";
 import { loadConnection } from "./lib/keys";
 import { loadPdfLibrary, openPdf, type OpenPdf } from "./lib/pdf";
 import { providerById, type Connection } from "./lib/providers";
+import { device } from "./lib/store";
 import { PAGES, type PageInfo } from "./pages";
 import Privacy from "./Privacy";
 import { Progress, type ReadingState } from "./Progress";
@@ -96,8 +97,15 @@ export default function Site({ info }: { info: PageInfo }) {
     }
   }, [openFile]);
 
+  // Signed in on another tab? Then you're signed in here too.
   useEffect(() => {
-    setMember(localStorage.getItem("groundwork_token") !== null);
+    const look = () => setConnection((mine) => mine ?? loadConnection());
+    addEventListener("storage", look);
+    return () => removeEventListener("storage", look);
+  }, []);
+
+  useEffect(() => {
+    setMember(device.getItem("groundwork_token") !== null);
     setConnection(loadConnection());
     // Someone quick may have picked a file before this code arrived.
     void openFile(input.current?.files?.[0]);
@@ -243,23 +251,23 @@ export default function Site({ info }: { info: PageInfo }) {
         </header>
 
         {page.mode ? (
-          <main className="flex flex-1 flex-col items-center justify-center px-5 pt-[clamp(1.75rem,4.6svh,3.5rem)] pb-3 text-center">
+          <main className="flex flex-1 flex-col items-center justify-center px-5 pt-[clamp(1.75rem,4.6svh,3.5rem)] pb-3 text-center short:pt-1">
             <div key={page.path} className={page === info ? undefined : "rise"}>
               <h1 className="headline">{page.heading}</h1>
-              <p className="mt-3 text-lead text-balance text-quiet">{page.line}</p>
+              <p className="mt-3 text-lead text-balance text-quiet short:mt-1">{page.line}</p>
             </div>
-            <div className="relative mt-[clamp(1.375rem,3.6svh,2.125rem)] w-full max-w-[25rem]">
+            <div className="relative mt-[clamp(1.375rem,3.6svh,2.125rem)] w-full max-w-[25rem] short:mt-3">
               <PageTabs mode={page.mode} onPick={pick} />
               {signs && <Sign to="tools" />}
             </div>
             {picker}
             {/* The paper takes the height that is left, so the page fits without scrolling. */}
-            <div className="mt-12 flex max-h-[21.5rem] min-h-40 w-full flex-1 justify-center lg:mt-[clamp(1.625rem,4.2svh,2.75rem)]">
+            <div className="mt-12 flex max-h-[21.5rem] min-h-40 w-full flex-1 justify-center lg:mt-[clamp(1.625rem,4.2svh,2.75rem)] short:mt-5 short:min-h-28">
               <div className="relative flex w-full max-w-[35rem]">
                 <label htmlFor="pdf-file" className="pile" data-over={over || undefined} onPointerEnter={warmUp}>
                   <span className="paper" />
                   <span className="paper" />
-                  <span className={`paper text-ink ${signs ? "max-lg:pt-9" : ""}`} style={{ viewTransitionName: "first-page" }}>
+                  <span className={`paper text-ink ${signs ? "max-lg:pt-9 short:pt-0" : ""}`} style={{ viewTransitionName: "first-page" }}>
                     {reading ? (
                       <Progress reading={reading} />
                     ) : over ? (

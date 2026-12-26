@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { parseAnswer, type QuoteChecker, type Source } from "./lib/citations";
+import { BESIDE } from "./lib/layout";
 
 interface Props {
   raw: string;
@@ -108,6 +109,14 @@ export default function AnswerText({ raw, checker, onJump, current, arrive }: Pr
   return <div className="space-y-3 text-body text-soft [overflow-wrap:anywhere]">{blocks}</div>;
 }
 
+/** On a phone the answers get shorter to make room for the page you asked for.
+ *  This keeps in view what you tapped, and the button you need next. */
+function stayInView(chip: HTMLElement) {
+  const keep = chip.closest("[data-keep]");
+  const block = keep && !matchMedia(BESIDE).matches ? "end" : "nearest";
+  requestAnimationFrame(() => (keep ?? chip).scrollIntoView({ block, behavior: "smooth" }));
+}
+
 export function SourceChip({ source, onJump, current }: { source: Source; onJump: (s: Source) => void; current?: boolean }) {
   if (!source.found) {
     return (
@@ -119,7 +128,10 @@ export function SourceChip({ source, onJump, current }: { source: Source; onJump
   return (
     <button
       type="button"
-      onClick={() => onJump(source)}
+      onClick={(e) => {
+        onJump(source);
+        stayInView(e.currentTarget);
+      }}
       title={source.exact ? `“${source.quote}”` : `The AI didn’t copy this word for word. The closest line in your PDF: “${source.quote}”`}
       aria-label={`Show the ${source.exact ? "quote" : "closest line"} on page ${source.page}`}
       className={`chip ${source.exact ? "" : "close"} ${current ? "on" : ""}`}

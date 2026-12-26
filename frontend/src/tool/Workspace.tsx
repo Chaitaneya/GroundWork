@@ -63,7 +63,9 @@ export default function Workspace({ pdf, startMode, connection, onConnection, on
   // On a phone, start with the answers half open: the document stays in view.
   useEffect(() => panel.current?.show("half"), []);
 
+  const peeking = useRef(false); // you left a full panel to look at the page
   const jump = useCallback((source: Source) => {
+    if (panel.current?.at() === "full") peeking.current = true;
     panel.current?.show("half");
     setTarget({ source, id: ++jumps.current });
   }, []);
@@ -166,6 +168,10 @@ export default function Workspace({ pdf, startMode, connection, onConnection, on
                     asking();
                     // Cards and quizzes want the whole phone. A summary leaves the page in view.
                     if (id !== "summary") panel.current?.show("full");
+                  }}
+                  onNext={() => {
+                    if (peeking.current) panel.current?.show("full");
+                    peeking.current = false;
                   }}
                   onNeedKey={needKey}
                   onKeyEnded={keyEnded}

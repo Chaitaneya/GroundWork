@@ -4,13 +4,14 @@
 import type { Passage } from "./search";
 import { readStream } from "./providers";
 import { FREE_LIMITS } from "./limits";
+import { device } from "./store";
 
 const NAME = "groundwork_free_used";
 const today = () => new Date().toISOString().slice(0, 10);
 
 export function freeLeft(): number {
   try {
-    const saved = JSON.parse(localStorage.getItem(NAME) ?? "null") as { day: string; used: number } | null;
+    const saved = JSON.parse(device.getItem(NAME) ?? "null") as { day: string; used: number } | null;
     return Math.max(0, FREE_LIMITS.perBrowser - (saved?.day === today() ? saved.used : 0));
   } catch {
     return FREE_LIMITS.perBrowser;
@@ -18,7 +19,7 @@ export function freeLeft(): number {
 }
 
 function setFreeLeft(left: number) {
-  localStorage.setItem(NAME, JSON.stringify({ day: today(), used: FREE_LIMITS.perBrowser - left }));
+  device.setItem(NAME, JSON.stringify({ day: today(), used: FREE_LIMITS.perBrowser - left }));
 }
 
 /** The free questions ran out or aren't available. The page answers this by

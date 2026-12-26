@@ -96,6 +96,7 @@ export async function openPdf(file: File, onProgress: (done: number, total: numb
     if ((err as Error).name === "PasswordException") {
       throw new PdfError("This PDF has a password. Remove the password, then drop it in again.");
     }
+    if (!/\.pdf$/i.test(file.name) && /\.\w{2,5}$/.test(file.name)) throw new PdfError("This isn’t a PDF. Save it as a PDF first, then try again.");
     throw new PdfError("This file didn’t open as a PDF. It may be damaged or a different file type.");
   }
 

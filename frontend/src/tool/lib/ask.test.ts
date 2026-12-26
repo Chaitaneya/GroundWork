@@ -204,6 +204,9 @@ describe("explain", () => {
     expect(kind("openai", 401, { message: "Incorrect API key provided: not-a-re**-key." })).toBe("key");
     expect(kind("openai", 429, { message: "You exceeded your current quota, please check your plan and billing details.", code: "insufficient_quota" })).toBe("credit");
     expect(kind("xai", 403, "Your newly created team doesn't have any credits yet.")).toBe("credit");
+    // A safety filter says no with the same code. That isn't the key's fault.
+    expect(kind("openrouter", 403, "This model requires moderation. Your input was flagged for violence.")).toBe("other");
+    expect(kind("gemini", 403, "Your API key was reported as leaked. Please use another API key.")).toBe("key");
     expect(kind("deepseek", 402, { message: "Insufficient Balance" })).toBe("credit");
     expect(kind("groq", 413, { message: "Request too large for model `x` on tokens per minute (TPM): Limit 8000, Requested 9412" })).toBe("size");
     expect(kind("groq", 400, { message: "The model `x` has been decommissioned and is no longer supported." })).toBe("gone");

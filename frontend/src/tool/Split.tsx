@@ -1,5 +1,6 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { within } from "./lib/spring";
+import { device } from "./lib/store";
 
 const SAVED = "groundwork_side";
 const MIN = 340;
@@ -7,7 +8,7 @@ const MIN = 340;
 /** Document and answers, with a bar between them you can drag. */
 export default function Split({ children }: { children: [ReactNode, ReactNode] }) {
   const grid = useRef<HTMLElement>(null);
-  const [side, setSide] = useState<number | null>(() => Number(localStorage.getItem(SAVED)) || null);
+  const [side, setSide] = useState<number | null>(() => Number(device.getItem(SAVED)) || null);
   const [held, setHeld] = useState(false);
   const drag = useRef<{ x: number; from: number } | null>(null);
   const max = () => Math.min(760, innerWidth * 0.6);
@@ -15,8 +16,8 @@ export default function Split({ children }: { children: [ReactNode, ReactNode] }
 
   const keep = (px: number | null) => {
     setSide(px);
-    if (px === null) localStorage.removeItem(SAVED);
-    else localStorage.setItem(SAVED, String(Math.round(px)));
+    if (px === null) device.removeItem(SAVED);
+    else device.setItem(SAVED, String(Math.round(px)));
   };
 
   return (

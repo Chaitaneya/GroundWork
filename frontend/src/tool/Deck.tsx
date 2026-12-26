@@ -11,11 +11,13 @@ interface Props {
   onJump: (s: Source) => void;
   /** Extra controls next to the title, such as export. */
   actions?: ReactNode;
+  /** You moved on to the next card. */
+  onNext?: () => void;
 }
 
 /** A round of flashcards. Tap to flip. Swipe right if you knew it, left if you
  *  didn't. Missed cards go to the back until you know them. */
-export default function Deck({ cards, title, onJump, actions }: Props) {
+export default function Deck({ cards, title, onJump, actions, onNext }: Props) {
   const [queue, setQueue] = useState(() => cards.map((_, i) => i));
   const [dealt, setDealt] = useState(cards.length);
   const [missed, setMissed] = useState<number[]>([]);
@@ -36,6 +38,7 @@ export default function Deck({ cards, title, onJump, actions }: Props) {
     setQueue(knew ? queue.slice(1) : [...queue.slice(1), top]);
     if (!knew && !missed.includes(top)) setMissed([...missed, top]);
     setFlipped(false);
+    onNext?.();
   }
 
   function undo() {
@@ -122,46 +125,48 @@ export default function Deck({ cards, title, onJump, actions }: Props) {
         </span>
       </div>
 
-      <div className="relative mt-4 mb-6 h-48 [perspective:1400px] lg:mt-5 lg:mb-7 lg:h-60">
-        <Pile>
-          {queue.slice(0, 3).map((i, depth) => ({
-            key: i,
-            card: (
-              <SwipeCard
-                ref={depth === 0 ? held : undefined}
-                live={depth === 0}
-                flipped={flipped && depth === 0}
-                onFlip={() => setFlipped(!flipped)}
-                onGone={gone}
-                front={<p className="text-[1.1875rem] leading-snug font-semibold tracking-[-0.016em] text-balance text-ink">{cards[i].question}</p>}
-                back={
-                  <>
-                    <p className="text-[1.0625rem] leading-relaxed text-ink">{cards[i].answer}</p>
-                    <p className="mt-3">
-                      <SourceChip source={cards[i].source} onJump={onJump} />
-                    </p>
-                  </>
-                }
-              />
-            ),
-          }))}
-        </Pile>
-      </div>
-
-      {flipped ? (
-        <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => grade(false)} className="btn btn-quiet">
-            Missed it
-          </button>
-          <button type="button" onClick={() => grade(true)} className="btn btn-primary">
-            Knew it
-          </button>
+      <div data-keep>
+        <div className="relative mt-4 mb-6 h-48 [perspective:1400px] beside:mt-5 beside:mb-7 beside:h-60">
+          <Pile>
+            {queue.slice(0, 3).map((i, depth) => ({
+              key: i,
+              card: (
+                <SwipeCard
+                  ref={depth === 0 ? held : undefined}
+                  live={depth === 0}
+                  flipped={flipped && depth === 0}
+                  onFlip={() => setFlipped(!flipped)}
+                  onGone={gone}
+                  front={<p className="text-[1.1875rem] leading-snug font-semibold tracking-[-0.016em] text-balance text-ink">{cards[i].question}</p>}
+                  back={
+                    <>
+                      <p className="text-[1.0625rem] leading-relaxed text-ink">{cards[i].answer}</p>
+                      <p className="mt-3">
+                        <SourceChip source={cards[i].source} onJump={onJump} />
+                      </p>
+                    </>
+                  }
+                />
+              ),
+            }))}
+          </Pile>
         </div>
-      ) : (
-        <button type="button" onClick={() => setFlipped(true)} className="btn btn-quiet w-full">
-          Show the answer
-        </button>
-      )}
+
+        {flipped ? (
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => grade(false)} className="btn btn-quiet">
+              Missed it
+            </button>
+            <button type="button" onClick={() => grade(true)} className="btn btn-primary">
+              Knew it
+            </button>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setFlipped(true)} className="btn btn-quiet w-full">
+            Show the answer
+          </button>
+        )}
+      </div>
     </div>
   );
 }

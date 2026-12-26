@@ -4,6 +4,8 @@
 // It runs in a popup so the PDF stays open in the main tab. The popup hands
 // the key over on a BroadcastChannel, which only pages on our own site can hear.
 
+import { device } from "./store";
+
 const PENDING = "groundwork_openrouter_pending";
 const CHANNEL = "groundwork-openrouter";
 export const CONNECT_PATH = "/connect";
@@ -19,7 +21,7 @@ export async function connectOpenRouter(signal: AbortSignal): Promise<string> {
   const verifier = base64url(crypto.getRandomValues(new Uint8Array(48)));
   const state = base64url(crypto.getRandomValues(new Uint8Array(16)));
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-  localStorage.setItem(PENDING, JSON.stringify({ verifier, state }));
+  device.setItem(PENDING, JSON.stringify({ verifier, state }));
 
   const url = new URL("https://openrouter.ai/auth");
   url.search = new URLSearchParams({
@@ -36,7 +38,7 @@ export async function connectOpenRouter(signal: AbortSignal): Promise<string> {
     const channel = new BroadcastChannel(CHANNEL);
     const finish = () => {
       channel.close();
-      localStorage.removeItem(PENDING);
+      device.removeItem(PENDING);
     };
     channel.onmessage = (e: MessageEvent<{ key?: string; error?: string }>) => {
       finish();
@@ -56,7 +58,7 @@ export async function finishConnect(search: string): Promise<void> {
   try {
     const params = new URLSearchParams(search);
     const code = params.get("code");
-    const pending = JSON.parse(localStorage.getItem(PENDING) ?? "null") as { verifier: string; state: string } | null;
+    const pending = JSON.parse(device.getItem(PENDING) ?? "null") as { verifier: string; state: string } | null;
     if (!code) throw new Error("The sign-in didn’t finish. Try again when you’re ready.");
     if (!pending || params.get("state") !== pending.state) {
       throw new Error("This sign-in link is old or came from another tab. Start again from GroundWork.");

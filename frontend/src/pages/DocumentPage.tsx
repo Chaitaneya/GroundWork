@@ -33,7 +33,7 @@ function TextPane({ text, target, name }: { text: string; target: Target | null;
   parts.push({ text: text.slice(at), marked: false });
   return (
     <div className="relative min-h-0 min-w-0">
-      <div tabIndex={0} role="region" aria-label={name} className="absolute inset-0 overflow-y-auto overscroll-contain px-2 max-lg:pb-[62dvh] lg:px-0">
+      <div tabIndex={0} role="region" aria-label={name} className="absolute inset-0 overflow-y-auto overscroll-contain px-2 over:pb-[62dvh] beside:px-0">
         <div className="page mx-auto min-h-full max-w-[56rem] bg-sheet px-6 py-8 font-doc text-[1.0625rem] leading-[1.75] whitespace-pre-wrap text-ink [overflow-wrap:anywhere] sm:px-14 sm:py-12">
           {parts.map((p, i) =>
             p.marked ? (
@@ -156,7 +156,7 @@ export default function DocumentPage() {
         ) : text !== null ? (
           <TextPane text={text} target={target} name={doc?.title ?? "Document"} />
         ) : video ? (
-          <div className="flex min-h-0 min-w-0 flex-col px-2 lg:px-0">
+          <div className="flex min-h-0 min-w-0 flex-col px-2 beside:px-0">
             <iframe
               key={second}
               src={`${youtubeEmbedUrl(video, second)}`}
@@ -167,7 +167,7 @@ export default function DocumentPage() {
             />
           </div>
         ) : (
-          <div className="flex min-h-0 items-center justify-center px-8 text-center max-lg:pb-[50dvh]">
+          <div className="flex min-h-0 items-center justify-center px-8 text-center over:pb-[50dvh]">
             {error ? (
               <p role="alert" className="max-w-sm text-body">{error}</p>
             ) : doc && kind === "youtube" ? (
