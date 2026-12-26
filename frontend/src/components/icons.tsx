@@ -148,6 +148,15 @@ export function MinusIcon({ className = "h-4 w-4" }: P) {
   );
 }
 
+export function UserIcon({ className = "h-5 w-5" }: P) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6" />
+    </svg>
+  );
+}
+
 export function UploadIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} strokeWidth={2} className={className}>

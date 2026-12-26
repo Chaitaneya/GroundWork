@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Reading } from "../brand";
 import { ArrowUpIcon, CheckIcon, CopyIcon, StopIcon, XIcon } from "../components/icons";
 import AnswerText from "./AnswerText";
-import { fitToText } from "./fit";
+import { fitToText, putKeyboardAway } from "./field";
 import Waiting from "./Waiting";
 import { ask as askOnKey, shortName, steppedIn, type Wait } from "./lib/ask";
 import { backUp, parseAnswer, type QuoteChecker, type Source } from "./lib/citations";
@@ -95,6 +95,7 @@ export default function AskPane({ active, foot, index, checker, connection, free
     const earlier = turns.filter((t) => t.state === "done");
     setTurns([...turns, { question: typed, about: passage, answer: "", state: "thinking" }]);
     setDraft("");
+    putKeyboardAway(field.current);
     onAbout(null);
     onAsk();
     const abort = (stop.current = new AbortController());
@@ -256,6 +257,7 @@ export default function AskPane({ active, foot, index, checker, connection, free
                   }
                 }}
                 rows={1}
+                enterKeyHint="send"
                 maxLength={connection ? 4000 : FREE_LIMITS.questionChars - (about ? 120 : 0)}
                 aria-label="Your question"
                 placeholder={about ? "Ask about this passage" : "Ask about this PDF"}

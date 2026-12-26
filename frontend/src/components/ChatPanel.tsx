@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { ApiError, type ChatReply, type ChatSource } from "../api";
 import { Reading } from "../brand";
 import AnswerText from "../tool/AnswerText";
-import { fitToText } from "../tool/fit";
+import { fitToText, putKeyboardAway } from "../tool/field";
 import { useNewestOnTop } from "../tool/newest";
 import { ArrowUpIcon, XIcon } from "./icons";
 
@@ -65,6 +65,7 @@ export default function ChatPanel({ title, hint, starters, placeholder, waiting,
       ]);
     setTurns([...turns, { question: typed, about: passage }]);
     setDraft("");
+    putKeyboardAway(field.current);
     onAbout?.(null);
     const finish = (change: Partial<Turn>) => setTurns((all) => all.map((t, i) => (i === all.length - 1 ? { ...t, ...change } : t)));
     try {
@@ -104,6 +105,7 @@ export default function ChatPanel({ title, hint, starters, placeholder, waiting,
             }
           }}
           rows={1}
+          enterKeyHint="send"
           maxLength={about ? 1000 : ROOM}
           aria-label="Your question"
           placeholder={about ? "Ask about this passage" : placeholder}

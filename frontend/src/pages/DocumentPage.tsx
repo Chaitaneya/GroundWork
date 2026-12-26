@@ -177,7 +177,7 @@ export default function DocumentPage() {
             )}
           </div>
         )}
-        <Panel ref={panel} label="Answers" tabs={<p className="sr-only">{words.title}</p>} foot={<div ref={setFoot} />}>
+        <Panel ref={panel} label="Answers" under={kind === "youtube" ? "video" : "file"} tabs={<p className="sr-only">{words.title}</p>} foot={<div ref={setFoot} />}>
           <ChatPanel
             title={words.title}
             hint={words.hint}

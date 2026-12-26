@@ -24,10 +24,25 @@ function warmUp() {
   void loadWorkspace().catch(() => {});
 }
 
-/** The site is one screen. Your PDF goes in, and the screen turns into the tool. */
+/** Turns the start page into the open PDF, or back. The sheet you dropped it on
+ *  becomes the first page. */
+async function turn(change: () => void, atOnce = false) {
+  const now = () => flushSync(change);
+  if (atOnce || !document.startViewTransition) return now();
+  const turning = document.startViewTransition(now);
+  turning.ready.catch(() => {}); // the browser may skip the animation
+  await turning.updateCallbackDone;
+}
+
+const SAMPLE = "How bread rises.pdf";
+
+/** The site is one screen. Your PDF goes in, and the screen turns into the tool.
+ *  An open PDF is one step in the browser's history, so Back leads to the start
+ *  page, on a phone as well. The PDF and its answers wait there. */
 export default function Site({ info }: { info: PageInfo }) {
   const [page, setPage] = useState(info);
   const [open, setOpen] = useState<{ pdf: OpenPdf; Workspace: ComponentType<WorkspaceProps> } | null>(null);
+  const [away, setAway] = useState(false); // on the start page while a PDF waits
   const [reading, setReading] = useState<ReadingState | null>(null);
   const [over, setOver] = useState(false);
   const [error, setError] = useState("");
@@ -47,20 +62,15 @@ export default function Site({ info }: { info: PageInfo }) {
         openPdf(file, (done, total) => setReading({ name: file.name, done, total })),
         loadWorkspace(),
       ]);
-      const swap = () =>
-        flushSync(() => {
-          setReading(null);
-          setOpen((old) => {
-            void old?.pdf.doc.loadingTask.destroy();
-            return { pdf, Workspace };
-          });
+      await turn(() => {
+        setReading(null);
+        setAway(false);
+        setOpen((old) => {
+          void old?.pdf.doc.loadingTask.destroy();
+          return { pdf, Workspace };
         });
-      // The sheet you dropped it on becomes the first page.
-      if (document.startViewTransition) {
-        const change = document.startViewTransition(swap);
-        change.ready.catch(() => {}); // the browser may skip the animation
-        await change.updateCallbackDone;
-      } else swap();
+      });
+      if (!history.state?.pdf) history.pushState({ pdf: true }, "");
       scrollTo(0, 0);
     } catch (err) {
       setReading(null);
@@ -72,12 +82,16 @@ export default function Site({ info }: { info: PageInfo }) {
   }, []);
 
   const openSample = useCallback(async () => {
+    if (busy.current) return;
     warmUp();
+    setError("");
+    setReading({ name: SAMPLE, done: 0, total: 0 });
     try {
       const res = await fetch("/sample.pdf");
       if (!res.ok) throw new Error();
-      await openFile(new File([await res.blob()], "How bread rises.pdf", { type: "application/pdf" }));
+      await openFile(new File([await res.blob()], SAMPLE, { type: "application/pdf" }));
     } catch {
+      setReading(null);
       setError("The sample didn’t load. Check your connection and try again.");
     }
   }, [openFile]);
@@ -122,18 +136,36 @@ export default function Site({ info }: { info: PageInfo }) {
     };
   }, [openFile]);
 
-  // The four tools switch in place, and the Back button knows.
+  // Back and Forward, from the browser, a swipe or our own arrow.
   useEffect(() => {
-    const back = () => setPage(PAGES.find((p) => p.path === location.pathname) ?? info);
-    addEventListener("popstate", back);
-    return () => removeEventListener("popstate", back);
-  }, [info]);
+    const step = (e: PopStateEvent) => {
+      const leave = !e.state?.pdf;
+      const change = () => {
+        setPage(PAGES.find((p) => p.path === location.pathname) ?? info);
+        setAway(leave);
+      };
+      // A swipe on a phone has moved the page already.
+      void turn(change, !open || away === leave || e.hasUAVisualTransition);
+    };
+    addEventListener("popstate", step);
+    return () => removeEventListener("popstate", step);
+  }, [info, open, away]);
+  const resume = () => {
+    history.pushState({ pdf: true }, "");
+    void turn(() => setAway(false));
+  };
+
+  const inside = open !== null && !away;
+  useEffect(() => {
+    document.title = inside ? `${open.pdf.name} | GroundWork` : page.title;
+  }, [inside, open, page]);
+
+  // The four tools switch in place too.
   const pick = (next: PageInfo, e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
     if (next.path === page.path) return;
     history.pushState(null, "", next.path);
-    document.title = next.title;
     setError("");
     setPage(next);
   };
@@ -151,19 +183,28 @@ export default function Site({ info }: { info: PageInfo }) {
     />
   );
 
-  if (open) {
+  // Hidden while you're away, not closed. Your questions and cards stay.
+  const workspace = open && (
+    <div hidden={away}>
+      <open.Workspace
+        key={open.pdf.id}
+        pdf={open.pdf}
+        startMode={page.mode ?? "ask"}
+        connection={connection}
+        onConnection={setConnection}
+        onBack={() => history.back()}
+        onNew={() => {
+          warmUp();
+          input.current?.click();
+        }}
+      />
+    </div>
+  );
+  if (inside) {
     return (
       <>
+        {workspace}
         {picker}
-        <open.Workspace
-          key={open.pdf.id}
-          pdf={open.pdf}
-          startMode={page.mode ?? "ask"}
-          onOpenAnother={() => {
-            warmUp();
-            input.current?.click();
-          }}
-        />
         <DropLayer over={over} reading={reading} />
         {error && (
           <p role="alert" className="material fixed inset-x-4 bottom-6 z-50 mx-auto flex w-fit max-w-lg items-center gap-3 rounded-box py-3 pr-3 pl-4 text-ui text-ink">
@@ -178,108 +219,121 @@ export default function Site({ info }: { info: PageInfo }) {
   }
 
   const waiting = reading !== null || over;
+  const signs = !waiting && !open;
   return (
-    <div className="start">
-      <header className="topbar bare">
-        <a href="/" aria-label="GroundWork, home" className="flex">
-          <Logo />
-        </a>
-        <div className="relative ml-auto flex items-center gap-2">
-          {member && (
-            <a href="/dashboard" className="btn btn-sm btn-quiet">
-              My library
-            </a>
-          )}
-          <button type="button" onClick={() => setSignIn(true)} onPointerEnter={() => void loadSignIn()} onFocus={() => void loadSignIn()} className="btn btn-sm btn-quiet">
-            {connection && <span className="h-2 w-2 rounded-full bg-good" aria-hidden="true" />}
-            {connection ? providerById(connection.provider).name.replace(/ \(.*/, "") : "Sign in"}
-          </button>
-          {page.mode && !connection && !waiting && <Sign to="signin" />}
-        </div>
-      </header>
+    <>
+      {workspace}
+      <div className="start">
+        <header className="topbar bare">
+          <a href="/" aria-label="GroundWork, home" className="flex">
+            <Logo />
+          </a>
+          <div className="relative ml-auto flex items-center gap-2">
+            {member && (
+              <a href="/dashboard" className="btn btn-sm btn-quiet">
+                My library
+              </a>
+            )}
+            <button type="button" onClick={() => setSignIn(true)} onPointerEnter={() => void loadSignIn()} onFocus={() => void loadSignIn()} className="btn btn-sm btn-quiet">
+              {connection && <span className="h-2 w-2 rounded-full bg-good" aria-hidden="true" />}
+              {connection ? providerById(connection.provider).name.replace(/ \(.*/, "") : "Sign in"}
+            </button>
+            {page.mode && !connection && signs && <Sign to="signin" />}
+          </div>
+        </header>
 
-      {page.mode ? (
-        <main className="flex flex-1 flex-col items-center justify-center px-5 pt-[clamp(1.75rem,4.6svh,3.5rem)] pb-3 text-center">
-          <div key={page.path} className={page === info ? undefined : "rise"}>
-            <h1 className="headline">{page.heading}</h1>
-            <p className="mt-3 text-lead text-balance text-quiet">{page.line}</p>
-          </div>
-          <div className="relative mt-[clamp(1.375rem,3.6svh,2.125rem)] w-full max-w-[25rem]">
-            <PageTabs mode={page.mode} onPick={pick} />
-            {!waiting && <Sign to="tools" />}
-          </div>
-          {picker}
-          {/* The paper takes the height that is left, so the page fits without scrolling. */}
-          <div className="mt-12 flex max-h-[21.5rem] min-h-40 w-full flex-1 justify-center lg:mt-[clamp(1.625rem,4.2svh,2.75rem)]">
-            <div className="relative flex w-full max-w-[35rem]">
-              <label htmlFor="pdf-file" className="pile" data-over={over || undefined} onPointerEnter={warmUp}>
-                <span className="paper" />
-                <span className="paper" />
-                <span className={`paper text-ink ${waiting ? "" : "max-lg:pt-9"}`} style={{ viewTransitionName: "first-page" }}>
-                  {reading ? (
-                    <Progress reading={reading} />
-                  ) : over ? (
-                    <span className="text-title font-bold">Let go to open it</span>
-                  ) : (
-                    <>
-                      <span className="btn btn-primary btn-lg">
-                        <UploadIcon className="-ml-0.5 h-5 w-5" />
-                        Choose a PDF
-                      </span>
-                      {error ? (
-                        <span role="alert" className="max-w-sm text-ui text-bad">
-                          {error}
-                        </span>
-                      ) : (
-                        <span className="text-ui text-quiet">or drop it here</span>
-                      )}
-                    </>
-                  )}
-                </span>
-              </label>
-              {!waiting && <Sign to="drop" />}
+        {page.mode ? (
+          <main className="flex flex-1 flex-col items-center justify-center px-5 pt-[clamp(1.75rem,4.6svh,3.5rem)] pb-3 text-center">
+            <div key={page.path} className={page === info ? undefined : "rise"}>
+              <h1 className="headline">{page.heading}</h1>
+              <p className="mt-3 text-lead text-balance text-quiet">{page.line}</p>
             </div>
-          </div>
-          <p className="mt-[clamp(1.375rem,3svh,1.75rem)] text-ui text-quiet">
-            No PDF with you?{" "}
-            <a
-              href="/sample.pdf"
-              className="link"
-              onClick={(e) => {
-                if (e.metaKey || e.ctrlKey) return;
-                e.preventDefault();
-                void openSample();
-              }}
-            >
-              Try a sample
+            <div className="relative mt-[clamp(1.375rem,3.6svh,2.125rem)] w-full max-w-[25rem]">
+              <PageTabs mode={page.mode} onPick={pick} />
+              {signs && <Sign to="tools" />}
+            </div>
+            {picker}
+            {/* The paper takes the height that is left, so the page fits without scrolling. */}
+            <div className="mt-12 flex max-h-[21.5rem] min-h-40 w-full flex-1 justify-center lg:mt-[clamp(1.625rem,4.2svh,2.75rem)]">
+              <div className="relative flex w-full max-w-[35rem]">
+                <label htmlFor="pdf-file" className="pile" data-over={over || undefined} onPointerEnter={warmUp}>
+                  <span className="paper" />
+                  <span className="paper" />
+                  <span className={`paper text-ink ${signs ? "max-lg:pt-9" : ""}`} style={{ viewTransitionName: "first-page" }}>
+                    {reading ? (
+                      <Progress reading={reading} />
+                    ) : over ? (
+                      <span className="text-title font-bold">Let go to open it</span>
+                    ) : (
+                      <>
+                        <span className="btn btn-primary btn-lg">
+                          <UploadIcon className="-ml-0.5 h-5 w-5" />
+                          Choose a PDF
+                        </span>
+                        {error ? (
+                          <span role="alert" className="max-w-sm text-ui text-bad">
+                            {error}
+                          </span>
+                        ) : (
+                          <span className="text-ui text-quiet pointer-coarse:hidden">or drop it here</span>
+                        )}
+                      </>
+                    )}
+                  </span>
+                </label>
+                {signs && <Sign to="drop" />}
+              </div>
+            </div>
+            {open ? (
+              <p className="mt-[clamp(1.375rem,3svh,1.75rem)] flex max-w-full items-baseline gap-1.5 text-ui text-quiet">
+                <span className="shrink-0">Still open:</span>
+                <button type="button" onClick={resume} className="link truncate">
+                  {open.pdf.name}
+                </button>
+              </p>
+            ) : (
+              <p className="mt-[clamp(1.375rem,3svh,1.75rem)] text-ui text-quiet">
+                No PDF with you?{" "}
+                <a
+                  href="/sample.pdf"
+                  className="link"
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey) return;
+                    e.preventDefault();
+                    void openSample();
+                  }}
+                >
+                  Try a sample
+                </a>
+              </p>
+            )}
+          </main>
+        ) : (
+          <main className="mx-auto w-full max-w-[40rem] flex-1 px-5 pt-8 pb-16 sm:pt-14">
+            <h1 className="headline">{page.heading}</h1>
+            <p className="mt-3 text-lead text-quiet">{page.line}</p>
+            <Privacy />
+          </main>
+        )}
+
+        <footer className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 px-5 pt-3 pb-4 text-center text-note text-quiet sm:justify-between sm:px-6">
+          <p>Your file stays on your device. The AI reads its text.</p>
+          <nav aria-label="More" className="flex gap-5 font-medium">
+            <a href="/privacy" className="hover:text-ink">
+              Privacy
             </a>
-          </p>
-        </main>
-      ) : (
-        <main className="mx-auto w-full max-w-[40rem] flex-1 px-5 pt-8 pb-16 sm:pt-14">
-          <h1 className="headline">{page.heading}</h1>
-          <p className="mt-3 text-lead text-quiet">{page.line}</p>
-          <Privacy />
-        </main>
-      )}
+            <a href={REPO} className="hover:text-ink">
+              GitHub
+            </a>
+          </nav>
+        </footer>
 
-      <footer className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 px-5 pt-3 pb-4 text-center text-note text-quiet sm:justify-between sm:px-6">
-        <p>Your file stays on your device. The AI reads its text.</p>
-        <nav aria-label="More" className="flex gap-5 font-medium">
-          <a href="/privacy" className="hover:text-ink">
-            Privacy
-          </a>
-          <a href={REPO} className="hover:text-ink">
-            GitHub
-          </a>
-        </nav>
-      </footer>
-
-      {signIn !== null && (
-        <Suspense>
-          <SignIn open={signIn} connection={connection} onChange={setConnection} onClose={() => setSignIn(false)} />
-        </Suspense>
-      )}
-    </div>
+        {signIn !== null && (
+          <Suspense>
+            <SignIn open={signIn} connection={connection} onChange={setConnection} onClose={() => setSignIn(false)} />
+          </Suspense>
+        )}
+      </div>
+    </>
   );
 }

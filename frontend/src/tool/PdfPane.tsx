@@ -262,7 +262,7 @@ export default function PdfPane({ pdf, target, evidence, onJump, onAskAbout, onT
               type="button"
               tabIndex={-1}
               onClick={() => onJump(source)}
-              title={`p. ${source.page}`}
+              title={`Page ${source.page}`}
               className="rise absolute right-0 h-[7px] w-3 rounded-[2px] bg-marker shadow-[0_0_0_1px_rgb(18_20_26/0.4)] transition-transform duration-200 after:absolute after:-inset-1.5 hover:scale-125"
               style={{ top: `${at * 100}%`, "--delay": `${300 + i * 80}ms` } as CSSProperties}
             />

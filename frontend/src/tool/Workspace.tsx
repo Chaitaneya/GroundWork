@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../brand";
-import { PlusIcon } from "../components/icons";
+import { ArrowLeftIcon, PlusIcon, UserIcon } from "../components/icons";
 import AskPane from "./AskPane";
 import Panel, { type PanelHandle } from "./Panel";
 import PdfPane, { type Target } from "./PdfPane";
@@ -9,7 +9,7 @@ import Split from "./Split";
 import StudyPane from "./StudyPane";
 import { QuoteChecker, type Source } from "./lib/citations";
 import { freeLeft as countFree } from "./lib/free";
-import { forgetConnection, isRemembered, loadConnection, saveConnection } from "./lib/keys";
+import { forgetConnection, isRemembered, saveConnection } from "./lib/keys";
 import type { OpenPdf } from "./lib/pdf";
 import { connectTo, listModels, providerById, type Connection } from "./lib/providers";
 import { PdfIndex } from "./lib/search";
@@ -18,22 +18,24 @@ import { MODES, ToolTabs } from "./Tabs";
 
 export interface WorkspaceProps {
   pdf: OpenPdf;
+  /** The tab picked on the start page. */
   startMode: Mode;
-  onOpenAnother: () => void;
+  connection: Connection | null;
+  onConnection: (c: Connection | null) => void;
+  onBack: () => void;
+  onNew: () => void;
 }
 
 const NONE: Source[] = [];
 
-export default function Workspace({ pdf, startMode, onOpenAnother }: WorkspaceProps) {
+export default function Workspace({ pdf, startMode, connection, onConnection, onBack, onNew }: WorkspaceProps) {
   const [mode, setMode] = useState<Mode>(startMode);
   const [target, setTarget] = useState<Target | null>(null);
   const [evidence, setEvidence] = useState<Partial<Record<Mode, Source[]>>>({});
-  const [connection, setConnection] = useState<Connection | null>(loadConnection);
   const [free, setFree] = useState(countFree);
   const [keyBox, setKeyBox] = useState<{ open: boolean; reason?: string }>({ open: false });
   const [about, setAbout] = useState<string | null>(null);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
-  const [hasWork, setHasWork] = useState(false);
   const panel = useRef<PanelHandle>(null);
   const jumps = useRef(0);
   const touched = useRef(false);
@@ -41,9 +43,7 @@ export default function Workspace({ pdf, startMode, onOpenAnother }: WorkspacePr
   const index = useMemo(() => new PdfIndex(pdf.pages), [pdf]);
   const checker = useMemo(() => new QuoteChecker(pdf.pages), [pdf]);
 
-  useEffect(() => {
-    document.title = `${pdf.name} | GroundWork`;
-  }, [pdf]);
+  useEffect(() => setMode(startMode), [startMode]);
 
   // A key saved by an older version of this page has no backup models yet.
   useEffect(() => {
@@ -54,11 +54,11 @@ export default function Workspace({ pdf, startMode, onOpenAnother }: WorkspacePr
         if (!models.length) return;
         const next = connectTo(id, key, models, models.some((m) => m.id === model) ? model : undefined);
         saveConnection(next, isRemembered());
-        setConnection(next);
+        onConnection(next);
       },
       () => {}, // the next question will say what's wrong
     );
-  }, [connection]);
+  }, [connection, onConnection]);
 
   // On a phone, start with the answers half open: the document stays in view.
   useEffect(() => panel.current?.show("half"), []);
@@ -71,43 +71,48 @@ export default function Workspace({ pdf, startMode, onOpenAnother }: WorkspacePr
   const arrive = useCallback((source: Source) => {
     if (!touched.current) setTarget({ source, id: ++jumps.current });
   }, []);
-  const asking = useCallback(() => {
-    touched.current = false;
-    setHasWork(true);
-  }, []);
+  const asking = useCallback(() => void (touched.current = false), []);
   const needKey = useCallback((reason?: string) => setKeyBox({ open: true, reason }), []);
-  const keyEnded = useCallback((reason: string) => {
-    forgetConnection();
-    setConnection(null);
-    setKeyBox({ open: true, reason });
-  }, []);
+  const keyEnded = useCallback(
+    (reason: string) => {
+      forgetConnection();
+      onConnection(null);
+      setKeyBox({ open: true, reason });
+    },
+    [onConnection],
+  );
+  const pick = (next: Mode) => {
+    setMode(next);
+    panel.current?.raise();
+  };
   const coveredFrom = useCallback(() => panel.current?.edge() ?? null, []);
   const provider = connection && providerById(connection.provider);
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <header className="topbar">
-        <a
-          href="/"
-          aria-label="GroundWork, start over"
-          onClick={(e) => {
-            if (hasWork && !confirm("Close this PDF? Your questions and answers go with it.")) e.preventDefault();
-          }}
-          className="flex shrink-0"
-        >
-          <Icon />
-        </a>
-        <h1 className="min-w-0 flex-1 truncate text-ui font-semibold" title={pdf.name}>
+        <button type="button" onClick={onBack} className="-ml-2 flex h-11 shrink-0 items-center gap-2 rounded-lg px-2 text-ink hover:bg-well" aria-label="Back to the start page">
+          <ArrowLeftIcon className="h-5 w-5" />
+          <Icon className="max-sm:hidden" />
+        </button>
+        <h1 className="-ml-1 min-w-0 flex-1 truncate text-ui font-semibold" title={pdf.name}>
           {pdf.name}
         </h1>
-        <button type="button" onClick={onOpenAnother} className="btn btn-sm btn-quiet max-sm:!w-9 max-sm:!px-0" aria-label="Open another PDF">
-          <PlusIcon className="h-4 w-4 sm:-ml-1" />
-          <span className="max-sm:hidden">Open another</span>
+        <button type="button" onClick={onNew} className="btn btn-sm btn-quiet">
+          <PlusIcon className="-ml-1 h-4 w-4 max-sm:hidden" />
+          New PDF
         </button>
-        <button type="button" onClick={() => setKeyBox({ open: true })} className="btn btn-sm btn-quiet">
-          {provider && <span className="h-2 w-2 rounded-full bg-good" aria-hidden="true" />}
-          {provider ? provider.name.replace(/ \(.*/, "") : "Sign in"}
-        </button>
+        {provider ? (
+          <button type="button" onClick={() => setKeyBox({ open: true })} className="btn btn-sm btn-quiet relative max-sm:!w-9 max-sm:!px-0">
+            <UserIcon className="h-4.5 w-4.5 sm:hidden" />
+            <span className="h-2 w-2 rounded-full bg-good max-sm:absolute max-sm:right-1.5 max-sm:bottom-1.5 max-sm:ring-2 max-sm:ring-sheet" aria-hidden="true" />
+            <span className="max-sm:sr-only">{provider.name.replace(/ \(.*/, "")}</span>
+          </button>
+        ) : (
+          <button type="button" onClick={() => setKeyBox({ open: true })} className="btn btn-sm btn-quiet">
+            Sign in
+          </button>
+        )}
       </header>
 
       <Split>
@@ -124,7 +129,7 @@ export default function Workspace({ pdf, startMode, onOpenAnother }: WorkspacePr
           onTouch={() => (touched.current = true)}
           coveredFrom={coveredFrom}
         />
-        <Panel ref={panel} label="Answers" tabs={<ToolTabs mode={mode} onChange={setMode} />} foot={<div ref={setFoot} />}>
+        <Panel ref={panel} label="Answers" tabs={<ToolTabs mode={mode} onChange={pick} />} foot={<div ref={setFoot} />}>
           {/* Hidden, not removed: a running job or a chat survives a tab switch. */}
           {MODES.map((id) => (
             <div key={id} role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`} hidden={mode !== id} className="min-h-full">
@@ -171,7 +176,7 @@ export default function Workspace({ pdf, startMode, onOpenAnother }: WorkspacePr
         </Panel>
       </Split>
 
-      <SignIn open={keyBox.open} reason={keyBox.reason} connection={connection} onChange={setConnection} onClose={() => setKeyBox({ open: false })} />
+      <SignIn open={keyBox.open} reason={keyBox.reason} connection={connection} onChange={onConnection} onClose={() => setKeyBox({ open: false })} />
     </div>
   );
 }

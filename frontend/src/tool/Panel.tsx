@@ -5,6 +5,8 @@ export type Stop = "peek" | "half" | "full";
 
 export interface PanelHandle {
   show: (stop: Stop) => void;
+  /** Brings a lowered panel back to where it was. */
+  raise: () => void;
   /** Where the panel's top edge will rest, or null when it sits beside the page. */
   edge: () => number | null;
 }
@@ -12,6 +14,8 @@ export interface PanelHandle {
 interface Props {
   ref?: Ref<PanelHandle>;
   label: string;
+  /** What the panel covers on a phone. */
+  under?: string;
   tabs: ReactNode;
   foot: ReactNode;
   children: ReactNode;
@@ -23,7 +27,7 @@ const FLICK = 220; // px a second. Slower than this, you're placing it, not flic
 
 /** The answers. Beside the document on wide screens. On a phone it is a sheet
  *  over the document: drag it, flick it, or catch it while it moves. */
-export default function Panel({ ref, label, tabs, foot, children }: Props) {
+export default function Panel({ ref, label, under = "PDF", tabs, foot, children }: Props) {
   const box = useRef<HTMLElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const base = useRef<HTMLDivElement>(null);
@@ -35,6 +39,7 @@ export default function Panel({ ref, label, tabs, foot, children }: Props) {
     const footer = base.current!;
     const phone = matchMedia(PHONE);
     let stop: Stop = "peek";
+    let before: Stop = "half"; // where it was before it went down
 
     const stops = (): Record<Stop, number> => {
       const height = panel.offsetHeight;
@@ -48,6 +53,7 @@ export default function Panel({ ref, label, tabs, foot, children }: Props) {
     });
     const rest = () => panel.style.setProperty("--hidden", `${stops()[stop]}px`);
     const go = (next: Stop, velocity?: number) => {
+      if (stop !== "peek") before = stop;
       stop = next;
       panel.dataset.stop = next;
       if (!phone.matches) return;
@@ -72,6 +78,7 @@ export default function Panel({ ref, label, tabs, foot, children }: Props) {
 
     control.current = {
       show: (next) => go(next),
+      raise: () => stop === "peek" && go(before),
       edge: () => (phone.matches ? innerHeight - panel.offsetHeight + stops()[stop] : null),
       toggle: () => go(stop === "peek" ? "half" : stop === "half" ? "full" : "peek"),
     };
@@ -150,15 +157,22 @@ export default function Panel({ ref, label, tabs, foot, children }: Props) {
 
   useImperativeHandle(ref, () => ({
     show: (stop) => control.current?.show(stop),
+    raise: () => control.current?.raise(),
     edge: () => control.current?.edge() ?? null,
   }));
 
   return (
     <aside ref={box} className="panel" data-stop="peek" aria-label={label}>
       <div ref={head} className="panel-head shrink-0 px-3 pb-2 lg:p-3 lg:pb-2">
-        <button type="button" onClick={() => control.current?.toggle()} className="mx-auto flex h-6 w-24 items-center justify-center lg:hidden" aria-label="Show more or less">
-          <span className="h-[5px] w-9 rounded-full bg-quiet/40" />
-        </button>
+        <div className="relative flex h-9 justify-center lg:hidden">
+          <button type="button" onClick={() => control.current?.toggle()} className="flex h-6 w-24 items-center justify-center" aria-label="Show more or less">
+            <span className="h-[5px] w-9 rounded-full bg-quiet/40" />
+          </button>
+          <button type="button" onClick={() => (box.current?.dataset.stop === "peek" ? control.current?.raise() : control.current?.show("peek"))} className="panel-down">
+            <span>Show {under}</span>
+            <span>Hide {under}</span>
+          </button>
+        </div>
         {tabs}
       </div>
       <div className="panel-scroll">{children}</div>

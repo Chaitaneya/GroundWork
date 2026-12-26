@@ -109,6 +109,10 @@
     font-synthesis-weight: none;
     overflow-x: clip;
   }
+  /* An iPhone paints this colour behind the clock and the address bar. */
+  body:has(.start, .workspace) {
+    @apply bg-sheet;
+  }
   h1,
   h2,
   h3,
@@ -468,7 +472,7 @@
   }
   @media (max-width: 1023.9px) {
     .panel {
-      --peek: 8.125rem;
+      --peek: 8.875rem;
       --y: calc(100dvh - 4rem - var(--peek) - env(safe-area-inset-bottom, 0px));
       @apply fixed inset-x-0 bottom-0 z-30 rounded-t-sheet;
       height: calc(100dvh - 4rem);
@@ -478,6 +482,13 @@
     }
     .panel-head {
       touch-action: none;
+    }
+    .panel-down {
+      @apply absolute inset-y-0 right-0 flex items-center rounded-lg px-2 text-[0.875rem] font-semibold text-pen;
+    }
+    .panel[data-stop="peek"] .panel-down > :first-child,
+    .panel:not([data-stop="peek"]) .panel-down > :last-child {
+      display: none;
     }
     .panel-foot {
       @apply bg-sheet;
@@ -615,6 +626,11 @@
     letter-spacing: -0.006em;
     transition: color 140ms ease-out;
   }
+  @media (max-width: 359.9px) {
+    .segment {
+      font-size: 0.8125rem;
+    }
+  }
   .segment:hover,
   .segment[aria-selected="true"],
   .segment[aria-current="page"],
@@ -696,7 +712,7 @@
     }
   }
   .pdf-scroll {
-    @apply absolute inset-0 grid content-start gap-4 overflow-auto overscroll-contain px-2 pt-3 lg:px-6 lg:pt-6 lg:pb-24;
+    @apply absolute inset-0 grid content-start gap-4 overflow-auto overscroll-contain bg-desk px-2 pt-3 lg:px-6 lg:pt-6 lg:pb-24;
     container-type: inline-size;
     justify-content: safe center;
     outline-offset: -3px;
