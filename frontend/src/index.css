@@ -753,6 +753,18 @@
     text-align: initial;
     text-size-adjust: none;
     transform-origin: 0 0;
+    --scale-round-x: 1px;
+    --scale-round-y: 1px;
+  }
+  /* pdf.js lays the words out on the page as it was stored, and we turn them. */
+  .textLayer[data-main-rotation="90"] {
+    transform: rotate(90deg) translateY(-100%);
+  }
+  .textLayer[data-main-rotation="180"] {
+    transform: rotate(180deg) translate(-100%, -100%);
+  }
+  .textLayer[data-main-rotation="270"] {
+    transform: rotate(270deg) translateX(-100%);
   }
   .textLayer :is(span, br) {
     position: absolute;

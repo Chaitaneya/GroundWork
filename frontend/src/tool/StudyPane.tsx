@@ -22,6 +22,8 @@ const WORDS: Record<StudyKind, { title: string; make: string; again: string }> =
 interface Props {
   kind: StudyKind;
   index: PdfIndex;
+  /** Pages with next to no text. */
+  silent: number[];
   checker: QuoteChecker;
   pdfName: string;
   connection: Connection | null;
@@ -33,7 +35,7 @@ interface Props {
   onEvidence: (s: Source[]) => void;
 }
 
-export default function StudyPane({ kind, index, checker, pdfName, connection, current, onStart, onNeedKey, onKeyEnded, onJump, onEvidence }: Props) {
+export default function StudyPane({ kind, index, silent, checker, pdfName, connection, current, onStart, onNeedKey, onKeyEnded, onJump, onEvidence }: Props) {
   const last = index.pages.length;
   const [from, setFrom] = useState("1");
   const [to, setTo] = useState(String(last));
@@ -52,6 +54,8 @@ export default function StudyPane({ kind, index, checker, pdfName, connection, c
   const end = Number(to);
   const validRange = Number.isInteger(first) && Number.isInteger(end) && first >= 1 && end <= last && first <= end;
   const pages = useMemo(() => (validRange ? index.pages.slice(first - 1, end) : []), [index, first, end, validRange]);
+  // Pictures only. If that goes for the whole PDF, we may have misjudged it.
+  const nothingToRead = validRange && silent.length < last && pages.every((p) => silent.includes(p.page));
   const provider = connection && providerById(connection.provider);
   const requests = useMemo(() => (provider ? requestsFor(kind, pages, provider.budget, count) : 0), [provider, kind, pages, count]);
   const hasResult = Boolean(summary || cards.length || quiz.length);
@@ -143,17 +147,19 @@ export default function StudyPane({ kind, index, checker, pdfName, connection, c
           </label>
         )}
       </div>
-      <button type="submit" disabled={!validRange} className={`btn mt-4 w-full ${hasResult ? "btn-quiet" : "btn-primary"}`}>
+      <button type="submit" disabled={!validRange || nothingToRead} className={`btn mt-4 w-full ${hasResult ? "btn-quiet" : "btn-primary"}`}>
         {hasResult ? WORDS[kind].again : WORDS[kind].make}
       </button>
       <p className="mt-2.5 text-note text-quiet" aria-live="polite">
         {!validRange
           ? `Pick pages between 1 and ${last}.`
-          : provider && requests > 1
-            ? `This takes about ${requests} requests on your ${provider.name} key.`
-            : !provider
-              ? "Sign in first. It’s free."
-              : ""}
+          : nothingToRead
+            ? "These pages have no text to read. They may be scans."
+            : provider && requests > 1
+              ? `This takes about ${requests} requests on your ${provider.name} key.`
+              : !provider
+                ? "Sign in first. It’s free."
+                : ""}
       </p>
     </form>
   );

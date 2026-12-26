@@ -40,6 +40,8 @@ interface Props {
   /** Where the question box goes: the panel's foot, so it never scrolls away. */
   foot: HTMLElement | null;
   index: PdfIndex;
+  /** How many pages have next to no text. */
+  silent: number[];
   checker: QuoteChecker;
   connection: Connection | null;
   freeLeft: number;
@@ -56,7 +58,7 @@ interface Props {
   onEvidence: (s: Source[]) => void;
 }
 
-export default function AskPane({ active, foot, index, checker, connection, freeLeft, about, current, onAbout, onAsk, onFreeUsed, onNeedKey, onKeyEnded, onJump, onArrive, onEvidence }: Props) {
+export default function AskPane({ active, foot, index, silent, checker, connection, freeLeft, about, current, onAbout, onAsk, onFreeUsed, onNeedKey, onKeyEnded, onJump, onArrive, onEvidence }: Props) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const stop = useRef<AbortController | null>(null);
@@ -182,6 +184,11 @@ export default function AskPane({ active, foot, index, checker, connection, free
               </button>
             ))}
           </div>
+          {silent.length > 1 && silent.length >= index.pages.length / 4 && (
+            <p className="mt-5 max-w-[24rem] text-note text-quiet">
+              {silent.length === index.pages.length ? "The pages have" : `${silent.length} of the ${index.pages.length} pages have`} little or no text. If they’re scans, the AI can’t read them.
+            </p>
+          )}
         </div>
       )}
       {turns.map((t, i) => {

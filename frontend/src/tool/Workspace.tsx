@@ -138,6 +138,7 @@ export default function Workspace({ pdf, startMode, connection, onConnection, on
                   active={mode === "ask"}
                   foot={foot}
                   index={index}
+                  silent={pdf.silent}
                   checker={checker}
                   connection={connection}
                   freeLeft={free}
@@ -156,6 +157,7 @@ export default function Workspace({ pdf, startMode, connection, onConnection, on
                 <StudyPane
                   kind={id}
                   index={index}
+                  silent={pdf.silent}
                   checker={checker}
                   pdfName={pdf.name}
                   connection={connection}
