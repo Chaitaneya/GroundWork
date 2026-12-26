@@ -172,6 +172,13 @@ function headersFor(key: string): HeadersInit {
   return key ? { Authorization: `Bearer ${key}`, "Content-Type": "application/json" } : { "Content-Type": "application/json" };
 }
 
+/** OpenRouter lists the apps that use it, with a link. This tells it who asks.
+ *  Only the real site says so, or test copies would get a page of their own. */
+export function credit(id: ProviderId, site = import.meta.env.SITE_URL as string | undefined): Record<string, string> {
+  if (id !== "openrouter" || !site) return {};
+  return { "HTTP-Referer": site, "X-OpenRouter-Title": "GroundWork", "X-OpenRouter-Categories": "education,research" };
+}
+
 /** Finds "try again in 7m12.5s" or "retry in 35.9s", in seconds. Most companies
  *  hide the header that says this from web pages. */
 function waitIn(text: string): number | undefined {
@@ -405,7 +412,7 @@ export async function chat(conn: Connection, messages: ChatMessage[], { maxToken
     heard();
     const res = await fetch(`${provider.base}/chat/completions`, {
       method: "POST",
-      headers: headersFor(conn.key),
+      headers: { ...headersFor(conn.key), ...credit(conn.provider) },
       signal: stop.signal,
       body: JSON.stringify({
         model: conn.model,

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { chat, CUT_NOTE, detectProvider, listModels, providerById, type Connection } from "./providers";
+import { chat, credit, CUT_NOTE, detectProvider, listModels, providerById, type Connection } from "./providers";
 
 const conn: Connection = { provider: "groq", key: "gsk_test", model: "openai/gpt-oss-120b" };
 const stream = (chunks: string[]) =>
@@ -93,5 +93,13 @@ describe("keys and models", () => {
   it("hides models that browse the web by themselves", async () => {
     mock(reply({ data: ["groq/compound", "groq/compound-mini", "perplexity/sonar-pro", "gpt-5-search-api", "o3-deep-research", "x/chat:online", "openrouter/auto", "openai/gpt-oss-120b"].map((id) => ({ id })) }, 200));
     expect((await listModels("groq", "gsk_x")).map((m) => m.id)).toEqual(["openai/gpt-oss-120b"]);
+  });
+});
+
+describe("credit", () => {
+  it("names the site to OpenRouter, and to nobody else", () => {
+    expect(credit("openrouter", "https://example.com")).toMatchObject({ "HTTP-Referer": "https://example.com", "X-OpenRouter-Title": "GroundWork" });
+    expect(credit("openrouter", undefined)).toEqual({});
+    expect(credit("groq", "https://example.com")).toEqual({});
   });
 });

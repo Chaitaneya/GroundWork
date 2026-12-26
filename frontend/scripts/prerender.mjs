@@ -7,12 +7,10 @@
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadEnv } from "vite";
 import { pages, TOOL_HEADERS } from "../node_modules/.tmp/render/render.js";
+import { env, indexNowKey, site } from "./site.mjs";
 
 const dist = join(import.meta.dirname, "../dist");
-const env = loadEnv("production", join(import.meta.dirname, ".."), ["VITE_", "SITE_"]);
-const site = (env.SITE_URL ?? "").replace(/\/+$/, "");
 const template = readFileSync(join(dist, "index.html"), "utf8");
 const HEAD = "<!--page-head-->";
 const BODY = "<!--page-body-->";
@@ -36,6 +34,38 @@ const preload = fonts.map((f) => `<link rel="preload" href="/assets/${f}" as="fo
 const PUBLIC = pages.map((p) => p.path);
 const speculation = JSON.stringify({ prerender: [{ where: { and: [{ href_matches: PUBLIC }, { not: { selector_matches: "[aria-current]" } }] }, eagerness: "moderate" }] });
 
+const REPO = "https://github.com/Chaitaneya/GroundWork";
+
+/** The same facts as on the page, in the form search engines read. */
+function facts(page, url) {
+  const maker = { "@type": "Organization", "@id": `${site}/#org`, name: "GroundWork", url: `${site}/`, logo: `${site}/icon-512.png`, sameAs: [REPO] };
+  const tool = {
+    "@type": "WebApplication",
+    name: "GroundWork",
+    description: page.description,
+    applicationCategory: "EducationalApplication",
+    operatingSystem: "Any",
+    browserRequirements: "Requires JavaScript",
+    isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    ...(site && { url, publisher: { "@id": `${site}/#org` } }),
+  };
+  if (!site) return page.isTool ? [tool] : [];
+  const trail = [["GroundWork", "/"], ...(page.checked ? [["Guides", "/guides"]] : []), [page.heading, page.path]];
+  const crumbs = { "@type": "BreadcrumbList", itemListElement: trail.map(([name, path], i) => ({ "@type": "ListItem", position: i + 1, name, item: site + path })) };
+  if (page.path === "/") {
+    // The name Google shows above the link comes from here.
+    const website = { "@type": "WebSite", name: "GroundWork", alternateName: ["GroundWork PDF", new URL(site).hostname], url: `${site}/`, publisher: { "@id": `${site}/#org` } };
+    return [website, maker, tool];
+  }
+  if (page.isTool) return [tool, crumbs];
+  if (!page.checked) return [crumbs];
+  const article = { "@type": "Article", headline: page.heading, description: page.description, dateModified: page.checked, image: site + picture(page), mainEntityOfPage: url, author: { "@id": `${site}/#org` }, publisher: { "@id": `${site}/#org` } };
+  return [article, maker, crumbs];
+}
+
+const picture = (page) => `/og${page.picture ? `-${page.picture}` : ""}.png`;
+
 function head(page) {
   const url = site + page.path;
   const tags = [
@@ -53,26 +83,14 @@ function head(page) {
     tags.push(
       `<link rel="canonical" href="${url}" />`,
       `<meta property="og:url" content="${url}" />`,
-      `<meta property="og:image" content="${site}/og.png" />`,
+      `<meta property="og:image" content="${site}${picture(page)}" />`,
       `<meta property="og:image:width" content="1200" />`,
       `<meta property="og:image:height" content="630" />`,
+      `<meta name="robots" content="max-image-preview:large" />`,
     );
   }
-  if (page.isTool) {
-    const data = {
-      "@context": "https://schema.org",
-      "@type": "WebApplication",
-      name: "GroundWork",
-      description: page.description,
-      applicationCategory: "UtilitiesApplication",
-      operatingSystem: "Any",
-      browserRequirements: "Requires JavaScript",
-      isAccessibleForFree: true,
-      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-      ...(site && { url }),
-    };
-    tags.push(`<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`);
-  }
+  const graph = facts(page, url);
+  if (graph.length) tags.push(`<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c")}</script>`);
   return tags.join("\n    ");
 }
 
@@ -92,7 +110,8 @@ write("connect.html", shell("Sign in with OpenRouter | GroundWork"));
 
 write("robots.txt", `User-agent: *\nAllow: /\nDisallow: /api/\n${site ? `\nSitemap: ${site}/sitemap.xml\n` : ""}`);
 if (site) {
-  const urls = pages.map((p) => `  <url><loc>${site}${p.path}</loc></url>`).join("\n");
+  const urls = pages.map((p) => `  <url><loc>${site}${p.path}</loc>${p.checked ? `<lastmod>${p.checked}</lastmod>` : ""}</url>`).join("\n");
+  write(`${indexNowKey}.txt`, indexNowKey);
   write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
 } else {
   console.warn("SITE_URL is not set: no canonical links and no sitemap. Set it for the live build.");

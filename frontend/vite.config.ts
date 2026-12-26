@@ -30,4 +30,8 @@ function pdfjsFiles(): Plugin {
 }
 
 // https://vite.dev/config/
-export default defineConfig({ plugins: [react(), tailwindcss(), pdfjsFiles()] });
+export default defineConfig({
+  plugins: [react(), tailwindcss(), pdfjsFiles()],
+  // SITE_URL, the site's own address, is no secret either. See scripts/site.mjs.
+  envPrefix: ["VITE_", "SITE_"],
+});

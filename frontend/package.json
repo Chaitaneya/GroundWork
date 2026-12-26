@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "dev:worker": "npm run build && wrangler dev",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "announce": "node scripts/announce.mjs"
   },
   "dependencies": {
     "@fontsource-variable/literata": "^6.0.0",
