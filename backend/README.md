@@ -92,7 +92,7 @@ Every generation call is logged in `generation_jobs`: model, prompt version, ite
 
 | Piece | Platform |
 |---|---|
-| Frontend | Vercel — static CDN, auto-deploys on push to `main` |
+| Frontend | Cloudflare. `npm run deploy` in `frontend/` puts it live |
 | Backend | Render — free web service, auto-deploys on push |
 | Database | Neon — serverless PostgreSQL |
 
@@ -240,7 +240,7 @@ in — check there first if something looks wrong. Interactive API docs are at
 | `ACCOUNT_STORAGE_MB` | No | How much one account can upload. Defaults to 250 |
 | `ENABLE_DOCS` | No | Serves `/docs`. **Defaults to off**, so a deploy that forgets it stays closed |
 
-**Frontend** — `frontend/.env` locally, Vercel environment tab in production
+**Frontend** — `frontend/.env` locally, `frontend/.env.production.local` for the live build
 
 | Variable | Required | Description |
 |---|---|---|
@@ -276,12 +276,6 @@ Stated plainly, because a demo that hides its edges wastes your time.
 - **`.txt` and `.md` files have no real pages** — everything is page 1, so their
   citations are less precise than PDF ones.
 - No table extraction, no formula parsing, no embedded-image understanding.
-
----
-
-## What is next
-
-The append-only review log in `reviews` and the `generation_jobs` audit table were designed from the start for the next layer: using weakness scores to trigger adaptive quiz regeneration automatically, and upgrading the scheduling algorithm from SM-2 to FSRS (Free Spaced Repetition Scheduler) without needing a data migration.
 
 ---
 
