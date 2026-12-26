@@ -98,6 +98,14 @@ describe("without a sign-in", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("doesn’t blame you when others on your network used the free ones", async () => {
+    fetchMock.mockResolvedValue(Response.json({ code: "visitor_limit" }, { status: 429 }));
+    show("quiz");
+    press("Make a quiz");
+    await waitFor(() => expect(onNeedKey).toHaveBeenCalledWith(expect.stringContaining("for your network")));
+    expect(freeLeft()).toBe(0);
+  });
+
   it("offers a sign-in when the day is used up, and doesn’t count that", async () => {
     fetchMock.mockResolvedValue(Response.json({ code: "day_limit" }, { status: 429 }));
     show("quiz");

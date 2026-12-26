@@ -3,8 +3,9 @@ export const FREE_LIMITS = {
   /** Per browser per day. Easy to dodge, which is fine: the next two aren't.
    *  A summary, a deck or a quiz counts as one question. */
   perBrowser: 2,
-  /** Per network address per day. Higher, because a college or office shares one. */
-  perNetwork: 10,
+  /** Per network address per day. A whole college shares one, and so do many phones.
+   *  It only has to stop one person from taking the day's share of everybody. */
+  perNetwork: 40,
   /** For all visitors per day. Cloudflare's free allowance covers about 150 of the
    *  longest questions, more of the usual ones, or 110 quizzes. Groq's free plan
    *  adds about 40 on each of three models. */

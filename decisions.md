@@ -109,7 +109,7 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 **Why:** a key inside a web page is a public key. The Worker also does the counting. One Durable Object holds the counts, so two people can't both take the last question.
 
-**How it limits people:** 2 questions per browser, 10 per network, 240 in total each day. A college shares one network, which is why that number is higher. We scramble the address with a random secret that lasts one day. Once we delete the secret, we can't work out who asked.
+**How it limits people:** 2 questions per browser, 40 per network, 240 in total each day. A college shares one network, and so do many phones, which is why that number is higher. We scramble the address with a random secret that lasts one day. Once we delete the secret, we can't work out who asked.
 
 **How it stops abuse:** the browser sends page text and a question, or the word "summary", "cards" or "quiz". It never sends a prompt. The Worker writes the prompt and limits the length, which makes it a poor free chatbot for anyone looking for one.
 
@@ -573,6 +573,7 @@ We used the whole tool with a small local model (qwen2 7B). It makes more mistak
 | The tool gave you a real Anki deck, and the library a text file | Both give you the deck. Change a card, export again, and Anki updates its copy |
 | Typing the name of a subject you have, instead of picking it, failed. The message sat behind the box, in the dark | It takes the one you have, and messages show inside the box |
 | A file over 25 MB uploaded to the end before the server refused it | The page refuses it at once |
+| A network got 10 free questions a day. On college Wi-Fi the sixth person had none, and read "You've used today's free questions" | 40 per network, and the message says it's the network |
 | In India, a review at 2 am counted for the day before | A day starts at your own midnight |
 
 ---

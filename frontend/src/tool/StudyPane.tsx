@@ -182,7 +182,7 @@ export default function StudyPane({ kind, index, silent, checker, pdfName, conne
               : provider
                 ? ""
                 : freeLeft <= 0
-                  ? "You’ve used today’s free ones. Sign in for more, it’s free."
+                  ? "Today’s free ones are gone. Sign in for more, it’s free."
                   : tooMany
                     ? `Pick ${FREE_LIMITS.items}, or sign in for ${count}. Both are free.`
                     : cutShort

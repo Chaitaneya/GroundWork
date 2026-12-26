@@ -52,6 +52,10 @@ export const TOOL_HEADERS: Record<string, string> = {
   }),
 };
 
+/** Tells Cloudflare not to put its visit counter in a page. Our rules would block it
+ *  there anyway, with an error in the browser's log each time. */
+export const UNTOUCHED = "no-cache, no-transform";
+
 /** /connect has a sign-in code in its address for a moment, so nothing from
  *  outside runs there. The browser applies both this policy and the one above. */
 export const CONNECT_POLICY = "script-src 'self'";
@@ -61,6 +65,7 @@ export const CONNECT_POLICY = "script-src 'self'";
  *  second policy inside app.html. The browser applies both. */
 export const APP_HEADERS: Record<string, string> = {
   ...COMMON,
+  "Cache-Control": UNTOUCHED,
   "Content-Security-Policy": csp({
     "default-src": "'self'",
     "script-src": "'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client",

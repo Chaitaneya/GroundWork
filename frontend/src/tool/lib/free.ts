@@ -52,7 +52,7 @@ export async function askFree(input: FreeRequest, onText: (soFar: string) => voi
     if (body.code === "bad_request") throw new Error(input.kind === "ask" ? "That question didn’t go through. Try a shorter one." : "Those pages didn’t go through. Try fewer.");
     throw new FreeUnavailable(
       body.code === "visitor_limit"
-        ? USED_UP
+        ? `The free questions for your network are gone for today. ${ALSO_FREE}` // it counts networks, and you may not have asked any
         : body.code === "day_limit"
           ? `Today’s free questions have run out for all visitors. ${ALSO_FREE}`
           : body.code === "busy"
