@@ -1,0 +1,200 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Reading } from "../brand";
+import AnswerText from "./AnswerText";
+import { Copy } from "./AskPane";
+import Deck from "./Deck";
+import Quiz from "./Quiz";
+import { backUp, parseAnswer, type QuoteChecker, type Source } from "./lib/citations";
+import { chat, providerById, type Connection } from "./lib/providers";
+import type { PdfIndex } from "./lib/search";
+import { cardsToAnki, makeCards, makeQuiz, makeSummary, requestsFor, type Card, type JobOptions, type Progress, type QuizQuestion } from "./lib/study";
+
+export type StudyKind = "summary" | "cards" | "quiz";
+
+const WORDS: Record<StudyKind, { title: string; about: string; make: string; again: string }> = {
+  summary: { title: "Get the short version.", about: "The main points, each with a link to its line.", make: "Summarize", again: "Summarize again" },
+  cards: { title: "Turn pages into flashcards.", about: "Each card names the page it came from. You can export them to Anki.", make: "Make flashcards", again: "Make new cards" },
+  quiz: { title: "Test yourself.", about: "Four options a question. After each answer you see the line that settles it.", make: "Make a quiz", again: "Make a new quiz" },
+};
+
+interface Props {
+  kind: StudyKind;
+  index: PdfIndex;
+  checker: QuoteChecker;
+  pdfName: string;
+  connection: Connection | null;
+  current: Source | null;
+  onStart: () => void;
+  onNeedKey: (reason?: string) => void;
+  onJump: (s: Source) => void;
+  onEvidence: (s: Source[]) => void;
+}
+
+export default function StudyPane({ kind, index, checker, pdfName, connection, current, onStart, onNeedKey, onJump, onEvidence }: Props) {
+  const last = index.pages.length;
+  const [from, setFrom] = useState("1");
+  const [to, setTo] = useState(String(last));
+  const [count, setCount] = useState(10);
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [error, setError] = useState("");
+  const [run, setRun] = useState(0);
+  const [summary, setSummary] = useState("");
+  const [cards, setCards] = useState<Card[]>([]);
+  const [quiz, setQuiz] = useState<QuizQuestion[]>([]);
+  const stop = useRef<AbortController | null>(null);
+  useEffect(() => () => stop.current?.abort(), []);
+
+  const first = Number(from);
+  const end = Number(to);
+  const validRange = Number.isInteger(first) && Number.isInteger(end) && first >= 1 && end <= last && first <= end;
+  const pages = useMemo(() => (validRange ? index.pages.slice(first - 1, end) : []), [index, first, end, validRange]);
+  const provider = connection && providerById(connection.provider);
+  const requests = useMemo(() => (provider ? requestsFor(kind, pages, provider.budget, count) : 0), [provider, kind, pages, count]);
+  const hasResult = Boolean(summary || cards.length || quiz.length);
+
+  async function make() {
+    if (!connection || !provider) return onNeedKey("This reads the whole file, which is more than a free question covers.");
+    setError("");
+    setSummary("");
+    setCards([]);
+    setQuiz([]);
+    setRun((n) => n + 1);
+    setProgress({ part: 1, parts: Math.max(requests, 1) });
+    onStart();
+    const abort = (stop.current = new AbortController());
+    const job: JobOptions = {
+      pages,
+      checker,
+      budget: provider.budget,
+      signal: abort.signal,
+      onProgress: setProgress,
+      ask: (messages, maxTokens, onText) =>
+        chat(connection, messages, {
+          // Models that think before they write need room for both.
+          maxTokens: connection.provider === "groq" ? Math.min(maxTokens, 2500) : maxTokens + 4000,
+          signal: abort.signal,
+          onText,
+        }),
+    };
+    try {
+      if (kind === "summary") {
+        const text = backUp(await makeSummary(job, setSummary), checker, pages).answer;
+        setSummary(text);
+        onEvidence(parseAnswer(text, checker).flatMap((s) => (s.type === "source" && s.source.found ? [s.source] : [])));
+      }
+      if (kind === "cards") onEvidence((await makeCards(count, job, setCards)).map((c) => c.source));
+      if (kind === "quiz") await makeQuiz(count, job, setQuiz);
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") setError((err as Error).message);
+    } finally {
+      setProgress(null);
+    }
+  }
+
+  function download() {
+    const url = URL.createObjectURL(new Blob([cardsToAnki(cards, pdfName)], { type: "text/plain" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${pdfName.replace(/\.pdf$/i, "")} flashcards.txt`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  const waiting = progress && (
+    <div className="flex items-center gap-3 text-ui text-quiet" aria-live="polite">
+      <Reading />
+      <span>
+        {progress.waitSeconds
+          ? `${provider?.name} asked us to slow down. Going on in ${progress.waitSeconds} seconds.`
+          : progress.parts > 1
+            ? `Reading part ${progress.part} of ${progress.parts}`
+            : "Reading the pages"}
+      </span>
+      <button type="button" onClick={() => stop.current?.abort()} className="btn btn-sm btn-quiet ml-auto">
+        Stop
+      </button>
+    </div>
+  );
+
+  const pageBox = "field !w-16 !px-2 text-center tabular-nums";
+  const controls = (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void make();
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-ui font-medium text-ink">
+        <div className="flex items-center gap-2">
+          <label htmlFor={`${kind}-from`}>Pages</label>
+          <input id={`${kind}-from`} inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value)} className={pageBox} aria-label="First page" />
+          <span className="font-normal text-quiet">to</span>
+          <input inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value)} className={pageBox} aria-label="Last page" />
+        </div>
+        {kind !== "summary" && (
+          <label className="flex items-center gap-2">
+            {kind === "cards" ? "Cards" : "Questions"}
+            <select value={count} onChange={(e) => setCount(Number(e.target.value))} className="field !w-[4.5rem]">
+              {(kind === "cards" ? [10, 20, 40] : [5, 10, 20]).map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      <button type="submit" disabled={!validRange} className={`btn mt-4 w-full ${hasResult ? "btn-quiet" : "btn-primary"}`}>
+        {hasResult ? WORDS[kind].again : WORDS[kind].make}
+      </button>
+      <p className="mt-2.5 text-note text-quiet" aria-live="polite">
+        {!validRange
+          ? `Pick pages between 1 and ${last}.`
+          : provider && requests > 1
+            ? `This takes about ${requests} requests on your ${provider.name} key.`
+            : !provider
+              ? "Runs on your own AI key. A free one works."
+              : ""}
+      </p>
+    </form>
+  );
+
+  return (
+    <div className="px-5 pt-3 pb-8 lg:pt-4">
+      {!hasResult && !progress && (
+        <div className="rise">
+          <h2 className="text-heading font-bold">{WORDS[kind].title}</h2>
+          <p className="mt-1.5 mb-6 text-ui">{WORDS[kind].about}</p>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="mb-5 text-ui text-bad">
+          {error}
+        </p>
+      )}
+
+      {summary && (
+        <article>
+          <h2 className="mb-3 text-heading font-bold">Summary</h2>
+          <AnswerText raw={summary} checker={checker} onJump={onJump} current={current} />
+          {!progress && <Copy text={() => parseAnswer(summary, checker).map((s) => (s.type === "text" ? s.text : s.source.found ? ` (p. ${s.source.page})` : "")).join("").replace(/ +/g, " ")} />}
+        </article>
+      )}
+      {cards.length > 0 && (
+        <Deck
+          key={run}
+          cards={cards}
+          title="Flashcards"
+          onJump={onJump}
+          actions={
+            <button type="button" onClick={download} className="btn btn-sm btn-quiet">
+              Export to Anki
+            </button>
+          }
+        />
+      )}
+      {quiz.length > 0 && <Quiz key={run} questions={quiz} title="Quiz" onJump={onJump} growing={progress !== null} />}
+
+      {waiting && <div className={hasResult ? "mt-7" : ""}>{waiting}</div>}
+      {!progress && <div className={hasResult ? "mt-9 border-t border-line pt-6" : ""}>{controls}</div>}
+    </div>
+  );
+}

@@ -1,159 +1,187 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
-import { ApiError, type SourceType } from "../api";
-import { locatorLabel } from "../format";
-import { SendIcon } from "./icons";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { ApiError, type ChatReply, type ChatSource } from "../api";
+import { Reading } from "../brand";
+import AnswerText from "../tool/AnswerText";
+import { useNewestOnTop } from "../tool/newest";
+import { ArrowUpIcon, XIcon } from "./icons";
 
-export interface ChatSourceLike {
-  document_id: number;
-  page_number: number;
-  snippet: string;
-  source_type: SourceType;
-  source_url?: string | null;
+interface Turn {
+  question: string;
+  about?: string;
+  reply?: ChatReply;
+  error?: string;
 }
 
-interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
-  sources?: ChatSourceLike[];
-}
-
-interface ChatPanelProps {
+interface Props {
   title: string;
-  subtitle: string;
+  hint: string;
+  starters: string[];
   placeholder: string;
-  emptyHint: string;
-  thinkingText: string;
-  onSend: (
-    question: string,
-    history: { role: "user" | "assistant"; content: string }[],
-  ) => Promise<{ answer: string; sources: ChatSourceLike[] }>;
-  /** When set (a single video document), citation chips seek this player
-   *  in place instead of linking out to YouTube. */
-  onVideoSeek?: (seconds: number) => void;
-  className?: string;
+  waiting: string;
+  /** Where the question box goes. Without it, the box sits under the answers. */
+  foot?: HTMLElement | null;
+  /** A passage you selected in the document. */
+  about?: string | null;
+  onAbout?: (text: string | null) => void;
+  onSend: (question: string, history: { role: "user" | "assistant"; content: string }[]) => Promise<ChatReply>;
+  onReply?: (sources: ChatSource[]) => void;
+  /** The link that shows where a passage is. */
+  link: (source: ChatSource) => ReactNode;
 }
 
-/** A citation chip: a page for files, a timestamp for video — clickable
- *  either way (seek the embedded player if one's given, else open YouTube). */
-function SourceChip({ source, onVideoSeek }: { source: ChatSourceLike; onVideoSeek?: (s: number) => void }) {
-  const label = locatorLabel(source.source_type, source.page_number);
-  const chipClass =
-    "rounded-full border border-blue/30 bg-blue/10 px-2 py-0.5 text-[11px] text-blue transition hover:bg-blue/20";
+const ROOM = 2000; // characters the server takes
+// The library's AI sends its sources next to the answer, so there are no
+// markers inside the text to check.
+const NO_MARKERS = { check: (page: number, quote: string) => ({ quote, page, ranges: [], found: false, exact: false }) };
 
-  if (source.source_type === "youtube" && onVideoSeek) {
-    return (
-      <button type="button" onClick={() => onVideoSeek(source.page_number)} title={source.snippet} className={chipClass}>
-        {label}
-      </button>
-    );
-  }
-  return (
-    <Link
-      to={`/documents/${source.document_id}?page=${source.page_number}`}
-      target="_blank"
-      rel="noreferrer"
-      title={source.snippet}
-      className={chipClass}
-    >
-      {label}
-    </Link>
-  );
-}
-
-/** A grounded Q&A chat panel: message list, source-cited chips, input.
- *  Shared by document chat (one source) and topic chat (every source). */
-export default function ChatPanel({
-  title,
-  subtitle,
-  placeholder,
-  emptyHint,
-  thinkingText,
-  onSend,
-  onVideoSeek,
-  className = "",
-}: ChatPanelProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState("");
-  const [thinking, setThinking] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
+/** Questions and answers about one file, or about a whole topic. */
+export default function ChatPanel({ title, hint, starters, placeholder, waiting, foot, about, onAbout, onSend, onReply, link }: Props) {
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [draft, setDraft] = useState("");
+  const field = useRef<HTMLTextAreaElement>(null);
+  const newest = useNewestOnTop(turns.length, turns.length < 2);
+  const current = turns.at(-1);
+  const busy = current !== undefined && !current.reply && !current.error;
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, thinking]);
+    if (about) field.current?.focus();
+  }, [about]);
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    const question = input.trim();
-    if (!question || thinking) return;
-    const history = messages.map((m) => ({ role: m.role, content: m.content }));
-    setMessages((prev) => [...prev, { role: "user", content: question }]);
-    setInput("");
-    setThinking(true);
+  useEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 150)}px`;
+  }, [draft, foot]);
+
+  async function ask(text: string) {
+    const typed = text.trim();
+    if (!typed || busy) return;
+    const passage = about ?? undefined;
+    const question = passage ? `About this passage: “${passage.slice(0, ROOM - typed.length - 30)}”\n${typed}` : typed;
+    const history = turns
+      .filter((t) => t.reply)
+      .slice(-3)
+      .flatMap((t) => [
+        { role: "user" as const, content: t.question },
+        { role: "assistant" as const, content: t.reply!.answer.slice(0, 3000) },
+      ]);
+    setTurns([...turns, { question: typed, about: passage }]);
+    setDraft("");
+    onAbout?.(null);
+    const finish = (change: Partial<Turn>) => setTurns((all) => all.map((t, i) => (i === all.length - 1 ? { ...t, ...change } : t)));
     try {
       const reply = await onSend(question, history);
-      setMessages((prev) => [...prev, { role: "assistant", content: reply.answer, sources: reply.sources }]);
+      finish({ reply });
+      onReply?.(reply.sources);
     } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: err instanceof ApiError ? err.message : "Something went wrong — try again." },
-      ]);
-    } finally {
-      setThinking(false);
+      finish({ error: err instanceof ApiError ? err.message : "The server didn’t answer. Check your connection and try again." });
     }
   }
 
-  return (
-    <section className={`card flex min-h-0 flex-col overflow-hidden !rounded-2xl ${className}`}>
-      <div className="border-b border-edge px-4 py-2.5">
-        <p className="text-sm font-medium text-ink">{title}</p>
-        <p className="text-xs text-dust/80">{subtitle}</p>
+  const composer = (
+    <form
+      className="px-3 pb-3 lg:px-4 lg:pt-2 lg:pb-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void ask(draft);
+      }}
+    >
+      {about && (
+        <div className="rise mb-2 flex items-start gap-2 rounded-box bg-well py-2 pr-1.5 pl-3.5">
+          <p className="line-clamp-2 min-w-0 flex-1 py-1 font-doc text-note text-soft">“{about}”</p>
+          <button type="button" onClick={() => onAbout?.(null)} className="btn-icon !h-8 !w-8" aria-label="Don’t ask about this passage">
+            <XIcon />
+          </button>
+        </div>
+      )}
+      <div className="composer">
+        <textarea
+          ref={field}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              void ask(draft);
+            }
+          }}
+          rows={1}
+          maxLength={about ? 1000 : ROOM}
+          aria-label="Your question"
+          placeholder={about ? "Ask about this passage" : placeholder}
+        />
+        <button type="submit" disabled={busy || !draft.trim()} className="btn btn-primary !h-10 !w-10 !px-0" aria-label="Ask">
+          <ArrowUpIcon />
+        </button>
       </div>
+      <p className="mt-2 px-1 text-[0.75rem] leading-snug text-quiet">AI can misread a page, so check it against the source.</p>
+    </form>
+  );
 
-      <div ref={scrollRef} className="min-h-40 flex-1 space-y-3 overflow-y-auto p-4">
-        {messages.length === 0 && !thinking && <p className="text-sm text-dust/80">{emptyHint}</p>}
-        {messages.map((m, i) => (
-          <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
-            <div
-              className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-                m.role === "user" ? "bg-card text-ink" : "border border-edge bg-lamp text-chalk"
-              }`}
-            >
-              <p className="whitespace-pre-wrap">{m.content}</p>
-              {m.sources && m.sources.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {m.sources.map((s, j) => (
-                    <SourceChip key={j} source={s} onVideoSeek={onVideoSeek} />
-                  ))}
+  return (
+    <>
+      <div className={foot === undefined ? "panel-scroll px-6 pt-6 pb-5" : "px-5 pt-3 pb-5 lg:pt-4"}>
+        {turns.length === 0 && (
+          <div className="rise">
+            <h2 className="text-heading font-bold">{title}</h2>
+            <p className="mt-1.5 max-w-[56ch] text-ui">{hint}</p>
+            <div className="mt-5 flex flex-col items-start gap-2">
+              {starters.map((s) => (
+                <button key={s} type="button" onClick={() => void ask(s)} className="ask min-h-10">
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {turns.map((t, i) => (
+          <article key={i} ref={i === turns.length - 1 ? newest.ref : undefined} className="max-w-[68ch] pt-3 pb-8 first:pt-1" style={i === turns.length - 1 ? newest.style : undefined}>
+            {t.about && <blockquote className="mb-2 line-clamp-3 font-doc text-ui text-quiet">“{t.about}”</blockquote>}
+            <h2 className="text-heading font-bold [overflow-wrap:anywhere]">{t.question}</h2>
+            <div className="mt-2.5" aria-live="polite">
+              {t.reply && (
+                <div className="rise">
+                  <AnswerText raw={t.reply.answer} checker={NO_MARKERS} onJump={() => {}} />
+                  {t.reply.sources.length > 0 && (
+                    <p className="mt-4 text-ui leading-loose text-quiet">
+                      Read it on{" "}
+                      {t.reply.sources.map((s, j) => (
+                        <span key={j}>{link(s)} </span>
+                      ))}
+                    </p>
+                  )}
+                </div>
+              )}
+              {!t.reply && !t.error && (
+                <p className="rise flex items-center gap-3 text-ui text-quiet">
+                  <Reading />
+                  {waiting}
+                </p>
+              )}
+              {t.error && (
+                <div role="alert" className="text-ui">
+                  <p className="text-bad">{t.error}</p>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-quiet mt-3"
+                    onClick={() => {
+                      setTurns(turns.filter((x) => x !== t));
+                      setDraft(t.question);
+                      onAbout?.(t.about ?? null);
+                      field.current?.focus();
+                    }}
+                  >
+                    Edit and retry
+                  </button>
                 </div>
               )}
             </div>
-          </div>
+          </article>
         ))}
-        {thinking && (
-          <div className="flex justify-start">
-            <div className="rounded-2xl border border-edge bg-lamp px-3.5 py-2 text-sm text-dust">{thinkingText}</div>
-          </div>
-        )}
       </div>
-
-      <form onSubmit={handleSubmit} className="flex gap-2 border-t border-edge p-3">
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={placeholder}
-          maxLength={2000}
-          className="min-w-0 flex-1 rounded-xl border border-edge bg-lamp px-3 py-2 text-sm text-ink placeholder:text-dust/80 focus:border-blue/60 focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={thinking || !input.trim()}
-          className="rounded-xl bg-blue px-3.5 text-white transition-[background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-bluedark active:scale-90 active:duration-75 active:ease-[var(--ease-press)] disabled:opacity-40"
-          title="Send"
-        >
-          <SendIcon />
-        </button>
-      </form>
-    </section>
+      {foot === undefined ? composer : foot && createPortal(composer, foot)}
+    </>
   );
 }

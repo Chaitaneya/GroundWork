@@ -31,14 +31,14 @@ export default function QuizzesSection({ topicId }: { topicId: number }) {
       setQuizzes((prev) => [...(prev ?? []), quiz]);
       invalidate("dashboard");
       setTitle("");
-      toast.success(`Created "${quiz.title}"`);
+      toast.success(`Created ${quiz.title}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not reach the server");
     }
   }
 
   async function onDelete(id: number) {
-    if (!confirm("Delete this quiz, its questions, and all attempts?")) return;
+    if (!confirm("Delete this quiz with its questions and scores? You can’t undo this.")) return;
     const removed = quizzes?.find((q) => q.id === id) ?? null;
     setQuizzes((prev) => (prev ?? []).filter((q) => q.id !== id));
     try {
@@ -52,53 +52,37 @@ export default function QuizzesSection({ topicId }: { topicId: number }) {
   }
 
   return (
-    <div className="space-y-6">
-      <GenerateBar topicId={topicId} kind="quiz" onDone={() => { load(); invalidate("dashboard"); }} />
+    <div className="space-y-3">
+      <GenerateBar topicId={topicId} kind="quiz" onDone={() => { void load(); invalidate("dashboard"); }} />
       {quizzes === null && (
-        <ul className="space-y-2">
-          {[0, 1, 2].map((i) => (
-            <li key={i} className="card space-y-1.5 px-4 py-3">
-              <Skeleton className="h-4 w-1/2 max-w-sm" />
-              <Skeleton className="h-3.5 w-24" />
-            </li>
-          ))}
-        </ul>
+        <div className="card p-6">
+          <Skeleton className="h-4 w-1/2 max-w-sm" />
+        </div>
       )}
-      {quizzes !== null && quizzes.length === 0 && (
-        <EmptyState message="No quizzes yet — create one below, then add questions to it." />
-      )}
-      <ul className="space-y-2">
+      {quizzes?.length === 0 && <EmptyState title="No quizzes yet" message="Make one from your files, or start an empty one below and add your own questions." />}
+      <ul className="grid gap-3 sm:grid-cols-2">
         {(quizzes ?? []).map((q) => (
-          <li
-            key={q.id}
-            className="card card-interactive flex items-center justify-between px-4 py-3"
-          >
-            <Link to={`/quizzes/${q.id}`} className="min-w-0 flex-1">
-              <p className="font-medium text-ink hover:text-bluedark">{q.title}</p>
-              <p className="text-xs text-dust/80">
+          <li key={q.id} className="card card-interactive group relative p-6">
+            <Link to={`/quizzes/${q.id}`} className="block after:absolute after:inset-0 after:rounded-box">
+              <h2 className="pr-10 text-heading font-bold">{q.title}</h2>
+              <p className="mt-1 text-ui text-quiet">
                 {q.question_count} {q.question_count === 1 ? "question" : "questions"}
               </p>
             </Link>
-            <div className="ml-3 flex items-center gap-1">
-              <Button variant="icon" danger onClick={() => onDelete(q.id)} title="Delete quiz">
-                <XIcon className="h-4 w-4" />
-              </Button>
-            </div>
+            <Button variant="icon" danger onClick={() => onDelete(q.id)} aria-label={`Delete ${q.title}`} title="Delete" className="!absolute top-3.5 right-3 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+              <XIcon className="h-4 w-4" />
+            </Button>
           </li>
         ))}
       </ul>
 
-      <form onSubmit={onCreate} className="card flex max-w-xl gap-3 p-5">
-        <input
-          required
-          maxLength={255}
-          placeholder="Quiz title, e.g. Normalization basics"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          className="flex-1 rounded-lg border border-edge px-3 py-2 focus:border-blue/60 focus:outline-none"
-        />
-        <Button type="submit">Create</Button>
-        {error && <p className="text-sm text-[#B4231F]">{error}</p>}
+      <form onSubmit={onCreate} className="!mt-8 max-w-xl rounded-box p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
+        <h2 className="mb-3 text-heading font-bold">Start an empty quiz</h2>
+        <div className="flex gap-2">
+          <input required maxLength={255} placeholder="Normalization basics" aria-label="Quiz title" value={title} onChange={(e) => setTitle(e.target.value)} className="field flex-1" />
+          <Button type="submit">Create</Button>
+        </div>
+        {error && <p role="alert" className="mt-2 text-ui text-bad">{error}</p>}
       </form>
     </div>
   );

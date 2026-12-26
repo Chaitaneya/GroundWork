@@ -1,130 +1,177 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { ApiError, fetchReviewQueue, reviewFlashcard, type QueueCard } from "../api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError, fetchFlashcardSources, fetchReviewQueue, reviewFlashcard, type Chunk, type QueueCard } from "../api";
+import { Reading } from "../brand";
 import { invalidate } from "../cache";
 import Button from "../components/Button";
-import { EmptyIcon } from "../components/icons";
 import { useToast } from "../components/Toast";
+import { openAt } from "../find";
+import { locatorLabel } from "../format";
+import SwipeCard, { Pile, type SwipeHandle } from "../tool/SwipeCard";
 
-const RATINGS: { value: 1 | 2 | 3 | 4; label: string; key: string; classes: string }[] = [
-  { value: 1, label: "Again", key: "1", classes: "btn-rate-again" },
-  { value: 2, label: "Hard", key: "2", classes: "btn-rate-hard" },
-  { value: 3, label: "Good", key: "3", classes: "btn-rate-good" },
-  { value: 4, label: "Easy", key: "4", classes: "btn-rate-easy" },
+type Rating = 1 | 2 | 3 | 4;
+const RATINGS: { value: Rating; label: string; means: string }[] = [
+  { value: 1, label: "Again", means: "I forgot" },
+  { value: 2, label: "Hard", means: "It took effort" },
+  { value: 3, label: "Good", means: "I knew it" },
+  { value: 4, label: "Easy", means: "No effort" },
 ];
+
+/** The page a card came from, looked up when you turn it over. */
+function CardSource({ card }: { card: QueueCard }) {
+  const [chunk, setChunk] = useState<Chunk | null>(null);
+  useEffect(() => {
+    let gone = false;
+    fetchFlashcardSources(card.id).then((all) => !gone && setChunk(all[0] ?? null), () => {});
+    return () => {
+      gone = true;
+    };
+  }, [card.id]);
+  if (!chunk) return null;
+  return (
+    <a
+      href={`/documents/${chunk.document_id}?page=${chunk.page_number}`}
+      target="_blank"
+      rel="noreferrer"
+      onClick={() => openAt(chunk.document_id, chunk.page_number, chunk.content)}
+      className="chip rise !inline-block"
+    >
+      {locatorLabel(chunk.source_type, chunk.page_number)}
+    </a>
+  );
+}
 
 export default function ReviewPage() {
   const toast = useToast();
   const [queue, setQueue] = useState<QueueCard[] | null>(null);
-  const [revealed, setRevealed] = useState(false);
+  const [error, setError] = useState("");
+  const [flipped, setFlipped] = useState(false);
   const [done, setDone] = useState(0);
+  const held = useRef<SwipeHandle>(null);
+  const chosen = useRef<Rating | null>(null);
 
   useEffect(() => {
     fetchReviewQueue()
       .then(setQueue)
-      .catch((err) =>
-        toast.error(err instanceof ApiError ? err.message : "Could not load your review queue"),
-      );
-  }, [toast]);
+      .catch((err) => setError(err instanceof ApiError ? err.message : "Your cards didn’t load. Check your connection and reload the page."));
+  }, []);
 
-  const card = queue?.[0] ?? null;
+  const rate = useCallback((value: Rating) => {
+    chosen.current = value;
+    held.current?.leave(value !== 1);
+  }, []);
 
-  const rate = useCallback(
-    async (rating: 1 | 2 | 3 | 4) => {
-      if (!card) return;
-      try {
-        await reviewFlashcard(card.id, rating);
-        invalidate("dashboard");
-        setQueue((prev) => (prev ?? []).slice(1));
-        setRevealed(false);
-        setDone((n) => n + 1);
-      } catch (err) {
-        toast.error(err instanceof ApiError ? err.message : "Couldn't save that review — try again");
-      }
-    },
-    [card, toast],
-  );
+  /** The card has left. Save the rating, and bring the card back if that fails. */
+  function gone(right: boolean) {
+    const card = queue![0];
+    const value = chosen.current ?? (right ? 3 : 1); // a swipe means Good or Again
+    chosen.current = null;
+    setQueue(queue!.slice(1));
+    setDone((n) => n + 1);
+    setFlipped(false);
+    reviewFlashcard(card.id, value)
+      .then(() => invalidate("dashboard"))
+      .catch((err) => {
+        toast.error(err instanceof ApiError ? err.message : "That rating didn’t save. Rate the card again.");
+        setQueue((now) => [card, ...(now ?? [])]);
+        setDone((n) => n - 1);
+      });
+  }
 
-  // keyboard: space flips, 1-4 rates
+  // Space turns the card over, 1 to 4 rate it.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if ((e.target as HTMLElement).closest("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.code === "Space") {
         e.preventDefault();
-        setRevealed(true);
-      } else if (revealed && ["1", "2", "3", "4"].includes(e.key)) {
-        rate(Number(e.key) as 1 | 2 | 3 | 4);
+        setFlipped((f) => !f);
+      } else if (flipped && ["1", "2", "3", "4"].includes(e.key)) {
+        rate(Number(e.key) as Rating);
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [revealed, rate]);
+  }, [flipped, rate]);
 
-  if (queue === null) {
-    return <p className="text-dust">Loading your review queue…</p>;
+  if (error) return <p role="alert" className="card p-6 text-body text-bad">{error}</p>;
+  if (!queue) {
+    return (
+      <div className="flex min-h-[60dvh] items-center justify-center" role="status" aria-label="Loading your cards">
+        <Reading />
+      </div>
+    );
   }
 
+  const card = queue[0];
   if (!card) {
     return (
-      <div className="mx-auto max-w-md py-16 text-center">
-        <EmptyIcon className="mx-auto h-10 w-10 text-dust/50" />
-        <h2 className="mt-3 font-display text-2xl font-semibold text-ink">
-          {done > 0 ? `${done} card${done === 1 ? "" : "s"} reviewed.` : "Nothing due right now."}
-        </h2>
-        <p className="mt-2 text-dust">
-          Cards come back when the schedule says so. Add more from any topic's
-          Flashcards tab.
+      <div className="sheet rise mx-auto flex min-h-[26rem] max-w-2xl flex-col p-7 sm:p-10">
+        <h1 className="max-w-[14ch] text-[clamp(2.25rem,5vw,3.75rem)] leading-[1] font-bold tracking-[-0.045em]">
+          {done > 0 ? `${done} ${done === 1 ? "card" : "cards"} reviewed.` : "Nothing to review right now."}
+        </h1>
+        <p className="mt-4 max-w-[46ch] text-body">
+          {done > 0 ? "Each one comes back when you’re about to need it." : "Make cards inside any topic, and they show up here when they’re due."}
         </p>
-        <Link to="/dashboard" className="mt-4 inline-block font-medium text-blue hover:underline">
-          Back to dashboard
-        </Link>
+        <Button href={done > 0 ? "/dashboard" : "/subjects"} className="btn-lg mt-auto w-fit">
+          {done > 0 ? "Back home" : "Open your subjects"}
+        </Button>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-xl">
-      <div className="mb-3 flex items-baseline justify-between">
-        <p className="font-mono text-xs text-dust">
-          {queue.length} left · {card.subject_name} / {card.topic_name}
-        </p>
-        {done > 0 && <p className="font-mono text-xs text-dust/70">{done} done</p>}
+    <div className="mx-auto flex max-w-xl flex-col pt-2 sm:pt-6">
+      <div className="flex items-center gap-3 px-1">
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
+          <div className="h-full origin-left rounded-full bg-ink transition-transform duration-500 ease-spring" style={{ transform: `scaleX(${done / (done + queue.length)})` }} />
+        </div>
+        <p className="text-note font-medium text-quiet">{queue.length} left</p>
+      </div>
+      <h1 className="mt-5 px-1 text-ui font-medium text-quiet">
+        {card.topic_name}, {card.subject_name}
+      </h1>
+
+      <div className="relative mt-3 mb-9 h-[min(23rem,48dvh)] [perspective:1600px]">
+        <Pile>
+          {queue.slice(0, 3).map((c, depth) => ({
+            key: c.id,
+            card: (
+              <SwipeCard
+                ref={depth === 0 ? held : undefined}
+                live={depth === 0}
+                flipped={flipped && depth === 0}
+                onFlip={() => setFlipped((f) => !f)}
+                onGone={gone}
+                front={<p className="text-[1.5rem] leading-[1.22] font-bold tracking-[-0.026em] text-balance whitespace-pre-wrap text-ink">{c.front}</p>}
+                back={
+                  <>
+                    <p className="text-[1.1875rem] leading-relaxed whitespace-pre-wrap text-ink">{c.back}</p>
+                    {c.origin === "ai" && flipped && depth === 0 && (
+                      <p className="mt-4 min-h-6">
+                        <CardSource card={c} />
+                      </p>
+                    )}
+                  </>
+                }
+              />
+            ),
+          }))}
+        </Pile>
       </div>
 
-      {/* the index card — a real object resting on the desk, not a flat div */}
-      <div className="index-card ruled min-h-64 rotate-[-0.6deg] p-7 pt-4 transition-transform duration-200 ease-[var(--ease-out)] hover:rotate-0">
-        <p className="font-mono text-[11px] tracking-wide text-[#9AA6B8] uppercase">Q</p>
-        <p className="mt-3 font-display text-xl leading-relaxed font-semibold whitespace-pre-wrap">
-          {card.front}
-        </p>
-
-        {revealed && (
-          <>
-            <p className="mt-6 font-mono text-[11px] tracking-wide text-[#9AA6B8] uppercase">A</p>
-            <p className="mt-2 text-lg leading-relaxed whitespace-pre-wrap">{card.back}</p>
-          </>
-        )}
-      </div>
-
-      <div className="mt-6">
-        {!revealed ? (
-          <Button onClick={() => setRevealed(true)} className="w-full !py-3">
-            Show answer
-          </Button>
-        ) : (
-          <div className="grid grid-cols-4 gap-3">
-            {RATINGS.map((r) => (
-              <button key={r.value} onClick={() => rate(r.value)} className={`btn-rate ${r.classes}`}>
-                {r.label}
-                <span className="font-mono text-[10px] font-normal opacity-70">{r.key}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      <p className="mt-3 text-center font-mono text-xs text-dust/70">
-        space to flip · 1–4 to rate · Again = forgot, Easy = instant
-      </p>
+      {flipped ? (
+        <div className="grid grid-cols-4 gap-2" role="group" aria-label="How well did you know it?">
+          {RATINGS.map((r) => (
+            <button key={r.value} type="button" onClick={() => rate(r.value)} className={`btn !h-16 flex-col !gap-0 !px-1 ${r.value === 3 ? "btn-primary" : "btn-quiet"} !rounded-box`}>
+              {r.label}
+              <span className={`text-[0.6875rem] font-medium ${r.value === 3 ? "opacity-70" : "text-quiet"}`}>{r.means}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <Button onClick={() => setFlipped(true)} className="!h-16 !rounded-box">Show the answer</Button>
+      )}
+      <p className="mt-4 text-center text-note text-quiet max-md:hidden">Space turns the card over. Keys 1 to 4 rate it.</p>
+      <p className="mt-4 text-center text-note text-quiet md:hidden">Swipe right if you knew it, left if you forgot.</p>
     </div>
   );
 }

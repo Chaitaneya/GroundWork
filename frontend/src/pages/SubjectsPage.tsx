@@ -1,9 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Button from "../components/Button";
-import { PencilIcon, PlusIcon, XIcon } from "../components/icons";
+import { PencilIcon, XIcon } from "../components/icons";
 import { Link } from "react-router-dom";
 import { getCached, invalidate } from "../cache";
-import EmptyState from "../components/EmptyState";
 import { useQuickAdd } from "../components/QuickAdd";
 import Skeleton from "../components/Skeleton";
 import { useToast } from "../components/Toast";
@@ -44,14 +43,14 @@ export default function SubjectsPage() {
       invalidate("subjects");
       setName("");
       setDescription("");
-      toast.success(`Added "${subject.name}"`);
+      toast.success(`Added ${subject.name}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not reach the server");
     }
   }
 
   async function onDelete(id: number) {
-    if (!confirm("Delete this subject and all its topics?")) return;
+    if (!confirm("Delete this subject and everything in it? You can’t undo this.")) return;
     const removed = subjects?.find((s) => s.id === id) ?? null;
     setSubjects((prev) => (prev ?? []).filter((s) => s.id !== id));
     try {
@@ -87,116 +86,70 @@ export default function SubjectsPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <section>
-        <h2 className="mb-4 text-xl font-semibold text-ink">Your subjects</h2>
-        {subjects === null && !error && (
-          <ul className="grid gap-4 sm:grid-cols-2">
-            {[0, 1, 2, 3].map((i) => (
-              <li key={i} className="card space-y-2 p-5">
-                <Skeleton className="h-4 w-2/3 max-w-40" />
-                <Skeleton className="h-3.5 w-1/3 max-w-24" />
-              </li>
-            ))}
-          </ul>
-        )}
-        {error && <p className="mb-3 text-sm text-[#B4231F]">{error}</p>}
-        {subjects !== null && subjects.length === 0 && (
-          <EmptyState
-            message="No subjects yet — create your first one below, or drop in a file and we'll set one up for you."
-            action={
-              <Button onClick={() => quickAdd.open()} className="flex items-center gap-1.5">
-                <PlusIcon className="h-4 w-4" />
-                Add material
-              </Button>
-            }
-          />
-        )}
-        <ul className="grid gap-4 sm:grid-cols-2">
-          {(subjects ?? []).map((s) => (
-            <li key={s.id} className="card card-interactive group p-5">
-              {draft?.id === s.id ? (
-                <form onSubmit={onSaveEdit} className="space-y-2">
-                  <input
-                    required
-                    maxLength={200}
-                    value={draft.name}
-                    onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                    className="w-full rounded-lg border border-edge px-3 py-1.5 focus:border-blue/60 focus:outline-none"
-                  />
-                  <input
-                    maxLength={2000}
-                    placeholder="Description (optional)"
-                    value={draft.description}
-                    onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                    className="w-full rounded-lg border border-edge px-3 py-1.5 focus:border-blue/60 focus:outline-none"
-                  />
-                  <div className="flex gap-2">
-                    <Button type="submit" className="!px-3 !py-1.5 !text-[13px]">
-                      Save
-                    </Button>
-                    <button
-                      type="button"
-                      onClick={() => setDraft(null)}
-                      className="rounded-lg px-3 py-1.5 text-sm text-dust hover:text-ink"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <div className="flex items-start justify-between gap-2">
-                  <Link to={`/subjects/${s.id}`} className="min-w-0 flex-1">
-                    <h3 className="truncate font-semibold text-ink group-hover:text-bluedark">
-                      {s.name}
-                    </h3>
-                    {s.description && (
-                      <p className="mt-1 line-clamp-2 text-sm text-dust">{s.description}</p>
-                    )}
-                    <p className="mt-2 text-xs font-medium text-dust/80">
-                      {s.topic_count} {s.topic_count === 1 ? "topic" : "topics"}
-                    </p>
-                  </Link>
-                  <div className="flex gap-1">
-                    <Button
-                      variant="icon"
-                      onClick={() => setDraft({ id: s.id, name: s.name, description: s.description })}
-                      title="Edit subject"
-                    >
-                      <PencilIcon className="h-4 w-4" />
-                    </Button>
-                    <Button variant="icon" danger onClick={() => onDelete(s.id)} title="Delete subject">
-                      <XIcon className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              )}
+    <div>
+      <h1 className="px-1 pt-3 pb-6 text-title font-bold">Your subjects</h1>
+      {error && <p role="alert" className="mb-3 px-1 text-ui text-bad">{error}</p>}
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {subjects === null &&
+          !error &&
+          [0, 1, 2].map((i) => (
+            <li key={i} className="card min-h-44 p-6">
+              <Skeleton className="h-5 w-3/5" />
+              <Skeleton className="mt-3 h-4 w-4/5" />
             </li>
           ))}
-        </ul>
-      </section>
-
-      <section className="max-w-md">
-        <h2 className="mb-4 text-xl font-semibold text-ink">Add a subject</h2>
-        <form onSubmit={onCreate} className="card space-y-3 p-5">
-          <input
-            required
-            maxLength={200}
-            placeholder="Subject name, e.g. Operating Systems"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full rounded-lg border border-edge px-3 py-2 focus:border-blue/60 focus:outline-none"
-          />
-          <input
-            maxLength={2000}
-            placeholder="Description (optional)"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className="w-full rounded-lg border border-edge px-3 py-2 focus:border-blue/60 focus:outline-none"
-          />
-          <Button type="submit">Add subject</Button>
-        </form>
-      </section>
+        {(subjects ?? []).map((s) => (
+          <li key={s.id} className="card card-interactive group relative flex min-h-44 flex-col p-6">
+            {draft?.id === s.id ? (
+              <form onSubmit={onSaveEdit} className="space-y-2">
+                <input required maxLength={200} value={draft.name} aria-label="Subject name" onChange={(e) => setDraft({ ...draft, name: e.target.value })} className="field" />
+                <input maxLength={2000} placeholder="What it covers" aria-label="Description" value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} className="field" />
+                <div className="flex gap-2 pt-1">
+                  <Button type="submit" className="btn-sm">Save</Button>
+                  <Button variant="quiet" onClick={() => setDraft(null)} className="btn-sm">Cancel</Button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <Link to={`/subjects/${s.id}`} state={{ subject: s }} className="flex flex-1 flex-col after:absolute after:inset-0 after:rounded-box">
+                  <h2 className="pr-16 text-[1.375rem] leading-tight font-bold tracking-[-0.025em]">{s.name}</h2>
+                  {s.description && <p className="mt-1.5 line-clamp-2 text-ui">{s.description}</p>}
+                  <p className="mt-auto pt-6 text-note font-medium text-quiet">
+                    {s.topic_count} {s.topic_count === 1 ? "topic" : "topics"}
+                  </p>
+                </Link>
+                <div className="absolute top-3.5 right-3 flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+                  <Button variant="icon" onClick={() => setDraft({ id: s.id, name: s.name, description: s.description })} aria-label={`Edit ${s.name}`} title="Edit">
+                    <PencilIcon className="h-4 w-4" />
+                  </Button>
+                  <Button variant="icon" danger onClick={() => onDelete(s.id)} aria-label={`Delete ${s.name}`} title="Delete">
+                    <XIcon className="h-4 w-4" />
+                  </Button>
+                </div>
+              </>
+            )}
+          </li>
+        ))}
+        {subjects !== null && (
+          <li className="rounded-box p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
+            <form onSubmit={onCreate} className="space-y-2">
+              <h2 className="mb-3 text-heading font-bold">{subjects.length === 0 ? "Start with one subject" : "Add a subject"}</h2>
+              <input required maxLength={200} placeholder="Operating Systems" aria-label="Subject name" value={name} onChange={(e) => setName(e.target.value)} className="field" />
+              <input maxLength={2000} placeholder="What it covers (optional)" aria-label="Description" value={description} onChange={(e) => setDescription(e.target.value)} className="field" />
+              <Button type="submit" className="!mt-3 btn-sm">Add subject</Button>
+            </form>
+          </li>
+        )}
+      </ul>
+      {subjects !== null && subjects.length === 0 && (
+        <p className="mt-6 px-1 text-ui">
+          Or{" "}
+          <button type="button" onClick={() => quickAdd.open()} className="link">
+            add a file
+          </button>{" "}
+          and name the subject as you go.
+        </p>
+      )}
     </div>
   );
 }

@@ -17,3 +17,7 @@ dist/
 .vscode/
 .idea/
 docs/
+
+# Cloudflare local state and secrets
+.wrangler/
+.dev.vars*

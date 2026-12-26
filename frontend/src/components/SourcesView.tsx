@@ -1,53 +1,37 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import type { Chunk } from "../api";
 import { locatorLabel } from "../format";
+import { openAt } from "../find";
+import { Reading } from "../brand";
 
-/** Expandable "show sources" affordance for AI-generated items — renders the
- *  exact passages (page for files, timestamp for videos) the item came from. */
+/** The passages an AI-made item came from. Hidden until you ask for them. */
 export default function SourcesView({ fetch }: { fetch: () => Promise<Chunk[]> }) {
   const [chunks, setChunks] = useState<Chunk[] | null>(null);
   const [open, setOpen] = useState(false);
 
   async function toggle() {
-    if (!open && chunks === null) setChunks(await fetch());
     setOpen(!open);
+    if (!open && chunks === null) setChunks(await fetch());
   }
 
   return (
     <div>
-      <button
-        onClick={toggle}
-        className="text-xs font-medium text-blue hover:underline"
-      >
-        {open ? "Hide sources" : "Show sources"}
+      <button type="button" onClick={() => void toggle()} aria-expanded={open} className="link -my-1 py-1 text-note">
+        {open ? "Hide the source" : "Where does this come from?"}
       </button>
       {open && (
-        <div className="mt-2 space-y-2">
-          {chunks === null && <p className="text-xs text-dust">Loading…</p>}
-          {chunks !== null && chunks.length === 0 && (
-            <p className="text-xs text-dust">No source records.</p>
-          )}
-          {(chunks ?? []).map((c) => (
-            <blockquote
-              key={c.id}
-              className="rounded-lg border-l-2 border-blue/30 bg-transparent px-3 py-2"
-            >
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-dust/80">
-                Source ·{" "}
-                <Link
-                  to={`/documents/${c.document_id}?page=${c.page_number}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-blue hover:underline"
-                >
+        <div className="rise mt-3 space-y-3">
+          {chunks === null && <Reading />}
+          {chunks?.length === 0 && <p className="text-note text-quiet">No source on record.</p>}
+          {chunks?.map((c) => (
+            <figure key={c.id} className="rounded-box bg-well p-4">
+              <blockquote className="font-doc text-ui leading-relaxed whitespace-pre-wrap text-ink">{c.content}</blockquote>
+              <figcaption className="mt-3">
+                <a href={`/documents/${c.document_id}?page=${c.page_number}`} target="_blank" rel="noreferrer" onClick={() => openAt(c.document_id, c.page_number, c.content)} className="chip">
                   {locatorLabel(c.source_type, c.page_number)}
-                </Link>
-              </p>
-              <p className="whitespace-pre-wrap text-xs leading-relaxed text-dust">
-                {c.content}
-              </p>
-            </blockquote>
+                </a>
+              </figcaption>
+            </figure>
           ))}
         </div>
       )}

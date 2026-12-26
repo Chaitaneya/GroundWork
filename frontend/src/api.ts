@@ -32,16 +32,25 @@ export class ApiError extends Error {
   }
 }
 
+/** Pages that work without an account. A dead token must not pull you off them. */
+const OPEN_PAGES = /^\/(login|register|forgot-password|reset-password|status)(\/|$)/;
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const sent = token;
   const headers = new Headers(init.headers);
-  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (sent) headers.set("Authorization", `Bearer ${sent}`);
   const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
-  // A 401 while we HOLD a token means the token expired or was revoked —
-  // drop it and send the user to login instead of every action silently
-  // failing. (A 401 with no token is just a wrong password on /login.)
-  if (res.status === 401 && token) {
+  // A 401 while we sent a token means the token is over. (A 401 without one is
+  // a wrong password on /login.)
+  if (res.status === 401 && sent) {
+    const saved = localStorage.getItem(TOKEN_KEY);
+    if (saved && saved !== sent) {
+      // Another tab signed in again or changed the password. Use its token.
+      token = saved;
+      return request(path, init);
+    }
     setToken(null);
-    window.location.assign("/login");
+    if (!OPEN_PAGES.test(window.location.pathname)) window.location.assign("/login");
   }
   if (!res.ok) {
     let detail = `Request failed (${res.status})`;
@@ -137,8 +146,6 @@ export interface HealthResponse {
 export interface DbCheckResponse {
   connected: boolean;
   detail?: string;
-  postgres_version?: string;
-  server_time?: string;
 }
 
 // ---------- auth ----------
@@ -171,11 +178,14 @@ export async function loginWithGoogle(credential: string): Promise<void> {
 export const updateProfile = (displayName: string) =>
   patchJson<User>("/api/auth/me", { display_name: displayName });
 
-export const changePassword = (currentPassword: string, newPassword: string) =>
-  postJson<void>("/api/auth/change-password", {
+/** Signs out every other device. This one gets a new token and stays in. */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  const { access_token } = await postJson<{ access_token: string }>("/api/auth/change-password", {
     current_password: currentPassword,
     new_password: newPassword,
   });
+  setToken(access_token);
+}
 
 export const deleteAccount = () => request<void>("/api/auth/me", { method: "DELETE" });
 
@@ -229,13 +239,13 @@ export const listDocuments = (topicId: number) =>
   request<Document[]>(`/api/topics/${topicId}/documents`);
 export const getDocument = (id: number) => request<Document>(`/api/documents/${id}`);
 
-/** Fetch the original file (auth'd) and return an object URL for embedding. */
-export async function fetchDocumentFileUrl(id: number): Promise<string> {
+/** The original file. Videos have none. */
+export async function fetchDocumentFile(id: number): Promise<Blob> {
   const headers = new Headers();
   if (token) headers.set("Authorization", `Bearer ${token}`);
   const res = await fetch(`${API_BASE}/api/documents/${id}/file`, { headers });
-  if (!res.ok) throw new ApiError(res.status, "Original file is not available — re-upload it.");
-  return URL.createObjectURL(await res.blob());
+  if (!res.ok) throw new ApiError(res.status, "We don’t have the original file. Upload it again to read it here.");
+  return res.blob();
 }
 
 export interface ChatSource {

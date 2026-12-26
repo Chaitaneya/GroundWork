@@ -4,15 +4,15 @@ import { Link, type LinkProps } from "react-router-dom";
 type Variant = "primary" | "quiet" | "danger" | "icon";
 
 const VARIANT_CLASS: Record<Variant, string> = {
-  primary: "btn-marker",
-  quiet: "btn-quiet",
-  danger: "btn-danger",
+  primary: "btn btn-primary",
+  quiet: "btn btn-quiet",
+  danger: "btn btn-danger",
   icon: "btn-icon",
 };
 
 interface CommonProps {
   variant?: Variant;
-  /** Icon-only variant, hover-tinted red instead of blue — for delete actions. */
+  /** Icon-only variant, tinted red on hover — for delete actions. */
   danger?: boolean;
   className?: string;
   children?: ReactNode;

@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 interface ComboBoxProps<T> {
   items: T[];
@@ -32,7 +32,8 @@ export default function ComboBox<T>({
 }: ComboBoxProps<T>) {
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(0);
-  const wrapRef = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const listId = useId();
 
   const trimmed = value.trim();
@@ -49,6 +50,36 @@ export default function ComboBox<T>({
   const showCreate = trimmed !== "" && !exactMatch;
 
   const rowCount = filtered.length + (showCreate ? 1 : 0);
+  const shown = open && rowCount > 0;
+
+  // The list goes in the browser's top layer, so the dialog around it can't
+  // cut it off. It opens upward when there's no room below.
+  useLayoutEffect(() => {
+    const menu = list.current;
+    if (!shown || !menu) return;
+    const place = () => {
+      const box = input.current!.getBoundingClientRect();
+      const below = innerHeight - box.bottom - 18;
+      const above = box.top - 18;
+      const up = below < 170 && above > below;
+      Object.assign(menu.style, {
+        left: `${box.left}px`,
+        width: `${box.width}px`,
+        top: up ? "auto" : `${box.bottom + 6}px`,
+        bottom: up ? `${innerHeight - box.top + 6}px` : "auto",
+        maxHeight: `${Math.min(240, up ? above : below)}px`,
+      });
+    };
+    menu.showPopover();
+    place();
+    addEventListener("scroll", place, true);
+    addEventListener("resize", place);
+    return () => {
+      removeEventListener("scroll", place, true);
+      removeEventListener("resize", place);
+      if (menu.matches(":popover-open")) menu.hidePopover();
+    };
+  }, [shown]);
 
   function close() {
     setOpen(false);
@@ -89,23 +120,37 @@ export default function ComboBox<T>({
     }
   }
 
+  const option = (index: number, label: string, key: string | number) => (
+    <li
+      key={key}
+      id={`${listId}-${index}`}
+      role="option"
+      aria-selected={highlighted === index}
+      onMouseDown={(e) => e.preventDefault()} // keep focus in the input through the click
+      onClick={() => commit(index)}
+      onMouseEnter={() => setHighlighted(index)}
+      className="flex min-h-10 cursor-pointer items-center rounded-[0.625rem] px-3 text-ui font-medium text-ink aria-selected:bg-well"
+    >
+      <span className="truncate">{label}</span>
+    </li>
+  );
+
   return (
     <div
-      ref={wrapRef}
-      className={`relative ${className}`}
+      className={className}
       onBlur={(e) => {
-        // Only close once focus actually leaves the whole combobox (a click
-        // on an option first fires blur on the input, then focus never
-        // lands inside — the relatedTarget check tells them apart).
+        // Only close once focus leaves the whole thing, not on a click inside.
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) close();
       }}
     >
       <input
+        ref={input}
         type="text"
         role="combobox"
-        aria-expanded={open}
+        aria-expanded={shown}
         aria-controls={listId}
         aria-autocomplete="list"
+        aria-activedescendant={shown ? `${listId}-${highlighted}` : undefined}
         autoComplete="off"
         disabled={disabled}
         placeholder={placeholder}
@@ -117,46 +162,12 @@ export default function ComboBox<T>({
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
-        className="w-full rounded-[10px] border border-edge bg-lamp px-3 py-2.5 text-[14px] text-ink placeholder:text-dust/70 focus:border-blue/60 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+        className="field"
       />
-      {open && rowCount > 0 && (
-        <ul
-          id={listId}
-          role="listbox"
-          className="absolute z-20 mt-1.5 max-h-52 w-full overflow-y-auto rounded-[10px] border border-edge bg-lamp p-1"
-          style={{ boxShadow: "var(--sh-3)" }}
-        >
-          {filtered.map((item, i) => (
-            <li
-              key={getKey(item)}
-              role="option"
-              aria-selected={highlighted === i}
-              onMouseDown={(e) => e.preventDefault()} // keep focus in the input through the click
-              onClick={() => commit(i)}
-              onMouseEnter={() => setHighlighted(i)}
-              className={`cursor-pointer rounded-[7px] px-2.5 py-1.5 text-[13.5px] ${
-                highlighted === i ? "bg-blue/10 text-blue" : "text-chalk"
-              }`}
-            >
-              {getLabel(item)}
-            </li>
-          ))}
-          {showCreate && (
-            <li
-              role="option"
-              aria-selected={highlighted === filtered.length}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => commit(filtered.length)}
-              onMouseEnter={() => setHighlighted(filtered.length)}
-              className={`cursor-pointer rounded-[7px] px-2.5 py-1.5 text-[13.5px] font-medium ${
-                highlighted === filtered.length ? "bg-blue/10 text-blue" : "text-blue/90"
-              }`}
-            >
-              Create "{trimmed}"
-            </li>
-          )}
-        </ul>
-      )}
+      <ul ref={list} id={listId} role="listbox" popover="manual" className="fixed inset-auto overflow-y-auto rounded-box bg-sheet p-1 shadow-[var(--shadow-float)]">
+        {shown && filtered.map((item, i) => option(i, getLabel(item), getKey(item)))}
+        {shown && showCreate && option(filtered.length, `Create “${trimmed}”`, "create")}
+      </ul>
     </div>
   );
 }

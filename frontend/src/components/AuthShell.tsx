@@ -1,14 +1,7 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
-import Wordmark from "./Wordmark";
+import { Logo } from "../brand";
 
-/** The frame every signed-out page sits in.
- *
- *  Two things it fixes over the old bare centred card: an auth screen is
- *  never a dead end (the wordmark and the Home link both go back to the
- *  landing page), and the brand is the real Wordmark rather than a plain
- *  "Groundwork" heading that got the capital W wrong.
- */
+/** The frame every signed-out page sits in: one sheet on the desk. */
 export default function AuthShell({
   title,
   subtitle,
@@ -21,31 +14,25 @@ export default function AuthShell({
   footer?: ReactNode;
 }) {
   return (
-    <main className="flex min-h-screen flex-col bg-transparent px-4">
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between py-5">
-        <Link
-          to="/"
-          aria-label="GroundWork home"
-          className="rounded-lg transition-opacity duration-150 ease-[var(--ease-out)] hover:opacity-70"
-        >
-          <Wordmark />
-        </Link>
-        <Link to="/" className="btn-quiet !px-3.5 !py-1.5 !text-[13px]">
-          Home
-        </Link>
+    <div className="flex min-h-dvh flex-col">
+      <header className="topbar mx-auto w-full max-w-[80rem]">
+        <a href="/" aria-label="GroundWork, home" className="flex transition-transform duration-300 ease-quick active:scale-95">
+          <Logo />
+        </a>
+        <a href="/library" className="ml-auto rounded-full px-3.5 py-2 text-ui font-medium text-quiet transition-colors hover:text-ink">
+          About the library
+        </a>
       </header>
-
-      <div className="flex flex-1 items-center justify-center pb-20">
-        <div className="w-full max-w-sm">
-          {/* large type gets negative tracking — it reads too loose otherwise */}
-          <h1 className="text-center font-display text-[1.75rem] leading-tight font-bold tracking-[-0.02em] text-ink">
-            {title}
-          </h1>
-          <p className="mt-2 mb-6 text-center text-dust">{subtitle}</p>
-          <div className="card p-6 shadow-[var(--sh-3)]">{children}</div>
-          {footer && <div className="mt-5 text-center text-sm text-dust">{footer}</div>}
+      <main className="flex flex-1 items-center justify-center px-3 pt-4 pb-24">
+        <div className="w-full max-w-[27rem]">
+          <div className="sheet rise p-6 sm:p-9">
+            <h1 className="text-[2rem] leading-[1.05] font-bold tracking-[-0.037em]">{title}</h1>
+            <p className="mt-2 text-body">{subtitle}</p>
+            <div className="mt-7">{children}</div>
+          </div>
+          {footer && <div className="mt-6 text-center text-ui">{footer}</div>}
         </div>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

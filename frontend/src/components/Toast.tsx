@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
-import { XIcon } from "./icons";
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { CheckIcon, XIcon } from "./icons";
 
 interface ToastItem {
   id: number;
@@ -33,31 +33,27 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [dismiss],
   );
 
-  const value: ToastContextValue = {
-    success: (message) => push("success", message),
-    error: (message) => push("error", message),
-  };
+  // The same object for the life of the app. Pages list it as an effect
+  // dependency, so a fresh one per toast would make them load again.
+  const value = useMemo<ToastContextValue>(
+    () => ({
+      success: (message) => push("success", message),
+      error: (message) => push("error", message),
+    }),
+    [push],
+  );
 
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4 sm:bottom-6 sm:items-end sm:px-6">
+      <div className="pointer-events-none fixed inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] z-50 flex flex-col items-center gap-2 md:bottom-6">
         {toasts.map((t) => (
-          <div
-            key={t.id}
-            role="status"
-            className={`pointer-events-auto flex w-full max-w-sm items-start gap-2 rounded-xl border px-4 py-3 text-sm shadow-[var(--sh-3)] ${
-              t.kind === "success"
-                ? "border-[#1A7F37]/25 bg-[#ECF7EF] text-[#175C2C]"
-                : "border-rule/30 bg-[#FBEDEC] text-[#8A2621]"
-            }`}
-          >
-            <p className="flex-1 leading-relaxed">{t.message}</p>
-            <button
-              onClick={() => dismiss(t.id)}
-              className="shrink-0 opacity-60 hover:opacity-100"
-              aria-label="Dismiss"
-            >
+          <div key={t.id} role={t.kind === "error" ? "alert" : "status"} className="material rise pointer-events-auto flex max-w-md items-center gap-3 rounded-[1.4rem] py-2 pr-2 pl-3.5 text-ui font-medium text-ink">
+            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-sheet ${t.kind === "success" ? "bg-good" : "bg-bad"}`} aria-hidden="true">
+              {t.kind === "success" ? <CheckIcon className="h-3 w-3 [stroke-width:3]" /> : <XIcon className="h-2.5 w-2.5 [stroke-width:3.5]" />}
+            </span>
+            <p className="min-w-0 flex-1 leading-snug [overflow-wrap:anywhere]">{t.message}</p>
+            <button type="button" onClick={() => dismiss(t.id)} className="btn-icon !h-8 !w-8" aria-label="Dismiss">
               <XIcon className="h-3.5 w-3.5" />
             </button>
           </div>

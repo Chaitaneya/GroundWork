@@ -7,39 +7,17 @@ import {
   type GenerationKind,
   type QuizDifficulty,
 } from "../api";
+import { Reading } from "../brand";
 import Button from "./Button";
 
-const KIND_LABEL: Record<GenerationKind, string> = {
-  notes: "notes",
-  flashcards: "flashcards",
-  quiz: "a quiz",
+const KIND: Record<GenerationKind, { make: string; about: string; writing: string }> = {
+  flashcards: { make: "Make flashcards", about: "From this topic’s files. Each card names its page.", writing: "Writing cards from your files" },
+  notes: { make: "Write notes", about: "From this topic’s files. Each note names its pages.", writing: "Writing notes from your files" },
+  quiz: { make: "Make a quiz", about: "From this topic’s files. Each question names its page.", writing: "Writing questions from your files" },
 };
 
-// Staged status messages, advanced by elapsed time — tells the user what's
-// actually happening during the 10-30s a generation takes.
-const STAGES: Record<GenerationKind, string[]> = {
-  flashcards: [
-    "Reading your study material…",
-    "Finding the most relevant passages…",
-    "Writing flashcards grounded in your documents…",
-    "Checking every card against its sources…",
-    "Almost done…",
-  ],
-  notes: [
-    "Reading your study material…",
-    "Finding the most relevant passages…",
-    "Writing structured notes from your documents…",
-    "Checking the note against its sources…",
-    "Almost done…",
-  ],
-  quiz: [
-    "Reading your study material…",
-    "Finding the most relevant passages…",
-    "Writing quiz questions from your documents…",
-    "Verifying answers against the sources…",
-    "Almost done…",
-  ],
-};
+// What is going on during the 10 to 30 seconds it takes.
+const stagesFor = (kind: GenerationKind) => ["Reading your files", "Finding the passages that matter", KIND[kind].writing, "Checking each one against its source", "Almost done"];
 
 const STAGE_SECONDS = 6; // advance to the next message every N seconds
 
@@ -88,56 +66,39 @@ export default function GenerateBar({
     }
   }
 
-  const stages = STAGES[kind];
+  const stages = stagesFor(kind);
   const stage = stages[Math.min(Math.floor(elapsed / STAGE_SECONDS), stages.length - 1)];
 
   return (
-    <div className="rounded-xl border border-blue/20 bg-blue/10 p-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={onGenerate} disabled={active} className="!py-2 !text-[13px]">
-          {active ? "Generating…" : `Generate ${KIND_LABEL[kind]} from documents`}
-        </Button>
-        {kind === "quiz" && !active && (
-          <select
-            value={difficulty}
-            onChange={(e) => setDifficulty(e.target.value as QuizDifficulty)}
-            className="rounded-lg border border-edge bg-lamp px-2 py-1.5 text-sm text-chalk focus:border-blue/60 focus:outline-none"
-            title="Quiz difficulty"
-          >
-            <option value="intro">Intro</option>
-            <option value="standard">Standard</option>
-            <option value="exam">Exam-level</option>
-          </select>
-        )}
-        {!active && (
-          <p className="text-xs text-dust">
-            Grounded in this topic's uploaded material — every item cites its source passages.
+    <div className="card p-5">
+      {active ? (
+        <div className="flex min-h-11 items-center gap-4" role="status">
+          <Reading />
+          <p key={stage} className="rise text-ui font-medium text-ink">
+            {stage}
           </p>
-        )}
-      </div>
-
-      {active && (
-        <div className="mt-3">
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E4E9F0]">
-            <div className="h-full w-1/3 animate-[slide_1.2s_ease-in-out_infinite] rounded-full bg-blue will-change-transform" />
-          </div>
-          <p className="mt-2 text-sm text-blue">{stage}</p>
-          {/* transform, not margin-left — margin animates layout every frame
-              (visibly janky); transform is GPU-composited and stays smooth. */}
-          <style>{`@keyframes slide { 0% { transform: translateX(-100%) } 100% { transform: translateX(400%) } }`}</style>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <Button onClick={() => void onGenerate()}>{KIND[kind].make}</Button>
+          {kind === "quiz" && (
+            <select value={difficulty} onChange={(e) => setDifficulty(e.target.value as QuizDifficulty)} className="field !w-36" aria-label="Difficulty">
+              <option value="intro">Easy start</option>
+              <option value="standard">Standard</option>
+              <option value="exam">Exam level</option>
+            </select>
+          )}
+          <p className="text-ui text-quiet">{KIND[kind].about}</p>
         </div>
       )}
-
       {job?.status === "done" && (
-        <p className="mt-2 text-sm text-[#1A7F37]">
-          Created {job.created_count} item{job.created_count === 1 ? "" : "s"} for your review
-          {job.rejected_count > 0 &&
-            ` (${job.rejected_count} rejected for failing the source-citation check)`}
-          .
+        <p className="mt-3 text-ui text-good">
+          Made {job.created_count}.
+          {job.rejected_count > 0 && ` ${job.rejected_count} didn’t match your files, so we dropped ${job.rejected_count === 1 ? "it" : "them"}.`}
         </p>
       )}
-      {job?.status === "failed" && <p className="mt-2 text-sm text-[#B4231F]">{job.error}</p>}
-      {error && <p className="mt-2 text-sm text-[#B4231F]">{error}</p>}
+      {job?.status === "failed" && <p role="alert" className="mt-3 text-ui text-bad">{job.error}</p>}
+      {error && <p role="alert" className="mt-3 text-ui text-bad">{error}</p>}
     </div>
   );
 }

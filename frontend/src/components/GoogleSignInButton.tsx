@@ -1,61 +1,51 @@
 import { GoogleLogin, GoogleOAuthProvider } from "@react-oauth/google";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError } from "../api";
 import { useAuth } from "../auth";
 import { useToast } from "./Toast";
-import { GoogleIcon } from "./icons";
 
-// Set once real credentials exist (docs/v2-plan.md Step 3a) — until then
-// this stays undefined and the button below degrades to a clear, inert
-// placeholder instead of mounting a widget that can't actually work.
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
-function ConfiguredButton({ clientId }: { clientId: string }) {
+/** Google's own button. Copies without a Google client id show nothing here,
+ *  so nobody meets a button that can't work. */
+export default function GoogleSignInButton() {
   const { signInWithGoogle } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  // Google draws the button in a frame and needs its width in pixels.
+  useLayoutEffect(() => setWidth(Math.min(400, box.current?.clientWidth ?? 0)), []);
+  if (!CLIENT_ID) return null;
+  const failed = () => toast.error("Google sign-in didn’t work. Try again, or use your email.");
 
   return (
-    <GoogleOAuthProvider clientId={clientId}>
-      <GoogleLogin
-        theme="outline"
-        shape="rectangular"
-        text="continue_with"
-        width="320"
-        onSuccess={async (response) => {
-          if (!response.credential) {
-            toast.error("Google didn't return a credential — try again.");
-            return;
-          }
-          try {
-            await signInWithGoogle(response.credential);
-            navigate("/dashboard");
-          } catch (err) {
-            toast.error(err instanceof ApiError ? err.message : "Google sign-in failed");
-          }
-        }}
-        onError={() => toast.error("Google sign-in failed")}
-      />
-    </GoogleOAuthProvider>
+    <div className="mt-5 border-t border-line pt-5">
+      <div ref={box} className="flex min-h-11 justify-center [color-scheme:light]">
+        {width > 0 && (
+          <GoogleOAuthProvider clientId={CLIENT_ID}>
+            <GoogleLogin
+              theme={matchMedia("(prefers-color-scheme: dark)").matches ? "filled_black" : "outline"}
+              shape="pill"
+              size="large"
+              text="continue_with"
+              width={width}
+              onSuccess={async ({ credential }) => {
+                if (!credential) return failed();
+                try {
+                  await signInWithGoogle(credential);
+                  navigate("/dashboard");
+                } catch (err) {
+                  if (err instanceof ApiError) toast.error(err.message);
+                  else failed();
+                }
+              }}
+              onError={failed}
+            />
+          </GoogleOAuthProvider>
+        )}
+      </div>
+    </div>
   );
-}
-
-/** Shown until VITE_GOOGLE_CLIENT_ID is set — same size and position the
- *  real button will occupy, so the layout doesn't shift once it's live. */
-function PlaceholderButton() {
-  const toast = useToast();
-  return (
-    <button
-      type="button"
-      onClick={() => toast.error("Google sign-in isn't set up yet — use email and password below.")}
-      className="btn-quiet flex w-full items-center justify-center gap-2.5 !py-2.5"
-    >
-      <GoogleIcon />
-      Continue with Google
-    </button>
-  );
-}
-
-export default function GoogleSignInButton() {
-  return CLIENT_ID ? <ConfiguredButton clientId={CLIENT_ID} /> : <PlaceholderButton />;
 }

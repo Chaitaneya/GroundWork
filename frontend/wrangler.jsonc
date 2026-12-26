@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "groundwork",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // /pdf-to-quiz serves pdf-to-quiz.html. Anything without a file goes to the Worker.
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  },
+  "durable_objects": { "bindings": [{ "name": "QUOTA", "class_name": "FreeQuota" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FreeQuota"] }],
+  "observability": { "enabled": true }
+  // The Groq key is a secret. It never goes in this file:
+  //   npx wrangler secret put GROQ_API_KEY
+}

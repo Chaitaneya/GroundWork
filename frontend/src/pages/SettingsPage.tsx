@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ApiError, changePassword, deleteAccount, updateProfile } from "../api";
 import { useAuth } from "../auth";
 import Button from "../components/Button";
+import Field from "../components/Field";
 import PasswordInput from "../components/PasswordInput";
 import { useToast } from "../components/Toast";
 
@@ -16,7 +17,6 @@ export default function SettingsPage() {
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
 
   const [deleting, setDeleting] = useState(false);
@@ -29,9 +29,9 @@ export default function SettingsPage() {
     try {
       await updateProfile(trimmed);
       await refreshUser();
-      toast.success("Display name updated");
+      toast.success("Name saved");
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Could not update your name");
+      toast.error(err instanceof ApiError ? err.message : "Your name didn’t save. Try again.");
     } finally {
       setSavingName(false);
     }
@@ -39,29 +39,25 @@ export default function SettingsPage() {
 
   async function onChangePassword(e: FormEvent) {
     e.preventDefault();
-    if (newPassword !== confirmPassword) {
-      toast.error("New passwords don't match");
-      return;
-    }
     setChangingPassword(true);
     try {
       await changePassword(currentPassword, newPassword);
       setCurrentPassword("");
       setNewPassword("");
-      setConfirmPassword("");
-      toast.success("Password changed");
+      toast.success("Password changed. Your other devices are signed out.");
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Could not change your password");
+      toast.error(err instanceof ApiError ? err.message : "Your password didn’t change. Try again.");
     } finally {
       setChangingPassword(false);
     }
   }
 
   async function onDeleteAccount() {
-    if (!confirm("Delete your account? This permanently removes every subject, topic, document, and card you own — there is no undo.")) {
-      return;
-    }
-    if (!confirm("Really delete your account? This is your last chance to back out.")) {
+    const email = user?.email ?? "";
+    const typed = prompt(`This deletes every file, card, note and quiz you have. You can’t undo it.\n\nType ${email} to go ahead.`);
+    if (typed === null) return;
+    if (typed.trim().toLowerCase() !== email.toLowerCase()) {
+      toast.error("Nothing was deleted. The address didn’t match.");
       return;
     }
     setDeleting(true);
@@ -70,73 +66,63 @@ export default function SettingsPage() {
       signOut();
       navigate("/");
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Could not delete your account");
+      toast.error(err instanceof ApiError ? err.message : "Your account is still here. Try again.");
       setDeleting(false);
     }
   }
 
   return (
-    <div className="max-w-xl space-y-8">
-      <h2 className="text-xl font-semibold text-ink">Settings</h2>
+    <div className="mx-auto max-w-2xl">
+      <h1 className="px-1 pt-3 pb-6 text-title font-bold">Settings</h1>
+      <div className="space-y-3">
+        <section className="sheet p-6 sm:p-8">
+          <h2 className="text-heading font-bold">You</h2>
+          <p className="mt-1 text-ui text-quiet">{user?.email}</p>
+          <form onSubmit={onSaveName} className="mt-5 flex items-end gap-2">
+            <div className="flex-1">
+              <Field label="Name">
+                <input required maxLength={100} autoComplete="name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="field" />
+              </Field>
+            </div>
+            <Button type="submit" disabled={savingName || displayName.trim() === user?.display_name}>
+              {savingName ? "Saving" : "Save"}
+            </Button>
+          </form>
+        </section>
 
-      <section className="card p-5">
-        <h3 className="font-semibold text-ink">Profile</h3>
-        <p className="mt-0.5 text-xs text-dust/80">{user?.email}</p>
-        <form onSubmit={onSaveName} className="mt-4 flex flex-wrap items-end gap-3">
-          <label className="min-w-0 flex-1">
-            <span className="mb-1 block text-sm font-medium text-chalk">Display name</span>
-            <input
-              required
-              maxLength={100}
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full rounded-lg border border-edge px-3 py-2 focus:border-blue/60 focus:outline-none"
-            />
-          </label>
-          <Button type="submit" disabled={savingName || displayName.trim() === user?.display_name}>
-            {savingName ? "Saving…" : "Save"}
+        <section className="sheet p-6 sm:p-8">
+          <h2 className="text-heading font-bold">Password</h2>
+          <form onSubmit={onChangePassword} className="mt-5 space-y-4">
+            <Field label="Current password">
+              <PasswordInput value={currentPassword} onChange={setCurrentPassword} autoComplete="current-password" />
+            </Field>
+            <Field label="New password" hint="8 characters or more">
+              <PasswordInput value={newPassword} onChange={setNewPassword} minLength={8} autoComplete="new-password" />
+            </Field>
+            <Button type="submit" disabled={changingPassword}>
+              {changingPassword ? "Changing" : "Change password"}
+            </Button>
+          </form>
+        </section>
+
+        <section className="sheet flex flex-wrap items-center justify-between gap-4 p-6 sm:p-8">
+          <div>
+            <h2 className="text-heading font-bold">Sign out</h2>
+            <p className="mt-1 text-ui">On this device. Your library stays.</p>
+          </div>
+          <Button variant="quiet" onClick={signOut}>Sign out</Button>
+        </section>
+
+        <section className="sheet flex flex-wrap items-center justify-between gap-4 p-6 sm:p-8">
+          <div>
+            <h2 className="text-heading font-bold">Delete your account</h2>
+            <p className="mt-1 max-w-[44ch] text-ui">Your files, notes, cards and quizzes go with it. You can’t undo this.</p>
+          </div>
+          <Button variant="danger" onClick={onDeleteAccount} disabled={deleting}>
+            {deleting ? "Deleting" : "Delete account"}
           </Button>
-        </form>
-      </section>
-
-      <section className="card p-5">
-        <h3 className="font-semibold text-ink">Change password</h3>
-        <form onSubmit={onChangePassword} className="mt-4 space-y-3">
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-chalk">Current password</span>
-            <PasswordInput value={currentPassword} onChange={setCurrentPassword} autoComplete="current-password" />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-chalk">New password</span>
-            <PasswordInput value={newPassword} onChange={setNewPassword} minLength={8} autoComplete="new-password" />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-chalk">Confirm new password</span>
-            <PasswordInput value={confirmPassword} onChange={setConfirmPassword} minLength={8} autoComplete="new-password" />
-          </label>
-          <Button type="submit" disabled={changingPassword}>
-            {changingPassword ? "Changing…" : "Change password"}
-          </Button>
-        </form>
-      </section>
-
-      <section className="card p-5">
-        <h3 className="font-semibold text-ink">Session</h3>
-        <Button variant="quiet" onClick={signOut} className="mt-4 !py-2 !text-sm">
-          Sign out
-        </Button>
-      </section>
-
-      <section className="card !border-rule/30 p-5">
-        <h3 className="font-semibold text-[#B4231F]">Danger zone</h3>
-        <p className="mt-1 text-sm text-dust">
-          Permanently delete your account and everything in it — subjects, topics, documents,
-          notes, flashcards, and quizzes. This cannot be undone.
-        </p>
-        <Button variant="danger" onClick={onDeleteAccount} disabled={deleting} className="mt-4 !py-2 !text-sm">
-          {deleting ? "Deleting…" : "Delete account"}
-        </Button>
-      </section>
+        </section>
+      </div>
     </div>
   );
 }

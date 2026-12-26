@@ -3,9 +3,11 @@ import {
   useContext,
   useEffect,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import { Navigate } from "react-router-dom";
+import { Reading } from "./brand";
 import {
   fetchMe,
   hasToken,
@@ -15,7 +17,7 @@ import {
   type User,
 } from "./api";
 import { invalidate } from "./cache";
-import Skeleton from "./components/Skeleton";
+import { clearFind } from "./find";
 
 interface AuthContextValue {
   user: User | null;
@@ -38,10 +40,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!hasToken()) return;
-    fetchMe()
-      .then(setUser)
-      .catch(() => setToken(null)) // stale/expired token — discard it
-      .finally(() => setInitializing(false));
+    let gone = false;
+    let timer = 0;
+    const check = () => {
+      fetchMe().then(
+        (me) => {
+          if (gone) return;
+          setUser(me);
+          setInitializing(false);
+        },
+        () => {
+          if (gone) return;
+          // The server said no, and request() dropped the token. Anything else
+          // means it's asleep or out of reach, so keep the token and ask again.
+          if (!hasToken()) setInitializing(false);
+          else timer = window.setTimeout(check, 4000);
+        },
+      );
+    };
+    check();
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+    };
   }, []);
 
   async function signIn(email: string, password: string) {
@@ -57,6 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   function signOut() {
     setToken(null);
     setUser(null);
+    clearFind(); // a passage from a document may be waiting there
     invalidate(""); // prevent one user's cached data leaking to the next on a shared browser
   }
 
@@ -73,6 +95,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Shows up when the wait gets long. The free server sleeps when nobody uses it. */
+export function SlowNote() {
+  return (
+    <p className="rise max-w-xs text-center text-note text-quiet" style={{ "--delay": "3500ms" } as CSSProperties}>
+      The library sleeps when nobody uses it. Waking it takes up to a minute.
+    </p>
+  );
+}
+
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used inside <AuthProvider>");
@@ -83,10 +114,9 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   const { user, initializing } = useAuth();
   if (initializing) {
     return (
-      <div className="mx-auto max-w-7xl space-y-4 px-4 py-8 sm:px-6">
-        <Skeleton className="h-6 w-32" />
-        <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-32 w-full" />
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-6 p-6" role="status" aria-label="Loading">
+        <Reading />
+        <SlowNote />
       </div>
     );
   }

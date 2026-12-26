@@ -1,12 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   addYouTube,
@@ -20,7 +12,10 @@ import {
   type Topic,
 } from "../api";
 import { getCached, invalidate } from "../cache";
+import { useBackdrop } from "./backdrop";
 import ComboBox from "./ComboBox";
+import Field from "./Field";
+import { FileIcon, XIcon } from "./icons";
 import { useToast } from "./Toast";
 
 interface QuickAddContextValue {
@@ -45,7 +40,6 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
   const navigate = useNavigate();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [isOpen, setIsOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("file");
@@ -163,7 +157,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
         invalidate("subjects");
       }
     } catch (err) {
-      toast.error(errorMessage(err, "Could not create that subject"));
+      toast.error(errorMessage(err, "The subject didn’t save. Try again."));
       setSubmitting(false);
       return;
     }
@@ -180,8 +174,8 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
         invalidate("dashboard");
       }
     } catch (err) {
-      const prefix = createdSubjectName ? `Created "${createdSubjectName}", but ` : "";
-      toast.error(`${prefix}${errorMessage(err, "couldn't create the topic").replace(/^./, (c) => c.toLowerCase())}`);
+      const saved = createdSubjectName ? `We saved the subject ${createdSubjectName}. The topic didn’t save: ` : "";
+      toast.error(`${saved}${errorMessage(err, "try again.")}`);
       setSubmitting(false);
       return;
     }
@@ -192,19 +186,17 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
       } else {
         await addYouTube(topicId, videoUrl.trim());
       }
-      toast.success("Added — processing…");
+      toast.success("Added. We’re reading it now.");
     } catch (err) {
-      toast.error(
-        `Topic ready, but couldn't add the ${mode === "file" ? "file" : "video"}: ${errorMessage(err, "something went wrong")}`,
-      );
-      // Subject + topic are real either way — still worth landing there.
+      toast.error(`The topic is ready, but the ${mode} isn’t in it: ${errorMessage(err, "it didn’t go through. Add it again here.")}`);
+      // The subject and topic exist either way, so go there.
     }
 
     close();
     navigate(`/topics/${topicId}`);
   }
 
-  function onDrop(e: React.DragEvent<HTMLDivElement>) {
+  function onDrop(e: React.DragEvent) {
     e.preventDefault();
     setDragOver(false);
     const dropped = e.dataTransfer.files?.[0];
@@ -216,142 +208,95 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
       {children}
       <dialog
         ref={dialogRef}
+        aria-labelledby="add-title"
         onClose={close}
-        onClick={(e) => {
-          if (e.target === dialogRef.current) close();
-        }}
-        onCancel={close}
-        className="qa-dialog m-auto max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl border border-edge bg-lamp p-0 text-ink shadow-[var(--sh-3)] backdrop:bg-ink/25 backdrop:backdrop-blur-sm"
+        {...useBackdrop(close)}
+        className="dialog"
       >
-        <form onSubmit={onSubmit} className="flex flex-col">
-          <div className="flex items-center justify-between border-b border-edge px-5 py-4">
-            <div>
-              <p className="font-display text-lg font-semibold text-ink">Add material</p>
-              <p className="text-xs text-dust/80">A file or a video — pick or create where it lives.</p>
-            </div>
-            <button
-              type="button"
-              onClick={close}
-              className="btn-icon"
-              aria-label="Close"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
+        <form onSubmit={onSubmit} className="p-6 sm:p-7">
+          <div className="flex items-start justify-between gap-4">
+            <h2 id="add-title" className="text-[1.75rem] leading-[1.08] font-bold tracking-[-0.035em]">
+              What are you learning from?
+            </h2>
+            <button type="button" onClick={close} className="btn-icon -mt-1.5 -mr-2" aria-label="Close">
+              <XIcon className="h-5 w-5" />
             </button>
           </div>
 
-          <div className="space-y-4 px-5 py-4">
-            <div className="flex gap-1.5 rounded-[10px] bg-desk p-1">
-              {(["file", "video"] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setMode(m)}
-                  className={`flex-1 rounded-[8px] py-1.5 text-[13px] font-medium transition-colors ${
-                    mode === m ? "bg-lamp text-blue shadow-[var(--sh-1)]" : "text-dust hover:text-chalk"
-                  }`}
-                >
-                  {m === "file" ? "File" : "YouTube link"}
-                </button>
-              ))}
-            </div>
+          <div className="segments mt-5" role="group" aria-label="Kind of material" style={{ "--n": 2, "--i": mode === "file" ? 0 : 1 } as CSSProperties}>
+            {(["file", "video"] as const).map((m) => (
+              <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className="segment">
+                {m === "file" ? "A file" : "A YouTube video"}
+              </button>
+            ))}
+          </div>
 
+          <div className="mt-3 min-h-32">
             {mode === "file" ? (
-              <div
+              <label
                 onDragOver={(e) => {
                   e.preventDefault();
                   setDragOver(true);
                 }}
                 onDragLeave={() => setDragOver(false)}
                 onDrop={onDrop}
-                onClick={() => fileInputRef.current?.click()}
-                className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-[12px] border-2 border-dashed px-4 py-7 text-center transition-colors ${
-                  dragOver ? "border-blue/60 bg-blue/5" : "border-edge hover:border-blue/30"
+                className={`flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-box px-5 text-center transition-[background-color,box-shadow] duration-200 has-[:focus-visible]:outline-[2.5px] has-[:focus-visible]:outline-ink ${
+                  dragOver ? "bg-sheet shadow-[inset_0_0_0_2px_var(--color-ink)]" : "bg-well hover:shadow-[inset_0_0_0_1px_var(--color-line)]"
                 }`}
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 text-dust/60">
-                  <path d="M12 3v13m0-13 4 4m-4-4-4 4" />
-                  <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
-                </svg>
-                <p className="text-sm text-chalk">
-                  {file ? <span className="font-medium text-ink">{file.name}</span> : "Drop a PDF, TXT, or MD — or click to choose"}
-                </p>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf,.txt,.md"
-                  className="hidden"
-                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                />
-              </div>
+                <FileIcon className="h-6 w-6 text-quiet" />
+                <span className="max-w-full truncate text-ui font-semibold text-ink">{file ? file.name : "Choose a file, or drop it here"}</span>
+                <span className="text-note text-quiet">{file ? "Tap to pick another" : "PDF, TXT or MD, up to 25 MB"}</span>
+                <input type="file" accept=".pdf,.txt,.md" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              </label>
             ) : (
-              <div className="space-y-1.5">
-                <input
-                  type="url"
-                  value={videoUrl}
-                  onChange={(e) => setVideoUrl(e.target.value)}
-                  placeholder="https://youtube.com/watch?v=…"
-                  className="w-full rounded-[10px] border border-edge bg-lamp px-3 py-2.5 text-[14px] text-ink placeholder:text-dust/70 focus:border-blue/60 focus:outline-none"
-                />
-                <p className="text-xs text-dust/80">
-                  Heads up: YouTube blocks this hosted server's IP, so video ingestion often
-                  fails here — it works fine self-hosted.{" "}
-                  <a
-                    href="https://github.com/Chaitaneya/GroundWork"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-blue hover:underline"
-                  >
-                    Source on GitHub
+              <div className="pt-1">
+                <input type="url" autoFocus value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="https://youtube.com/watch?v=" aria-label="Video link" className="field" />
+                <p className="mt-2.5 text-note text-quiet">
+                  The video needs captions. YouTube blocks many servers, so a video can fail here. It works when you{" "}
+                  <a href="https://github.com/Chaitaneya/GroundWork" target="_blank" rel="noreferrer" className="link">
+                    run GroundWork yourself
                   </a>
                   .
                 </p>
               </div>
             )}
-
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-chalk">Subject</span>
-                <ComboBox
-                  items={subjects}
-                  getLabel={(s) => s.name}
-                  getKey={(s) => s.id}
-                  value={subjectText}
-                  onChange={onSubjectTextChange}
-                  onSelect={onSelectSubject}
-                  onCreate={onCreateSubjectDraft}
-                  placeholder="Pick or type new…"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-chalk">Topic</span>
-                <ComboBox
-                  items={topics}
-                  getLabel={(t) => t.name}
-                  getKey={(t) => t.id}
-                  value={topicText}
-                  onChange={(text) => {
-                    setTopicText(text);
-                    setSelectedTopic(null);
-                  }}
-                  onSelect={onSelectTopic}
-                  onCreate={onCreateTopicDraft}
-                  placeholder="Pick or type new…"
-                  disabled={subjectText.trim() === ""}
-                />
-              </label>
-            </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-edge px-5 py-4">
-            <button type="button" onClick={close} className="btn-quiet">
-              Cancel
-            </button>
-            <button type="submit" disabled={!canSubmit} className="btn-marker">
-              {submitting ? "Adding…" : "Add"}
-            </button>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <Field label="Subject">
+              <ComboBox
+                items={subjects}
+                getLabel={(s) => s.name}
+                getKey={(s) => s.id}
+                value={subjectText}
+                onChange={onSubjectTextChange}
+                onSelect={onSelectSubject}
+                onCreate={onCreateSubjectDraft}
+                placeholder="Pick one or name it"
+              />
+            </Field>
+            <Field label="Topic">
+              <ComboBox
+                items={topics}
+                getLabel={(t) => t.name}
+                getKey={(t) => t.id}
+                value={topicText}
+                onChange={(text) => {
+                  setTopicText(text);
+                  setSelectedTopic(null);
+                }}
+                onSelect={onSelectTopic}
+                onCreate={onCreateTopicDraft}
+                placeholder="Pick one or name it"
+                disabled={subjectText.trim() === ""}
+              />
+            </Field>
           </div>
+
+          <button type="submit" disabled={!canSubmit} className="btn btn-primary mt-6 w-full">
+            {submitting ? "Adding" : "Add to my library"}
+          </button>
         </form>
       </dialog>
     </QuickAddContext.Provider>

@@ -19,13 +19,11 @@ import { useToast } from "./Toast";
 import { PencilIcon, XIcon } from "./icons";
 
 function dueLabel(card: Flashcard): string {
-  if (card.suspended) return "suspended";
-  const due = new Date(card.due_at).getTime();
-  const now = Date.now();
-  if (due <= now) return "due now";
-  const days = (due - now) / 86_400_000;
-  if (days < 1) return `due in ${Math.max(1, Math.round(days * 24))}h`;
-  return `due in ${Math.round(days)}d`;
+  if (card.suspended) return "Paused";
+  const days = (new Date(card.due_at).getTime() - Date.now()) / 86_400_000;
+  if (days <= 0) return "Ready now";
+  if (days < 1) return `Back in ${Math.max(1, Math.round(days * 24))} h`;
+  return `Back in ${Math.round(days)} ${Math.round(days) === 1 ? "day" : "days"}`;
 }
 
 export default function FlashcardsSection({ topicId, topicName }: { topicId: number; topicName: string }) {
@@ -102,107 +100,76 @@ export default function FlashcardsSection({ topicId, topicName }: { topicId: num
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <GenerateBar topicId={topicId} kind="flashcards" onDone={() => { load(); invalidate("dashboard"); }} />
-        <Button variant="quiet" onClick={onExport} disabled={exporting} className="!py-1.5 !text-[13px]">
-          {exporting ? "Exporting…" : "Export to Anki"}
-        </Button>
-      </div>
+    <div className="space-y-3">
+      <GenerateBar topicId={topicId} kind="flashcards" onDone={() => { void load(); invalidate("dashboard"); }} />
       {cards === null && (
-        <ul className="space-y-2">
-          {[0, 1, 2].map((i) => (
-            <li key={i} className="card space-y-1.5 px-4 py-3">
-              <Skeleton className="h-4 w-1/2 max-w-sm" />
-              <Skeleton className="h-3.5 w-1/3 max-w-xs" />
-            </li>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {[0, 1].map((i) => (
+            <div key={i} className="card p-6">
+              <Skeleton className="h-4 w-4/5" />
+              <Skeleton className="mt-3 h-4 w-1/2" />
+            </div>
           ))}
-        </ul>
+        </div>
       )}
-      {cards !== null && cards.length === 0 && (
-        <EmptyState message="No flashcards yet — add one below, then review it from the Review page." />
+      {cards?.length === 0 && <EmptyState title="No cards yet" message="Make them from your files, or write your own below. They show up in Review when they’re due." />}
+      {cards && cards.length > 0 && (
+        <>
+          <div className="flex items-center justify-between gap-3 px-1 pt-4">
+            <h2 className="text-heading font-bold">
+              {cards.length} {cards.length === 1 ? "card" : "cards"}
+            </h2>
+            <Button variant="quiet" onClick={() => void onExport()} disabled={exporting} className="btn-sm">
+              {exporting ? "Exporting" : "Export to Anki"}
+            </Button>
+          </div>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {cards.map((c) => (
+              <li key={c.id} className="card group relative flex flex-col p-6">
+                {editing?.id === c.id ? (
+                  <form onSubmit={onSaveEdit} className="space-y-2">
+                    <textarea required rows={2} aria-label="Question" value={editing.front} onChange={(e) => setEditing({ ...editing, front: e.target.value })} className="field" />
+                    <textarea required rows={3} aria-label="Answer" value={editing.back} onChange={(e) => setEditing({ ...editing, back: e.target.value })} className="field" />
+                    <div className="flex gap-2 pt-1">
+                      <Button type="submit" className="btn-sm">Save</Button>
+                      <Button variant="quiet" onClick={() => setEditing(null)} className="btn-sm">Cancel</Button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <p className="pr-14 text-body font-semibold text-ink">{c.front}</p>
+                    <p className="mt-2 text-body">{c.back}</p>
+                    <div className="mt-auto space-y-2 pt-5">
+                      {c.origin === "ai" && <SourcesView fetch={() => fetchFlashcardSources(c.id)} />}
+                      <p className="text-note text-quiet">
+                        {dueLabel(c)}
+                        {c.lapses > 0 && `, forgotten ${c.lapses === 1 ? "once" : `${c.lapses} times`}`}
+                      </p>
+                    </div>
+                    <div className="absolute top-3.5 right-3 flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+                      <Button variant="icon" onClick={() => setEditing({ id: c.id, front: c.front, back: c.back })} aria-label="Edit card" title="Edit">
+                        <PencilIcon className="h-4 w-4" />
+                      </Button>
+                      <Button variant="icon" danger onClick={() => onDelete(c.id)} aria-label="Delete card" title="Delete">
+                        <XIcon className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
-      <ul className="space-y-2">
-        {(cards ?? []).map((c) => (
-          <li key={c.id} className="card px-4 py-3">
-            {editing?.id === c.id ? (
-              <form onSubmit={onSaveEdit} className="space-y-2">
-                <textarea
-                  required
-                  rows={2}
-                  value={editing.front}
-                  onChange={(e) => setEditing({ ...editing, front: e.target.value })}
-                  className="w-full rounded-lg border border-edge px-3 py-1.5 text-sm focus:border-blue/60 focus:outline-none"
-                />
-                <textarea
-                  required
-                  rows={2}
-                  value={editing.back}
-                  onChange={(e) => setEditing({ ...editing, back: e.target.value })}
-                  className="w-full rounded-lg border border-edge px-3 py-1.5 text-sm focus:border-blue/60 focus:outline-none"
-                />
-                <div className="flex gap-2">
-                  <Button type="submit" className="!px-3 !py-1.5 !text-[13px]">
-                    Save
-                  </Button>
-                  <button type="button" onClick={() => setEditing(null)} className="px-3 py-1.5 text-sm text-dust hover:text-ink">
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1 space-y-1">
-                  <p className="font-medium text-ink">{c.front}</p>
-                  <p className="text-sm text-dust">{c.back}</p>
-                  <p className="text-xs text-dust/80">
-                    {dueLabel(c)} · ease {c.ease_factor.toFixed(2)} · {c.repetitions} reps
-                    {c.lapses > 0 && ` · ${c.lapses} lapses`}
-                  </p>
-                  {c.origin === "ai" && (
-                    <SourcesView fetch={() => fetchFlashcardSources(c.id)} />
-                  )}
-                </div>
-                <div className="flex shrink-0 gap-1">
-                  <Button
-                    variant="icon"
-                    onClick={() => setEditing({ id: c.id, front: c.front, back: c.back })}
-                    title="Edit card"
-                  >
-                    <PencilIcon className="h-4 w-4" />
-                  </Button>
-                  <Button variant="icon" danger onClick={() => onDelete(c.id)} title="Delete card">
-                    <XIcon className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
 
-      <form onSubmit={onCreate} className="card max-w-xl space-y-3 p-5">
-        <h4 className="font-semibold text-ink">Add a flashcard</h4>
-        <textarea
-          required
-          rows={2}
-          maxLength={5000}
-          placeholder="Front — the question or prompt"
-          value={front}
-          onChange={(e) => setFront(e.target.value)}
-          className="w-full rounded-lg border border-edge px-3 py-2 text-sm focus:border-blue/60 focus:outline-none"
-        />
-        <textarea
-          required
-          rows={2}
-          maxLength={5000}
-          placeholder="Back — the answer"
-          value={back}
-          onChange={(e) => setBack(e.target.value)}
-          className="w-full rounded-lg border border-edge px-3 py-2 text-sm focus:border-blue/60 focus:outline-none"
-        />
-        {error && <p className="text-sm text-[#B4231F]">{error}</p>}
-        <Button type="submit">Add card</Button>
+      <form onSubmit={onCreate} className="!mt-8 max-w-xl rounded-box p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
+        <h2 className="mb-3 text-heading font-bold">Write a card</h2>
+        <div className="space-y-2">
+          <textarea required rows={2} maxLength={5000} placeholder="Question" aria-label="Question" value={front} onChange={(e) => setFront(e.target.value)} className="field" />
+          <textarea required rows={2} maxLength={5000} placeholder="Answer" aria-label="Answer" value={back} onChange={(e) => setBack(e.target.value)} className="field" />
+        </div>
+        {error && <p role="alert" className="mt-2 text-ui text-bad">{error}</p>}
+        <Button type="submit" className="btn-sm mt-3">Add card</Button>
       </form>
     </div>
   );

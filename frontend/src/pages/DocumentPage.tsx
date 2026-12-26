@@ -1,198 +1,207 @@
-import { useEffect, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { chatWithDocument, fetchDocumentFileUrl, getDocument, type Document } from "../api";
-import Button from "../components/Button";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { chatWithDocument, fetchDocumentFile, getDocument, type ChatSource, type Document } from "../api";
+import { Icon, Reading } from "../brand";
 import ChatPanel from "../components/ChatPanel";
-import Skeleton from "../components/Skeleton";
 import { ArrowLeftIcon } from "../components/icons";
-import { youtubeEmbedUrl, youtubeId } from "../format";
+import { clearFind, readFind } from "../find";
+import { locatorLabel, youtubeEmbedUrl, youtubeId } from "../format";
+import Panel, { type PanelHandle } from "../tool/Panel";
+import PdfPane, { type Target } from "../tool/PdfPane";
+import Split from "../tool/Split";
+import { QuoteChecker, type Source } from "../tool/lib/citations";
+import { openPdf, type OpenPdf } from "../tool/lib/pdf";
+import type { Range } from "../tool/lib/text";
 
+const WORDS = {
+  pdf: { title: "Ask this file.", hint: "Answers come from this file alone, with a link to each passage. You can also select text and ask about that.", box: "Ask about this file", waiting: "Reading the pages that match", starters: ["What is this file about?", "Explain the hardest idea here in simple words.", "What could an exam ask about this?"] },
+  text: { title: "Ask this file.", hint: "Answers come from this file alone, with a link to each passage.", box: "Ask about this file", waiting: "Reading the parts that match", starters: ["What is this file about?", "Explain the hardest idea here in simple words."] },
+  youtube: { title: "Ask this video.", hint: "Answers come from what was said in it. Tap a time to play that moment.", box: "Ask about this video", waiting: "Reading the transcript", starters: ["Summarize this lecture.", "What does the speaker say to remember?"] },
+};
+
+/** A text file, with the passage an answer came from marked in it. */
+function TextPane({ text, target, name }: { text: string; target: Target | null; name: string }) {
+  const first = useRef<HTMLElement>(null);
+  useEffect(() => first.current?.scrollIntoView({ block: "center", behavior: "smooth" }), [target]);
+  const parts: { text: string; marked: boolean }[] = [];
+  let at = 0;
+  for (const { start, end } of target?.source.ranges ?? []) {
+    if (start < at) continue;
+    parts.push({ text: text.slice(at, start), marked: false }, { text: text.slice(start, end), marked: true });
+    at = end;
+  }
+  parts.push({ text: text.slice(at), marked: false });
+  return (
+    <div className="relative min-h-0 min-w-0">
+      <div tabIndex={0} role="region" aria-label={name} className="absolute inset-0 overflow-y-auto overscroll-contain px-2 max-lg:pb-[62dvh] lg:px-0">
+        <div className="page mx-auto min-h-full max-w-[56rem] bg-sheet px-6 py-8 font-doc text-[1.0625rem] leading-[1.75] whitespace-pre-wrap text-ink [overflow-wrap:anywhere] sm:px-14 sm:py-12">
+          {parts.map((p, i) =>
+            p.marked ? (
+              <mark key={`${target?.id}-${i}`} ref={i === 1 ? first : undefined} className="mark draw">
+                {p.text}
+              </mark>
+            ) : (
+              p.text
+            ),
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** One file from the library, laid out like the open tool: the document on the
+ *  left, answers on the right, and every source marked on its page. */
 export default function DocumentPage() {
-  const { documentId } = useParams();
-  const id = Number(documentId);
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-
-  // A citation link (SourcesView, ChatPanel) opens this document at
-  // ?page=N — a page number for PDFs, a start-second for video. Number(null)
-  // is 0, not NaN, so the raw string must be checked before converting —
-  // otherwise a missing param reads as an explicit "page=0".
-  const rawPageParam = searchParams.get("page");
-  const pageParam = Number(rawPageParam);
-  const hasPageParam = rawPageParam !== null && Number.isFinite(pageParam) && pageParam >= 0;
+  const id = Number(useParams().documentId);
+  const [params] = useSearchParams();
+  // A page for files, a second for videos. A link with no number means the start.
+  const asked = params.get("page");
+  const at = asked === null || !Number.isFinite(Number(asked)) ? null : Number(asked);
 
   const [doc, setDoc] = useState<Document | null>(null);
-  const [rawFileUrl, setRawFileUrl] = useState<string | null>(null);
-  const [rawFileFailed, setRawFileFailed] = useState(false);
-  const [fileUrl, setFileUrl] = useState<string | null>(null);
-  const [fileText, setFileText] = useState<string | null>(null);
-  const [viewerError, setViewerError] = useState<string | null>(null);
+  const [pdf, setPdf] = useState<OpenPdf | null>(null);
+  const [text, setText] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [target, setTarget] = useState<Target | null>(null);
+  const [evidence, setEvidence] = useState<Source[]>([]);
+  const [second, setSecond] = useState(at ?? 0);
+  const [about, setAbout] = useState<string | null>(null);
+  const [foot, setFoot] = useState<HTMLElement | null>(null);
+  const [wanted] = useState(() => (at === null ? null : readFind(id, at)));
+  const panel = useRef<PanelHandle>(null);
+  const jumps = useRef(0);
 
-  // Video sources only: which second the player should start at. Bumping this
-  // remounts the iframe (via key), which is how you seek without pulling in
-  // YouTube's JS player API.
-  const [startAt, setStartAt] = useState(() => (hasPageParam ? pageParam : 0));
-  // The route doesn't remount when only the query string changes, so a
-  // second citation click to a different second on an already-open video
-  // needs this to re-sync startAt explicitly.
-  useEffect(() => {
-    if (hasPageParam) setStartAt(pageParam);
-  }, [pageParam, hasPageParam]);
-
-  const isVideo = doc?.source_type === "youtube";
-  const videoId = isVideo ? youtubeId(doc?.source_url ?? null) : null;
-  const pdfSrc = fileUrl ? (hasPageParam ? `${fileUrl}#page=${pageParam}` : fileUrl) : null;
+  useEffect(() => clearFind(), []);
+  useEffect(() => panel.current?.show("half"), []);
 
   useEffect(() => {
-    getDocument(id).then(setDoc).catch((e: Error) => setViewerError(e.message));
-  }, [id]);
-
-  // Fires in parallel with the metadata fetch above instead of waiting for
-  // it — the file endpoint only needs the id, so there's no reason to pay
-  // two round trips back-to-back. A video document has no stored file and
-  // will 404 here; that's expected, so we just note it happened and decide
-  // whether it's a real error below, once we know the document's type.
-  //
-  // Owns the blob's whole lifecycle — creates it here and revokes it here,
-  // nowhere else. Splitting "create" and "revoke" across two different
-  // effects breaks under StrictMode's dev double-invoke: the cleanup from
-  // the first (discarded) run would revoke the URL the second run is still
-  // using, since object URLs aren't scoped per-effect-instance.
-  useEffect(() => {
-    let url: string | null = null;
-    let cancelled = false;
-    fetchDocumentFileUrl(id)
-      .then((u) => {
-        if (cancelled) {
-          URL.revokeObjectURL(u);
-          return;
-        }
-        url = u;
-        setRawFileUrl(u);
-      })
-      .catch(() => {
-        if (!cancelled) setRawFileFailed(true);
-      });
+    let gone = false;
+    let opened: OpenPdf | null = null;
+    const load = async () => {
+      // Both at once. A video has no file, so that failure waits for the details.
+      const file = fetchDocumentFile(id).catch((err: Error) => err);
+      const found = await getDocument(id);
+      if (gone) return;
+      setDoc(found);
+      document.title = `${found.title} | GroundWork`;
+      if (found.source_type === "youtube") return;
+      const got = await file;
+      if (got instanceof Error) throw got;
+      if (/\.pdf$/i.test(found.original_filename)) {
+        opened = await openPdf(new File([got], found.title), () => {});
+        if (gone) return void opened.doc.loadingTask.destroy();
+        setPdf(opened);
+      } else {
+        const words = await got.text();
+        if (!gone) setText(words);
+      }
+    };
+    load().catch((err: Error) => !gone && setError(err.message));
     return () => {
-      cancelled = true;
-      if (url) URL.revokeObjectURL(url);
+      gone = true;
+      void opened?.doc.loadingTask.destroy();
     };
   }, [id]);
 
+  const pages = useMemo(() => pdf?.pages ?? (text === null ? null : [{ page: 1, text }]), [pdf, text]);
+  const checker = useMemo(() => pages && new QuoteChecker(pages), [pages]);
+  /** Find a passage in the document. If its words moved, show the page. */
+  const find = useCallback(
+    (page: number, quote: string | null): Source => {
+      const source = quote && checker?.check(page, quote);
+      return source && source.found ? source : { quote: "", page, ranges: [] as Range[], found: true, exact: true };
+    },
+    [checker],
+  );
+  const mark = useCallback((source: Source) => {
+    panel.current?.show("half");
+    setTarget({ source, id: ++jumps.current });
+  }, []);
+
+  // Arriving from a page link somewhere else in the library.
   useEffect(() => {
-    if (!doc || doc.source_type === "youtube") return;
-    if (rawFileFailed) {
-      setViewerError("Original file is not available — re-upload it.");
-      return;
-    }
-    if (!rawFileUrl) return;
-    // Only reads rawFileUrl — the effect above owns revoking it, so this
-    // one never does (see its comment for why that split matters).
-    if (doc.original_filename.toLowerCase().endsWith(".pdf")) {
-      setFileUrl(rawFileUrl);
-      return;
-    }
-    let cancelled = false;
-    fetch(rawFileUrl)
-      .then((r) => r.text())
-      .then((text) => {
-        if (!cancelled) setFileText(text);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [doc, rawFileUrl, rawFileFailed]);
+    if (checker && at !== null) mark(find(at, wanted));
+  }, [checker, at, wanted, find, mark]);
+
+  const show = (s: ChatSource) => (doc?.source_type === "youtube" ? setSecond(s.page_number) : mark(find(s.page_number, s.snippet)));
+  const kind = doc?.source_type ?? "pdf";
+  const video = kind === "youtube" ? youtubeId(doc?.source_url ?? null) : null;
+  const words = WORDS[kind];
 
   return (
-    <div className="flex h-[calc(100vh-8.5rem)] flex-col lg:h-[calc(100vh-7rem)]">
-      {/* page header with a clear way back */}
-      <div className="mb-3 flex items-center gap-3">
-        <Button
-          variant="quiet"
-          onClick={() => (doc ? navigate(`/topics/${doc.topic_id}`) : navigate(-1))}
-          className="flex shrink-0 items-center gap-1.5 !py-1.5 !text-[13px]"
-        >
-          <ArrowLeftIcon className="h-3.5 w-3.5" />
-          Back
-        </Button>
-        {doc ? (
-          <p className="min-w-0 truncate font-display text-lg font-semibold text-ink">
-            {doc.title}
-          </p>
-        ) : (
-          <Skeleton className="h-5 w-48" />
-        )}
-        {doc && (
-          <span className="ml-auto shrink-0 font-mono text-xs text-dust/80">
-            {isVideo
-              ? `${doc.page_count} segment${doc.page_count === 1 ? "" : "s"}`
-              : `${doc.page_count} page${doc.page_count === 1 ? "" : "s"}`}
-          </span>
-        )}
-      </div>
-
-      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
-      {/* viewer */}
-      <section className="card flex min-h-0 flex-1 flex-col overflow-hidden !rounded-2xl">
-        <div className="min-h-64 flex-1 bg-[#EAEEF3]">
-          {!doc && !viewerError && (
-            <div className="space-y-3 p-6">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <Skeleton key={i} className={`h-3.5 ${i % 3 === 2 ? "w-2/3" : "w-full"}`} />
-              ))}
-            </div>
+    <div className="flex h-dvh flex-col overflow-hidden">
+      <header className="topbar flat !gap-3 max-sm:!px-3">
+        <Link to="/dashboard" aria-label="GroundWork library" className="flex transition-transform duration-300 ease-quick active:scale-95 max-sm:hidden">
+          <Icon />
+        </Link>
+        <Link to={doc ? `/topics/${doc.topic_id}` : "/subjects"} className="btn-icon sm:-ml-1" aria-label="Back to the topic" title="Back to the topic">
+          <ArrowLeftIcon className="h-5 w-5" />
+        </Link>
+        <div className="min-w-0 flex-1 leading-tight">
+          <h1 className="truncate text-ui font-semibold" title={doc?.title}>
+            {doc?.title ?? "Opening"}
+          </h1>
+          {doc && (
+            <p className="text-note text-quiet max-sm:hidden">
+              {kind === "youtube" ? "YouTube video" : kind === "text" ? "Text file" : `${doc.page_count} ${doc.page_count === 1 ? "page" : "pages"}`}, in your library
+            </p>
           )}
-          {viewerError && <p className="p-6 text-sm text-dust">{viewerError}</p>}
-          {videoId && (
+        </div>
+      </header>
+
+      <Split>
+        {pdf ? (
+          <PdfPane pdf={pdf} target={target} evidence={evidence} onJump={mark} onAskAbout={setAbout} onTouch={() => {}} coveredFrom={() => panel.current?.edge() ?? null} />
+        ) : text !== null ? (
+          <TextPane text={text} target={target} name={doc?.title ?? "Document"} />
+        ) : video ? (
+          <div className="flex min-h-0 min-w-0 flex-col px-2 lg:px-0">
             <iframe
-              key={startAt}
-              src={youtubeEmbedUrl(videoId, startAt)}
+              key={second}
+              src={`${youtubeEmbedUrl(video, second)}`}
               title={doc?.title ?? "Video"}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture"
               allowFullScreen
-              className="h-full w-full"
+              className="aspect-video w-full rounded-box bg-black shadow-[var(--shadow-page)]"
             />
-          )}
-          {isVideo && !videoId && (
-            <p className="p-6 text-sm text-dust">
-              Couldn't read a video id from this link, but its transcript is still
-              searchable — ask about it on the right.
-            </p>
-          )}
-          {/* #page=N is fragment-only, so a plain src update won't re-navigate
-              an already-loaded PDF viewer — force a remount via key, same
-              trick as the video iframe's key={startAt} above. */}
-          {pdfSrc && <iframe key={pdfSrc} src={pdfSrc} title="Document" className="h-full w-full" />}
-          {fileText !== null && (
-            <div className="h-full overflow-y-auto p-5">
-              <pre className="font-sans text-sm leading-relaxed whitespace-pre-wrap text-chalk">
-                {fileText}
-              </pre>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* chat */}
-      <ChatPanel
-        className="lg:w-[380px]"
-        title={isVideo ? "Ask this video" : "Ask this document"}
-        subtitle={
-          isVideo
-            ? "Answers come only from this transcript — tap a timestamp to jump there."
-            : "Answers come only from this file, with page references."
-        }
-        placeholder={isVideo ? "Ask anything about this video" : "Ask anything about this file"}
-        emptyHint={
-          isVideo
-            ? 'Try: "Summarize this lecture" or "What does it say about the key idea?"'
-            : 'Try: "Summarize this document" or "Explain the hardest concept here simply."'
-        }
-        thinkingText={isVideo ? "Reading the transcript…" : "Reading the document…"}
-        onSend={(question, history) => chatWithDocument(id, question, history)}
-        onVideoSeek={isVideo ? setStartAt : undefined}
-      />
-      </div>
+          </div>
+        ) : (
+          <div className="flex min-h-0 items-center justify-center px-8 text-center max-lg:pb-[50dvh]">
+            {error ? (
+              <p role="alert" className="max-w-sm text-body">{error}</p>
+            ) : doc && kind === "youtube" ? (
+              <p className="max-w-sm text-body">This link doesn’t name a video we can play. You can still ask about what was said in it.</p>
+            ) : (
+              <Reading />
+            )}
+          </div>
+        )}
+        <Panel ref={panel} label="Answers" tabs={<p className="sr-only">{words.title}</p>} foot={<div ref={setFoot} />}>
+          <ChatPanel
+            title={words.title}
+            hint={words.hint}
+            starters={words.starters}
+            placeholder={words.box}
+            waiting={words.waiting}
+            foot={foot}
+            about={about}
+            onAbout={setAbout}
+            onSend={(question, history) => chatWithDocument(id, question, history)}
+            onReply={(sources) => {
+              if (kind === "youtube") return;
+              const found = sources.map((s) => find(s.page_number, s.snippet));
+              setEvidence(found.filter((s) => s.ranges.length > 0));
+              if (found[0]) setTarget({ source: found[0], id: ++jumps.current });
+            }}
+            link={(s) => (
+              <button type="button" onClick={() => show(s)} title={s.snippet} className="chip">
+                {kind === "text" ? "this passage" : locatorLabel(s.source_type, s.page_number)}
+              </button>
+            )}
+          />
+        </Panel>
+      </Split>
     </div>
   );
 }

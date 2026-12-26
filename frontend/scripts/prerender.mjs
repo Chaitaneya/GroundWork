@@ -1,0 +1,97 @@
+// Last step of the build. Writes one finished HTML file per public page, so
+// search engines and slow phones get the text without running any JavaScript.
+//
+//   SITE_URL=https://example.com npm run build
+//
+// Without SITE_URL the site works, but has no sitemap and no canonical links.
+
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { loadEnv } from "vite";
+import { pages, TOOL_HEADERS } from "../node_modules/.tmp/render/render.js";
+
+const dist = join(import.meta.dirname, "../dist");
+const site = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
+const template = readFileSync(join(dist, "index.html"), "utf8");
+const HEAD = "<!--page-head-->";
+const BODY = "<!--page-body-->";
+for (const mark of [HEAD, BODY]) {
+  if (template.split(mark).length !== 2) throw new Error(`index.html needs exactly one ${mark}`);
+}
+
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+// The font the first screen uses. Preloading it avoids a late text swap.
+const fonts = readdirSync(join(dist, "assets")).filter((f) => /^schibsted-grotesk-latin-wght-normal-.*\.woff2$/.test(f));
+if (fonts.length !== 1) throw new Error(`Expected 1 font to preload, found ${fonts.length}: ${fonts}`);
+const preload = fonts.map((f) => `<link rel="preload" href="/assets/${f}" as="font" type="font/woff2" crossorigin />`);
+
+// Chrome builds the next page while you hover its link, so it opens at once.
+const PUBLIC = pages.map((p) => p.path);
+const speculation = JSON.stringify({ prerender: [{ where: { and: [{ href_matches: PUBLIC }, { not: { selector_matches: "[aria-current]" } }] }, eagerness: "moderate" }] });
+
+function head(page) {
+  const url = site + page.path;
+  const tags = [
+    `<title>${esc(page.title)}</title>`,
+    `<meta name="description" content="${esc(page.description)}" />`,
+    ...preload,
+    `<script type="speculationrules">${speculation}</script>`,
+    `<meta property="og:type" content="website" />`,
+    `<meta property="og:site_name" content="GroundWork" />`,
+    `<meta property="og:title" content="${esc(page.title.replace(" | GroundWork", ""))}" />`,
+    `<meta property="og:description" content="${esc(page.description)}" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+  ];
+  if (site) {
+    tags.push(
+      `<link rel="canonical" href="${url}" />`,
+      `<meta property="og:url" content="${url}" />`,
+      `<meta property="og:image" content="${site}/og.png" />`,
+      `<meta property="og:image:width" content="1200" />`,
+      `<meta property="og:image:height" content="630" />`,
+    );
+  }
+  if (page.isTool) {
+    const data = {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      name: "GroundWork",
+      description: page.description,
+      applicationCategory: "UtilitiesApplication",
+      operatingSystem: "Any",
+      browserRequirements: "Requires JavaScript",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      ...(site && { url }),
+    };
+    tags.push(`<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`);
+  }
+  return tags.join("\n    ");
+}
+
+const write = (file, text) => writeFileSync(join(dist, file), text);
+const fill = (headHtml, bodyHtml) => template.replace(HEAD, () => headHtml).replace(BODY, () => bodyHtml);
+
+for (const page of pages) {
+  write(page.path === "/" ? "index.html" : `${page.path.slice(1)}.html`, fill(head(page), page.html));
+}
+// Empty shells for pages that only make sense with JavaScript running.
+const shell = (title, more = "") => fill(`<title>${title}</title>\n    <meta name="robots" content="noindex" />${more}`, "");
+// The library may talk to its own backend and Google sign-in, and nobody else.
+const api = loadEnv("production", join(import.meta.dirname, ".."), "VITE_").VITE_API_URL || "http://127.0.0.1:8000";
+const policy = `connect-src 'self' ${new URL(api).origin} https://accounts.google.com/gsi/`;
+write("app.html", shell("GroundWork library", `\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`));
+write("connect.html", shell("Connect OpenRouter | GroundWork"));
+
+write("robots.txt", `User-agent: *\nAllow: /\nDisallow: /api/\n${site ? `\nSitemap: ${site}/sitemap.xml\n` : ""}`);
+if (site) {
+  const urls = pages.map((p) => `  <url><loc>${site}${p.path}</loc></url>`).join("\n");
+  write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
+} else {
+  console.warn("SITE_URL is not set: no canonical links and no sitemap. Set it for the live build.");
+}
+
+const rules = Object.entries(TOOL_HEADERS).map(([k, v]) => `  ${k}: ${v}`).join("\n");
+write("_headers", `/*\n${rules}\n\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/pdfjs/*\n  Cache-Control: public, max-age=604800\n`);
+console.log(`Wrote ${pages.length} pages: ${pages.map((p) => p.path).join(" ")}`);

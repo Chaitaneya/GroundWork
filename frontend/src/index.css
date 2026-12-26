@@ -1,274 +1,1040 @@
-@import "@fontsource-variable/archivo";
-@import "@fontsource/ibm-plex-sans/400.css";
-@import "@fontsource/ibm-plex-sans/500.css";
-@import "@fontsource/ibm-plex-sans/600.css";
-@import "@fontsource/ibm-plex-mono/400.css";
-@import "@fontsource/ibm-plex-mono/500.css";
+@import "@fontsource-variable/schibsted-grotesk";
+@import "@fontsource-variable/literata";
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------
-   GroundWork — "Blueprint"
-   Groundwork = foundations. The audience is engineering students; their
-   world is graph paper, drafting ink, and title blocks. Paper-white
-   ground with a faint grid, blueprint-blue ink, mono labels. The ruled
-   index card and the highlighter live on — they belong on paper.
+   GroundWork's look, in four rules.
 
-   Token names are stable across themes; only their values change:
-   desk    #F4F6F8   paper ground (grid rides on it)
-   lamp    #FFFFFF   a white sheet (panels, cards)
-   card    #FFFDF6   warm card stock (flashcards)
-   ink     #17273B   drafting ink (primary text)
-   chalk   #2C3E53   secondary text
-   dust    #64748B   muted text
-   marker  #FFD43B   highlighter (swipes + pending tints only)
-   rule    #D9534A   the index-card red rule
-   edge    #D9E0E8   hairline borders
-   blue    #24409A   blueprint blue (actions, links, data)
+   1. Pages are sheets on a desk. The site, your PDF and the library all
+      sit on the same grey desk, so moving between them feels like one app.
+   2. Text is pills, marks are chisels. Buttons and the lines in the icon
+      are round. Anything the highlighter touched has a slanted edge.
+   3. Yellow means "it's in your PDF". It marks lines and page links, and
+      nothing else. No yellow buttons, tabs or decoration.
+   4. Two voices. Schibsted Grotesk speaks for GroundWork, Literata speaks
+      for your document.
 ------------------------------------------------------------------- */
 
-@theme {
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-
-  --color-desk: #f4f6f8;
-  --color-lamp: #ffffff;
-  --color-card: #fffdf6;
-  --color-ink: #17273b;
-  --color-chalk: #2c3e53;
-  --color-dust: #64748b;
-  --color-marker: #ffd43b;
-  --color-rule: #d9534a;
-  --color-edge: #d9e0e8;
-  --color-blue: #24409a;
-  --color-bluedark: #1a3178;
-  --color-bluelight: #3455b8;
+/* Arial and Georgia, stretched to the measurements of the real fonts, so
+   nothing moves when the real ones arrive. */
+@font-face {
+  font-family: "Schibsted Fallback";
+  src: local("Arial");
+  size-adjust: 105.55%;
+  ascent-override: 92.52%;
+  descent-override: 24.43%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Literata Fallback";
+  src: local("Georgia");
+  size-adjust: 108.05%;
+  ascent-override: 108.93%;
+  descent-override: 28.51%;
+  line-gap-override: 0%;
 }
 
-/* ------------------------------------------------------------------
-   Elevation + motion tokens — layered, ink-tinted shadows (never flat
-   grey) and two easing curves used everywhere something responds to a
-   press or a hover:
-     --ease-out    critically damped settle — the default for everything.
-                   No bounce: overshoot is reserved for things a user
-                   actually flicks or drags, and nothing here is that.
-     --ease-press  the compress-on-contact curve — fast, so feedback
-                   lands on pointer-down, not after.
-------------------------------------------------------------------- */
-:root {
-  --sh-1: 0 1px 2px rgba(23, 39, 59, 0.06), 0 1px 1px rgba(23, 39, 59, 0.04);
-  --sh-2: 0 2px 5px rgba(23, 39, 59, 0.07), 0 8px 20px rgba(23, 39, 59, 0.07);
-  --sh-3: 0 6px 16px rgba(23, 39, 59, 0.1), 0 20px 40px rgba(23, 39, 59, 0.12);
-  --sh-card: 0 10px 24px rgba(35, 30, 15, 0.1), 0 2px 6px rgba(35, 30, 15, 0.08);
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-press: cubic-bezier(0.4, 0, 1, 1);
+@theme {
+  --font-sans: "Schibsted Grotesk Variable", "Schibsted Fallback", ui-sans-serif, system-ui, sans-serif;
+  --font-doc: "Literata Variable", "Literata Fallback", ui-serif, Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --color-desk: light-dark(#f3f4f6, #0b0d10);
+  --color-sheet: light-dark(#ffffff, #15181d);
+  --color-well: light-dark(#eceef2, #20242b);
+  --color-ink: light-dark(#0e1116, #f2f4f7);
+  --color-soft: light-dark(#3b424e, #c3c9d3);
+  --color-quiet: light-dark(#5f6775, #98a0ae);
+  --color-line: light-dark(rgb(14 17 22 / 0.1), rgb(255 255 255 / 0.12));
+  --color-marker: #ffe14d;
+  --color-marker-deep: #ffd21f;
+  --color-onmarker: #0e1116;
+  --color-good: light-dark(#17703f, #5fcf92);
+  --color-bad: light-dark(#b3291f, #ff8f82);
+
+  /* Sizes are named by job. Tracking tightens as type grows. */
+  --text-note: 0.8125rem;
+  --text-note--line-height: 1.45;
+  --text-ui: 0.9375rem;
+  --text-ui--line-height: 1.45;
+  --text-ui--letter-spacing: -0.004em;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.55;
+  --text-body--letter-spacing: -0.008em;
+  --text-lead: clamp(1.1875rem, 1.08rem + 0.45vw, 1.4375rem);
+  --text-lead--line-height: 1.38;
+  --text-lead--letter-spacing: -0.016em;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.25;
+  --text-heading--letter-spacing: -0.021em;
+  --text-title: clamp(1.9rem, 1.35rem + 1.95vw, 3rem);
+  --text-title--line-height: 1.04;
+  --text-title--letter-spacing: -0.037em;
+
+  --radius-page: 0.375rem;
+  --radius-box: 0.875rem;
+  --radius-sheet: 1.5rem;
+
+  --shadow-sheet: 0 0 0 1px var(--color-line), 0 1px 2px rgb(14 17 22 / 0.04), 0 18px 48px -20px rgb(14 17 22 / 0.18);
+  --shadow-page: 0 0 0 1px var(--color-line), 0 1px 3px rgb(14 17 22 / 0.06), 0 10px 28px -14px rgb(14 17 22 / 0.2);
+  --shadow-float: 0 0 0 1px var(--color-line), 0 2px 6px rgb(14 17 22 / 0.08), 0 24px 64px -16px rgb(14 17 22 / 0.34);
+
+  /* Springs, sampled. They settle like an object, not like a timer. */
+  --ease-spring: linear(0, 0.06, 0.186, 0.329, 0.466, 0.584, 0.682, 0.76, 0.821, 0.868, 0.903, 0.929, 0.949, 0.963, 0.973, 0.981, 0.986, 0.99, 0.993, 0.995, 0.997, 0.998, 1);
+  --ease-quick: linear(0, 0.084, 0.25, 0.422, 0.572, 0.692, 0.782, 0.849, 0.896, 0.929, 0.952, 0.968, 0.979, 0.986, 0.991, 0.994, 0.996, 0.997, 1);
+  --ease-stroke: cubic-bezier(0.32, 0.04, 0.12, 1);
 }
 
 @layer base {
+  :root {
+    color-scheme: light dark;
+    --spring: 550ms var(--ease-spring);
+    --quick: 330ms var(--ease-quick);
+  }
   html {
-    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scrollbar-color: color-mix(in srgb, var(--color-quiet) 45%, transparent) transparent;
   }
   body {
-    @apply overflow-x-hidden bg-desk font-sans text-ink antialiased;
+    @apply bg-desk font-sans text-body text-soft antialiased;
+    font-synthesis-weight: none;
+    overflow-x: clip;
   }
-  /* the graph-paper grid, fixed behind everything */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background-image:
-      linear-gradient(to right, rgba(36, 64, 154, 0.05) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(36, 64, 154, 0.05) 1px, transparent 1px);
-    background-size: 24px 24px;
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply text-ink;
+    text-wrap: balance;
+  }
+  p,
+  li,
+  figcaption {
+    text-wrap: pretty;
+  }
+  /* Browsers number lists in fixed-width digits, which look typed in this font. */
+  ::marker {
+    font-variant-numeric: normal;
+  }
+  button,
+  summary,
+  label[for],
+  select {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  ::selection {
+    background: var(--color-marker);
+    color: var(--color-onmarker);
+  }
+  :focus-visible {
+    outline: 2.5px solid var(--color-ink);
+    outline-offset: 3px;
   }
   input,
   textarea,
   select {
-    @apply bg-lamp text-ink placeholder:text-dust/70;
+    color: var(--color-ink);
   }
-  ::selection {
-    background: rgba(36, 64, 154, 0.18);
-  }
-  :focus-visible {
-    outline: 2px solid #24409a;
-    outline-offset: 2px;
+  ::placeholder {
+    color: var(--color-quiet);
+    opacity: 1;
   }
 }
 
 @layer components {
-  /* highlighter swipe — a real yellow stroke behind ink text */
-  .mark {
-    background: linear-gradient(100deg, transparent 1%, #ffd43b 4%, #ffd43b 96%, transparent 99%);
-    color: #17273b;
-    padding: 0 0.15em;
-    box-decoration-break: clone;
-    -webkit-box-decoration-break: clone;
+  /* ---------- surfaces ---------- */
+  .sheet {
+    @apply rounded-sheet bg-sheet;
+    box-shadow: var(--shadow-sheet);
   }
-  /* ruled index card (red top rule + faint blue lines) — a warmer,
-     deeper shadow than a plain panel so it reads as card stock sitting
-     above the desk, not a rectangle with a red line. */
-  .index-card {
-    @apply rounded-lg border border-edge bg-card text-ink;
-    box-shadow: var(--sh-card);
+  @supports (corner-shape: squircle) {
+    .sheet {
+      border-radius: 2.5rem;
+      corner-shape: squircle;
+    }
   }
-  .ruled {
-    background-image:
-      linear-gradient(to bottom, transparent 2.4rem, #d9534a 2.4rem, #d9534a calc(2.4rem + 2px), transparent calc(2.4rem + 2px)),
-      repeating-linear-gradient(to bottom, transparent, transparent calc(1.75rem - 1px), rgba(36, 64, 154, 0.14) calc(1.75rem - 1px), rgba(36, 64, 154, 0.14) 1.75rem);
-  }
-  /* a white sheet on the drafting table */
-  .panel {
-    @apply rounded-xl border border-edge bg-lamp shadow-[0_1px_3px_rgba(23,39,59,0.06)];
-  }
-  /* primary action — a raised key, not a flat fill: two-stop gradient,
-     an inset top highlight for a little physical sheen, a real shadow
-     that compresses flat on press. No bounce on release — see the
-     --ease-* tokens above. */
-  .btn-marker {
-    @apply rounded-[10px] px-4 py-2.5 text-[14px] font-medium text-white;
-    background: linear-gradient(180deg, var(--color-bluelight), var(--color-blue) 60%, var(--color-bluedark));
-    box-shadow: var(--sh-2), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-    transition:
-      transform 150ms var(--ease-out),
-      box-shadow 150ms var(--ease-out),
-      filter 150ms var(--ease-out);
-  }
-  .btn-marker:hover {
-    box-shadow: var(--sh-3), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  }
-  .btn-marker:active {
-    transition: transform 60ms var(--ease-press), box-shadow 60ms var(--ease-press);
-    transform: translateY(1px) scale(0.975);
-    box-shadow: var(--sh-1);
-  }
-  .btn-marker:disabled {
-    @apply cursor-not-allowed opacity-50;
-    box-shadow: var(--sh-1);
-  }
-
-  .btn-quiet {
-    @apply rounded-[10px] border border-edge bg-lamp px-4 py-2.5 text-[14px] font-medium text-chalk;
-    box-shadow: var(--sh-1);
-    transition:
-      transform 150ms var(--ease-out),
-      box-shadow 150ms var(--ease-out),
-      color 150ms var(--ease-out),
-      border-color 150ms var(--ease-out);
-  }
-  .btn-quiet:hover {
-    @apply border-blue/35 text-blue;
-    box-shadow: var(--sh-2);
-  }
-  .btn-quiet:active {
-    transition: transform 60ms var(--ease-press), box-shadow 60ms var(--ease-press);
-    transform: translateY(1px) scale(0.975);
-    box-shadow: none;
-  }
-  .btn-quiet:disabled {
-    @apply cursor-not-allowed opacity-50;
-  }
-
-  /* destructive rectangular action — delete account, discard all */
-  .btn-danger {
-    @apply rounded-[10px] border px-4 py-2.5 text-[14px] font-medium;
-    color: #b4231f;
-    border-color: rgba(180, 35, 31, 0.32);
-    background: var(--color-lamp);
-    box-shadow: var(--sh-1);
-    transition:
-      transform 150ms var(--ease-out),
-      box-shadow 150ms var(--ease-out),
-      background-color 150ms var(--ease-out);
-  }
-  .btn-danger:hover {
-    background-color: rgba(180, 35, 31, 0.08);
-  }
-  .btn-danger:active {
-    transition: transform 60ms var(--ease-press);
-    transform: translateY(1px) scale(0.975);
-  }
-  .btn-danger:disabled {
-    @apply cursor-not-allowed opacity-50;
-  }
-
-  /* a small tappable icon — pencil, delete, close */
-  .btn-icon {
-    @apply inline-flex h-8 w-8 items-center justify-center rounded-[9px] text-dust;
-    transition:
-      background-color 150ms var(--ease-out),
-      color 150ms var(--ease-out),
-      transform 150ms var(--ease-out);
-  }
-  .btn-icon:hover {
-    @apply bg-blue/8 text-blue;
-  }
-  .btn-icon.danger:hover {
-    @apply text-[#B4231F];
-    background-color: rgba(180, 35, 31, 0.08);
-  }
-  .btn-icon:active {
-    transition: transform 60ms var(--ease-press);
-    transform: scale(0.9);
-  }
-
-  /* a liftable surface — subjects, topics, documents: rest shallow,
-     hover deep + a couple px up, telling you it can be picked up */
+  /* A smaller sheet, for one thing in a list. */
   .card {
-    @apply rounded-[14px] border border-edge bg-lamp;
-    box-shadow: var(--sh-1);
+    @apply rounded-box bg-sheet;
+    box-shadow: 0 0 0 1px var(--color-line), 0 1px 2px rgb(14 17 22 / 0.04);
+  }
+  @supports (corner-shape: squircle) {
+    .card {
+      border-radius: 1.75rem;
+      corner-shape: squircle;
+    }
+  }
+  .card-interactive {
     transition:
-      box-shadow 220ms var(--ease-out),
-      transform 220ms var(--ease-out),
-      border-color 220ms var(--ease-out);
+      transform var(--quick),
+      box-shadow 200ms ease-out;
   }
   .card-interactive:hover {
-    @apply border-blue/20;
-    box-shadow: var(--sh-3);
     transform: translateY(-2px);
+    box-shadow: 0 0 0 1px var(--color-line), 0 14px 32px -14px rgb(14 17 22 / 0.24);
+  }
+  .card-interactive:active {
+    transform: scale(0.985);
+    transition-duration: 80ms;
+  }
+  .badge {
+    @apply inline-flex h-6 items-center rounded-full bg-well px-2.5 text-[0.75rem] font-semibold whitespace-nowrap text-soft;
+  }
+  /* A page of a document: near-square corners, like paper. */
+  .page {
+    @apply rounded-page bg-white;
+    box-shadow: var(--shadow-page);
+  }
+  /* Chrome that floats over content and lets it show through. */
+  .material {
+    background: color-mix(in srgb, var(--color-sheet) 86%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    box-shadow: var(--shadow-float);
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .material {
+      background: var(--color-sheet);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+  /* A page number in the corner. The yellow links point at these. */
+  .folio {
+    @apply text-note font-medium text-quiet select-none;
   }
 
-  /* the four SM-2 rating buttons on the review card — fixed, color-coded
-     meanings, so they get their own small palette rather than the generic
-     Button variants. Same press language as everything else: compress
-     instantly, settle without bounce. */
-  .btn-rate {
-    @apply flex flex-col items-center gap-0.5 rounded-xl py-3 font-semibold text-white;
-    box-shadow: var(--sh-2);
+  /* ---------- the highlighter ---------- */
+  .mark,
+  .line,
+  .chip,
+  .stroke {
+    --nib: 0.23em;
+    --stroke: var(--color-marker);
+    background-image: linear-gradient(
+      102deg,
+      transparent var(--nib),
+      var(--stroke) calc(var(--nib) + 0.7px),
+      var(--stroke) calc(100% - var(--nib) - 0.7px),
+      transparent calc(100% - var(--nib))
+    );
+    background-repeat: no-repeat;
+  }
+  .mark,
+  .line {
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    padding: 0.02em 0.2em;
+    margin: 0 -0.2em;
+    --tall: 1.2em;
+    background-position: 0 52%;
+    background-size: 100% var(--tall);
+  }
+  .mark {
+    color: var(--color-onmarker);
+  }
+  .mark.draw {
+    animation:
+      stroke 620ms var(--ease-stroke) var(--delay, 0ms) both,
+      onmarker 620ms linear var(--delay, 0ms) both;
+  }
+  @keyframes stroke {
+    from {
+      background-size: 0% var(--tall);
+    }
+  }
+  @keyframes onmarker {
+    from {
+      color: var(--color-ink);
+    }
+  }
+  /* A sentence something can link to. Unmarked until it is asked for. */
+  .line {
+    background-size: 0% var(--tall);
     transition:
-      transform 150ms var(--ease-out),
-      box-shadow 150ms var(--ease-out),
-      filter 150ms var(--ease-out);
+      background-size 180ms ease-out,
+      color 180ms ease-out;
   }
-  .btn-rate:hover {
-    filter: brightness(1.06);
-    box-shadow: var(--sh-3);
+  .line.on {
+    color: var(--color-onmarker);
+    background-size: 100% var(--tall);
+    transition:
+      background-size 640ms var(--ease-stroke),
+      color 420ms linear;
   }
-  .btn-rate:active {
-    transition: transform 60ms var(--ease-press);
-    transform: scale(0.96);
-    box-shadow: var(--sh-1);
+  /* On arrival the panel answers its first question, and the headline gets
+     marked as the source. */
+  .line.intro {
+    animation:
+      stroke 620ms var(--ease-stroke) var(--delay, 0ms) both,
+      onmarker 620ms linear var(--delay, 0ms) both;
   }
-  .btn-rate-again {
-    background: linear-gradient(180deg, #c2564a, #a83e33);
+  /* The link to a line: a small piece of the same stroke. */
+  .chip {
+    @apply relative inline-block text-[0.8125em] font-semibold whitespace-nowrap;
+    --nib: 0.26em;
+    padding: 0 0.62em;
+    margin: 0 0.04em 0 -0.08em;
+    line-height: 1.55;
+    letter-spacing: 0;
+    color: var(--color-onmarker);
+    transition: transform var(--quick);
   }
-  .btn-rate-hard {
-    color: #241a06;
-    background: linear-gradient(180deg, #d9a748, #bd8a2e);
+  .chip::after {
+    content: "";
+    position: absolute;
+    inset: -0.5rem -0.2rem;
   }
-  .btn-rate-good {
-    background: linear-gradient(180deg, #5a9160, #3f7346);
+  .chip:hover {
+    --stroke: var(--color-marker-deep);
   }
-  .btn-rate-easy {
-    background: linear-gradient(180deg, #5c85ab, #416a8f);
+  .chip:active {
+    transform: scale(0.92);
+    transition-duration: 80ms;
+  }
+  .chip.close {
+    --stroke: color-mix(in oklab, var(--color-marker) 42%, var(--color-sheet));
+    color: var(--color-ink);
+  }
+  .chip.on {
+    --stroke: var(--color-marker-deep);
+  }
+  .chip-missing {
+    @apply mx-0.5 text-[0.8125em] font-semibold whitespace-nowrap text-bad;
+    text-decoration: underline wavy from-font;
+    text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+    text-underline-offset: 0.22em;
   }
 
-  /* blueprint title-block label */
-  .label {
-    @apply font-mono text-[11px] tracking-[0.14em] text-blue uppercase;
+  /* ---------- the public pages ---------- */
+  .headline {
+    font-size: min(var(--fit), 6.75rem, 13.5svh);
+    font-weight: 720;
+    line-height: 0.97;
+    letter-spacing: -0.047em;
+    text-wrap: initial;
   }
-  .cite {
-    @apply rounded border border-edge bg-desk px-1.5 py-0.5 font-mono text-[11px] text-dust;
+  .headline > span {
+    display: block;
+  }
+  /* Cap height to just under the baseline, so strokes never touch. */
+  .headline .line {
+    --tall: 0.92em;
+    --nib: 0.19em;
+    background-position: 0 50%;
+  }
+  /* The label shows the focus ring for the file input it stands for. */
+  body:has(#pdf-file:focus-visible) label[data-open] {
+    outline: 2.5px solid var(--color-ink);
+    outline-offset: 4px;
+  }
+  /* Drawings wait until you reach them. Without scripts they show finished. */
+  @media (scripting: enabled) {
+    .needle-hit {
+      transform-box: fill-box;
+      transform-origin: center;
+      transition: transform 520ms var(--ease-spring) 250ms;
+    }
+    .needle-tag {
+      translate: 0 -50%;
+      transition:
+        opacity 200ms ease-out 480ms,
+        transform 450ms var(--ease-spring) 480ms;
+    }
+    .needle:not(.seen) .needle-hit {
+      transform: scale(0);
+    }
+    .needle:not(.seen) .needle-tag {
+      opacity: 0;
+      transform: translateX(-6px);
+    }
+    .travels {
+      transition:
+        opacity 250ms ease-out 350ms,
+        transform 900ms var(--ease-spring) 350ms;
+    }
+    .crossing:not(.seen) .travels {
+      opacity: 0;
+      transform: translateX(-7rem);
+    }
+    .grow {
+      transform-origin: left;
+      transition: transform 800ms var(--ease-spring) var(--delay, 0ms);
+    }
+    .grow:not(.seen) {
+      transform: scaleX(0);
+    }
+  }
+
+  /* Notes you read. Your document's voice, so the serif. */
+  .note {
+    @apply font-doc text-[1.0625rem] leading-[1.7] text-ink;
+  }
+  .note > * + * {
+    margin-top: 0.9em;
+  }
+  .note :is(h1, h2, h3, h4) {
+    @apply font-sans leading-tight font-bold tracking-[-0.02em];
+    margin-top: 1.5em;
+  }
+  .note > :first-child {
+    margin-top: 0;
+  }
+  .note h1 {
+    font-size: 1.5rem;
+  }
+  .note h2 {
+    font-size: 1.25rem;
+  }
+  .note :is(h3, h4) {
+    font-size: 1.0625rem;
+  }
+  .note :is(ul, ol) {
+    padding-left: 1.3em;
+  }
+  .note ul {
+    list-style: disc;
+  }
+  .note ol {
+    list-style: decimal;
+  }
+  .note li + li {
+    margin-top: 0.35em;
+  }
+  .note li::marker {
+    color: var(--color-quiet);
+  }
+  .note blockquote {
+    @apply text-soft;
+    padding-left: 1.1em;
+    box-shadow: inset 2px 0 0 var(--color-line);
+  }
+  .note code {
+    @apply rounded bg-well px-1 font-mono text-[0.88em];
+  }
+  .note pre {
+    @apply overflow-x-auto rounded-box bg-well p-4 font-mono text-[0.875rem] leading-relaxed;
+  }
+  .note pre code {
+    padding: 0;
+  }
+  .note a {
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+
+  /* ---------- the frame both halves share ---------- */
+  /* Pages fade out under the top bar instead of hitting a line. */
+  .topbar {
+    @apply sticky top-0 z-20 flex h-16 items-center gap-4 px-4 sm:px-5;
+    view-transition-name: topbar;
+  }
+  .topbar::before {
+    content: "";
+    @apply pointer-events-none absolute inset-x-0 top-0 -bottom-4 -z-10;
+    background: linear-gradient(var(--color-desk) 58%, transparent);
+  }
+
+  .topbar.flat::before {
+    display: none;
+  }
+
+  /* Beside the page on wide screens. On phones, a sheet you can drag. */
+  .panel {
+    @apply flex flex-col overflow-clip bg-sheet;
+    view-transition-name: panel;
+  }
+  .panel-scroll {
+    @apply min-h-0 flex-1 overflow-y-auto overscroll-contain;
+  }
+  /* Text fades out under the tabs and above the question box. */
+  .panel-head,
+  .panel-foot {
+    @apply relative z-1;
+  }
+  .panel-head::after,
+  .panel-foot::before {
+    content: "";
+    @apply pointer-events-none absolute inset-x-0;
+  }
+  .panel-head::after {
+    @apply top-full h-3;
+    background: linear-gradient(var(--color-sheet), transparent);
+  }
+  .panel-foot::before {
+    @apply bottom-full h-7;
+    background: linear-gradient(transparent, var(--color-sheet));
+  }
+  @media (min-width: 1024px) {
+    .panel {
+      @apply sticky top-16 rounded-sheet;
+      height: calc(100dvh - 4.75rem);
+      box-shadow: var(--shadow-sheet);
+    }
+    @supports (corner-shape: squircle) {
+      .panel {
+        border-radius: 2.5rem;
+        corner-shape: squircle;
+      }
+    }
+  }
+  @media (max-width: 1023.9px) {
+    .panel {
+      --peek: 8.125rem;
+      --y: calc(100dvh - 4rem - var(--peek) - env(safe-area-inset-bottom, 0px));
+      @apply fixed inset-x-0 bottom-0 z-30 rounded-t-sheet;
+      height: calc(100dvh - 4rem);
+      box-shadow: var(--shadow-float);
+      transform: translateY(var(--y));
+      will-change: transform;
+    }
+    .panel-head {
+      touch-action: none;
+    }
+    .panel-foot {
+      @apply bg-sheet;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      transform: translateY(calc(-1 * var(--y)));
+      will-change: transform;
+    }
+    .panel-scroll {
+      padding-bottom: var(--hidden, 0px);
+    }
+  }
+
+  /* ---------- controls ---------- */
+  .btn {
+    @apply inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-ui font-semibold whitespace-nowrap select-none;
+    transition:
+      transform var(--quick),
+      background-color 160ms ease-out,
+      box-shadow 160ms ease-out,
+      opacity 160ms ease-out;
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.965);
+    transition-duration: 70ms;
+  }
+  .btn:disabled {
+    opacity: 0.42;
+  }
+  .btn-sm {
+    @apply h-9 px-4 text-[0.875rem];
+  }
+  .btn-lg {
+    @apply h-14 px-7 text-[1.0625rem];
+  }
+  .btn-primary {
+    @apply bg-ink text-desk;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--color-ink) 86%, var(--color-sheet));
+  }
+  .btn-quiet {
+    @apply bg-sheet text-ink;
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
+  .btn-quiet:hover:not(:disabled) {
+    @apply bg-well;
+  }
+  .btn-danger {
+    @apply bg-sheet text-bad;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-bad) 35%, transparent);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-bad) 9%, var(--color-sheet));
+  }
+  .btn-icon {
+    @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-quiet;
+    transition:
+      transform var(--quick),
+      background-color 160ms ease-out,
+      color 160ms ease-out;
+  }
+  .btn-icon:hover:not(:disabled) {
+    @apply bg-well text-ink;
+  }
+  .btn-icon.danger:hover:not(:disabled) {
+    @apply text-bad;
+  }
+  .btn-icon:active:not(:disabled) {
+    transform: scale(0.9);
+    transition-duration: 70ms;
+  }
+  .btn-icon:disabled {
+    opacity: 0.35;
+  }
+
+  .link {
+    @apply font-medium text-ink underline;
+    text-decoration-color: color-mix(in srgb, currentColor 32%, transparent);
+    text-decoration-thickness: from-font;
+    text-underline-position: from-font;
+    text-underline-offset: 0.18em;
+    transition: text-decoration-color 160ms ease-out;
+  }
+  .link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* 16px on phones, or iOS zooms the page when you tap in. */
+  .field {
+    @apply block w-full rounded-box bg-well px-3.5 py-2.5 text-base sm:text-ui;
+    border: 1px solid transparent;
+    transition:
+      background-color 160ms ease-out,
+      border-color 160ms ease-out;
+  }
+  .field:hover:not(:disabled) {
+    border-color: var(--color-line);
+  }
+  .field:focus {
+    @apply bg-sheet;
+    border-color: var(--color-ink);
+    outline: none;
+  }
+  .field:disabled {
+    opacity: 0.5;
+  }
+  select.field {
+    appearance: none;
+    padding-right: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23808896' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 6.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.7rem center;
+    background-size: 1rem;
+  }
+
+  /* Tabs. The thumb slides with a spring; --i is the tab, --n how many. */
+  .segments {
+    @apply relative grid rounded-full bg-well p-[3px];
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  }
+  .segments::before {
+    content: "";
+    @apply absolute inset-y-[3px] left-[3px] rounded-full;
+    background: light-dark(#fff, #3a414c);
+    width: calc((100% - 6px) / var(--n));
+    box-shadow: 0 0 0 0.5px var(--color-line), 0 1px 3px rgb(14 17 22 / 0.12);
+    transform: translateX(calc(100% * var(--i)));
+    transition: transform var(--quick);
+  }
+  .segments[data-none]::before {
+    display: none;
+  }
+  .segment {
+    @apply relative flex h-9 items-center justify-center rounded-full text-[0.875rem] font-semibold whitespace-nowrap text-quiet;
+    letter-spacing: -0.006em;
+    transition: color 160ms ease-out;
+  }
+  .segment:hover,
+  .segment[aria-selected="true"],
+  .segment[aria-current="page"],
+  .segment[aria-pressed="true"] {
+    @apply text-ink;
+  }
+
+  /* A question you can tap. */
+  .ask {
+    @apply inline-flex min-h-9 items-center rounded-full bg-sheet px-3.5 py-1.5 text-left text-[0.875rem] leading-tight font-medium text-ink;
+    box-shadow: inset 0 0 0 1px var(--color-line);
+    transition:
+      transform var(--quick),
+      background-color 160ms ease-out;
+  }
+  .ask:hover {
+    @apply bg-well;
+  }
+  .ask:active {
+    transform: scale(0.96);
+    transition-duration: 70ms;
+  }
+  .ask[aria-pressed="true"] {
+    @apply bg-well text-quiet;
+  }
+
+  /* A box that arrives, and leaves the way it came. */
+  .dialog {
+    @apply m-auto w-[min(29rem,calc(100vw-2rem))] overflow-y-auto bg-sheet p-0 text-soft;
+    max-height: min(90dvh, 46rem);
+    border-radius: var(--radius-sheet);
+    box-shadow: var(--shadow-float);
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+    transition:
+      opacity 200ms ease-out,
+      transform var(--quick),
+      overlay 330ms allow-discrete,
+      display 330ms allow-discrete;
+  }
+  .dialog[open] {
+    opacity: 1;
+    transform: none;
+  }
+  .dialog::backdrop {
+    background: rgb(8 10 13 / 0.42);
+    opacity: 0;
+    transition:
+      opacity 260ms ease-out,
+      overlay 330ms allow-discrete,
+      display 330ms allow-discrete;
+  }
+  .dialog[open]::backdrop {
+    opacity: 1;
+  }
+  @starting-style {
+    .dialog[open] {
+      opacity: 0;
+      transform: translateY(16px) scale(0.97);
+    }
+    .dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+  @media (max-width: 639.9px) {
+    .dialog {
+      @apply m-0 mt-auto w-full max-w-none;
+      border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      transform: translateY(100%);
+    }
+    @starting-style {
+      .dialog[open] {
+        opacity: 1;
+        transform: translateY(100%);
+      }
+    }
+  }
+
+  /* ---------- the workspace ---------- */
+  .workspace {
+    @apply grid min-h-0 flex-1 lg:px-3 lg:pb-3;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr); /* long answers scroll inside the panel */
+  }
+  @media (min-width: 1024px) {
+    .workspace {
+      grid-template-columns: minmax(0, 1fr) 0.75rem var(--side, clamp(23rem, 31vw, 28rem));
+    }
+    .workspace .panel {
+      position: relative;
+      top: 0;
+      height: 100%;
+    }
+  }
+  .pdf-scroll {
+    @apply absolute inset-0 grid content-start gap-3 overflow-auto overscroll-contain rounded-page px-2 lg:px-0 lg:pb-24;
+    container-type: inline-size;
+    justify-content: safe center;
+    outline-offset: -3px;
+  }
+  @media (max-width: 1023.9px) {
+    .pdf-scroll {
+      padding-bottom: 62dvh;
+    }
+  }
+  .pdf-page {
+    @apply relative;
+    width: calc(min(100cqw - 1rem, 56rem) * var(--zoom, 1));
+    container-type: inline-size;
+  }
+  .pdf-stroke {
+    @apply pointer-events-none absolute;
+    --nib: 0.21em;
+    margin-inline: -0.18em;
+    box-sizing: content-box;
+    padding-inline: 0.18em 0.3em;
+    background-size: 100% 100%;
+    mix-blend-mode: multiply;
+    animation: draw 480ms var(--ease-stroke) calc(var(--delay, 0ms) + 120ms) both;
+  }
+  @keyframes draw {
+    from {
+      background-size: 0% 100%;
+    }
+  }
+  /* Invisible words over the drawing, so you can select and copy. */
+  .textLayer {
+    --min-font-size: 1;
+    --text-scale-factor: calc(var(--total-scale-factor, 1) * var(--min-font-size));
+    --min-font-size-inv: calc(1 / var(--min-font-size));
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    line-height: 1;
+    letter-spacing: normal;
+    text-align: initial;
+    text-size-adjust: none;
+    transform-origin: 0 0;
+  }
+  .textLayer :is(span, br) {
+    position: absolute;
+    color: transparent;
+    white-space: pre;
+    cursor: text;
+    transform-origin: 0% 0%;
+  }
+  .textLayer > :not(.markedContent),
+  .textLayer .markedContent span:not(.markedContent) {
+    --font-height: 0;
+    --scale-x: 1;
+    --rotate: 0deg;
+    font-size: calc(var(--text-scale-factor) * var(--font-height));
+    transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+  }
+  .textLayer .markedContent {
+    display: contents;
+  }
+  .textLayer ::selection {
+    background: rgb(255 214 31 / 0.5);
+    color: transparent;
+  }
+  .textLayer br::selection {
+    background: transparent;
+  }
+
+  /* The bar between the document and the answers. */
+  .divider {
+    @apply relative cursor-col-resize touch-none max-lg:hidden;
+  }
+  .divider::after {
+    content: "";
+    @apply absolute top-1/2 left-1/2 h-9 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full;
+    background: color-mix(in srgb, var(--color-quiet) 40%, transparent);
+    transition:
+      height var(--quick),
+      background-color 160ms ease-out;
+  }
+  .divider:hover::after,
+  .divider[data-held]::after {
+    height: 4rem;
+    background: var(--color-quiet);
+  }
+
+  /* Where you type. */
+  .composer {
+    @apply flex items-end gap-2 bg-well p-1.5 pl-4;
+    border-radius: 1.625rem;
+    box-shadow: inset 0 0 0 1px transparent;
+    transition:
+      background-color 160ms ease-out,
+      box-shadow 160ms ease-out;
+  }
+  .composer:focus-within {
+    @apply bg-sheet;
+    box-shadow: inset 0 0 0 1.5px var(--color-ink);
+  }
+  .composer textarea {
+    @apply min-w-0 flex-1 resize-none bg-transparent py-2 text-base leading-snug sm:text-ui;
+    outline: none;
+  }
+
+  /* A card you can flip and throw. */
+  .flashcard {
+    @apply relative cursor-grab select-none;
+    touch-action: pan-y;
+  }
+  .flashcard:active {
+    cursor: grabbing;
+  }
+  .flashcard-turn {
+    @apply relative h-full;
+    transform-style: preserve-3d;
+    transition: transform var(--spring);
+  }
+  .flashcard-turn.turned {
+    transform: rotateY(180deg);
+  }
+  .flashcard-face {
+    @apply absolute inset-0 flex flex-col justify-center overflow-y-auto rounded-box bg-sheet px-6 py-5;
+    box-shadow: var(--shadow-page);
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+  }
+  .flashcard-face.back {
+    transform: rotateY(180deg);
+  }
+  .flashcard-hint {
+    @apply pointer-events-none absolute top-4 z-10 rounded-full px-3 py-1 text-note font-semibold;
+    background: var(--color-ink);
+    color: var(--color-desk);
+    opacity: calc(var(--pull, 0) * var(--way));
+  }
+  .flashcard-hint.knew {
+    --way: 1;
+    left: 1rem;
+  }
+  .flashcard-hint.missed {
+    --way: -1;
+    right: 1rem;
+  }
+
+  .option {
+    @apply flex min-h-12 w-full items-center gap-3 rounded-box bg-sheet px-4 py-2.5 text-left text-ui font-medium text-ink;
+    box-shadow: inset 0 0 0 1px var(--color-line);
+    transition:
+      transform var(--quick),
+      background-color 160ms ease-out,
+      box-shadow 160ms ease-out,
+      opacity 160ms ease-out;
+  }
+  .option:hover {
+    @apply bg-well;
+  }
+  .option:active {
+    transform: scale(0.98);
+    transition-duration: 70ms;
+  }
+  .option[aria-disabled="true"] {
+    @apply cursor-default bg-sheet;
+    transform: none;
+  }
+  .option[data-state="picked"] {
+    box-shadow: inset 0 0 0 2px var(--color-ink);
+  }
+  .option[data-state="right"] {
+    box-shadow: inset 0 0 0 2px var(--color-good);
+  }
+  .option[data-state="wrong"] {
+    box-shadow: inset 0 0 0 2px var(--color-bad);
+  }
+  .option[data-state="rest"] {
+    opacity: 0.5;
+  }
+  .option-badge {
+    @apply flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sheet;
+  }
+
+  /* A sheet waiting for your file. */
+  .droplayer {
+    @apply fixed inset-0 z-40 flex items-center justify-center p-6;
+    background: color-mix(in srgb, var(--color-desk) 82%, transparent);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 240ms ease-out;
+  }
+  .droplayer[data-show] {
+    opacity: 1;
+    animation: fade 240ms ease-out;
+  }
+  /* Small files open before anyone could read a progress note. */
+  .droplayer[data-show][data-wait] {
+    animation: fade 240ms ease-out 220ms both;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* The icon at work: lines being read, then one gets marked. */
+  .reading i {
+    @apply block rounded-full;
+    background: currentColor;
+    animation: read 1.5s ease-in-out calc(var(--i) * 110ms) infinite;
+  }
+  @keyframes read {
+    0%,
+    70%,
+    100% {
+      opacity: 0.22;
+    }
+    22% {
+      opacity: 0.9;
+    }
+  }
+
+  .rise {
+    animation: rise 520ms var(--ease-spring) var(--delay, 0ms) both;
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  .word {
+    animation: word 260ms ease-out calc(var(--delay, 0ms) + var(--i) * 26ms) both;
+  }
+  @keyframes word {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Moving between pages of the site keeps the panel in place. */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-group(*) {
+  animation-duration: 480ms;
+  animation-timing-function: var(--ease-spring);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+}
+
+/* Less motion means a gentler change, not a missing one. Things stop sliding,
+   growing and bouncing. Color and opacity still fade, so you see what changed. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
+    transition-property: opacity, color, background-color, border-color, box-shadow, display, overlay !important;
+    transition-duration: 160ms !important;
+    transition-delay: 0ms !important;
+    transition-behavior: allow-discrete !important;
+    scroll-behavior: auto !important;
+  }
+  .rise,
+  .pdf-stroke {
+    animation: fade 160ms ease-out both;
+  }
+  .word {
+    animation-delay: 0ms;
+  }
+  .mark.draw,
+  .line.intro {
+    animation: none;
+  }
+  .btn:active:not(:disabled),
+  .btn-icon:active:not(:disabled),
+  .chip:active,
+  .ask:active,
+  .option:active,
+  .card-interactive:is(:hover, :active) {
+    transform: none;
+  }
+  ::view-transition-group(*) {
+    animation: none;
+  }
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 160ms;
   }
 }

@@ -1,14 +1,7 @@
 import type { CSSProperties } from "react";
 
-/** A single pulsing placeholder block. Compose a few of these into the rough
- *  shape of the real content so a loading page doesn't jump around once data
- *  arrives — sized and spaced like the thing it stands in for. */
-export default function Skeleton({
-  className = "",
-  style,
-}: {
-  className?: string;
-  style?: CSSProperties;
-}) {
-  return <div className={`animate-pulse rounded bg-edge/70 ${className}`} style={style} />;
+/** Words that haven't arrived. A span, so with inline it can stand in for them
+ *  inside a heading or a paragraph. */
+export default function Skeleton({ className = "", style, inline }: { className?: string; style?: CSSProperties; inline?: boolean }) {
+  return <span className={`${inline ? "inline-block" : "block"} animate-pulse rounded-full bg-well ${className}`} style={style} />;
 }
