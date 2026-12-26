@@ -88,7 +88,7 @@ A logged-in user clicking "Subjects":
 Browser
   → GET /api/subjects  with  Authorization: Bearer <jwt>
     → CORSMiddleware       is this origin allowed?
-    → SlowAPIMiddleware    is this caller over their rate limit?
+    → overall_limit        is this caller over their rate limit?
     → get_current_user()   decode JWT → load User → 401 if bad
     → list_subjects()      SELECT ... WHERE user_id = :me
     → SubjectOut           ORM rows serialized to JSON by Pydantic
@@ -196,7 +196,7 @@ executing it) before touching a real database.
 
 ### Foundation
 
-#### `app/config.py` (85 lines)
+#### `app/config.py` (104 lines)
 Every setting the app has, as one typed class.
 
 ```python
@@ -241,28 +241,39 @@ create_engine(url, pool_recycle=180, pool_size=8, max_overflow=4)
 session, then closes it when the response is sent. One session per request,
 always closed, even on exceptions.
 
-#### `app/deps.py` (41 lines)
+#### `app/deps.py` (45 lines)
 The two dependencies every endpoint uses, plus `get_current_user`, which turns
 an `Authorization: Bearer` header into a `User` row or raises 401.
 
-#### `app/security.py` (39 lines)
+#### `app/security.py` (60 lines)
 Password hashing (argon2 via `pwdlib`) and JWTs (HS256 via PyJWT).
+
+Each token carries a **mark of the password it was issued under** (an HMAC of
+the password hash). `get_current_user` compares it with the current one, so
+changing or resetting a password signs out every other device. Before this, a
+stolen login survived a password reset for up to seven days.
 
 Notably it raises **PyJWT's own errors**, not `HTTPException` — so this module
 has no FastAPI imports, is independently testable, and can be reused by
 `ratelimit.py` to identify users without dragging HTTP concepts along.
 
-#### `app/ratelimit.py` (34 lines)
-slowapi configuration. The key function is the thoughtful bit:
+#### `app/ratelimit.py` (73 lines)
+slowapi configuration. Two key functions:
 
-```python
-def rate_limit_key(request):
-    # authenticated → key by user id, so limits follow a person across devices
-    # anonymous     → key by IP, since there's no user yet
-```
+- `rate_limit_key` counts a signed-in person by user id, so a limit on AI
+  generation follows them across devices.
+- `client_ip` counts a network. Sign-in, sign-up and password routes use it even
+  when a token is attached, or a spare account would buy more login attempts.
 
-Per-user keying matters for AI endpoints (your quota is yours regardless of
-device); IP keying is the only option for login and registration.
+`key_style="endpoint"` makes slowapi count calls to a function. By default it
+counts calls to a URL, and `/topics/1`, `/topics/01` and `/topics/001` are three
+URLs for one topic. `overall_limit` is a dependency on the whole app: slowapi's
+own default limits don't see routes from an included router.
+
+`client_ip` reads `CF-Connecting-IP` on Render and nothing else there. uvicorn
+believes the first entry of `X-Forwarded-For`, which the caller can write, so a
+new made-up address per request used to mean no limit at all. Cloudflare sets
+`CF-Connecting-IP` and refuses requests that bring their own.
 
 #### `app/concurrency.py` (27 lines)
 Five lines that run independent read-only queries on a thread pool:
@@ -275,7 +286,7 @@ Used by the dashboard, which needs ~7 unrelated aggregates. Serially against
 Neon that's ~7 × 200ms. In parallel it's roughly one round trip. This is the
 file that makes the dashboard feel instant, and it's why `pool_size=8` exists.
 
-#### `app/main.py` (121 lines)
+#### `app/main.py` (123 lines)
 Wires everything: logging, rate limiting, routers, CORS, startup warmup, and
 two unauthenticated health endpoints (`/api/health`, `/api/db-check`) that the
 frontend's status page reads.
@@ -334,7 +345,7 @@ to be cleared before the whole Phase 2 feature could exist.
 
 ### The interesting logic
 
-#### `app/ingestion.py` (282 lines)
+#### `app/ingestion.py` (293 lines)
 PDF/text/YouTube → cleaned pages → chunks. **No database access anywhere**,
 which means the entire chunking pipeline is unit-testable without
 infrastructure.
@@ -355,7 +366,7 @@ Token counts are estimated as `len(text) / 4` — approximate on purpose, since
 the exact tokenizer doesn't change chunk quality much and this avoids a
 dependency.
 
-#### `app/ai.py` (360 lines)
+#### `app/ai.py` (358 lines)
 All Gemini integration. The module docstring names the grounding layers, and
 the code follows them:
 
@@ -412,7 +423,7 @@ including exceptions, writes a terminal status.
 The SM-2 spaced repetition algorithm. Pure functions, no I/O, fully tested.
 
 Rating a new card "Good" four times in a row gives **1 day → 6 days → 15 days →
-37.5 days** (the landing page's chart is these exact numbers, not an
+37.5 days** (the chart on `/library` is these exact numbers, not an
 illustration). "Again" resets the interval and returns the card in 10 minutes,
 and drops its ease factor so it grows more slowly in future.
 
@@ -466,10 +477,10 @@ resource exists. 404 reveals nothing.
 
 | Router | What it owns |
 |---|---|
-| `auth.py` (208) | register, login, Google OAuth, `/me`, password change/reset |
+| `auth.py` (266) | register, login, Google sign-in, `/me`, password change/reset |
 | `subjects.py` (80) | subject CRUD |
-| `topics.py` (153) | topic CRUD + **Anki CSV export** |
-| `documents.py` (357) | upload, YouTube ingest, file serving, chunks, document & topic chat |
+| `topics.py` (159) | topic CRUD + **Anki CSV export** |
+| `documents.py` (387) | upload, YouTube ingest, file serving, chunks, document & topic chat |
 | `notes.py` (56) | note CRUD |
 | `flashcards.py` (148) | flashcard CRUD, SM-2 review, the review queue |
 | `quizzes.py` (226) | quiz/question CRUD and **server-side grading** |
@@ -539,13 +550,20 @@ retrieval, then video sources, then OAuth, then password reset.
 
 ### Core
 
-#### `src/main.tsx` (10)
-Mounts `<App />` in `<StrictMode>`. StrictMode double-invokes effects in
-development to surface impure code — kept **on**, with the async layers made
+The site has two halves that share one design. The **open tool** (`src/tool/`,
+served at `/`) runs in the browser with no account, and `decisions.md` explains
+it. The **library** is the React app described here. `main.tsx` looks at the
+address and loads one of them, so a visitor to the tool never downloads the
+library.
+
+#### `src/main.tsx` (33)
+Picks the half to load. Public pages arrive as finished HTML and get hydrated.
+The library mounts in `<StrictMode>`, which double-invokes effects in
+development to surface impure code. It stays **on**, with the async layers made
 idempotent instead (see `cache.ts`). That's the right answer to "why does my
 fetch fire twice."
 
-#### `src/api.ts` (484)
+#### `src/api.ts` (494)
 Every backend call, typed. One `request()` helper attaches the JWT, normalizes
 errors into `ApiError`, and handles one important case:
 
@@ -560,14 +578,14 @@ Chrome tries IPv6 first — producing a hang that looks exactly like a dead
 backend. Pinning IPv4 makes it deterministic.
 
 Two functions bypass `request()` because their responses aren't JSON:
-`fetchDocumentFileUrl` (blob → object URL for the PDF viewer) and
-`exportAnkiCsv` (blob → synthetic `<a download>` click).
+`fetchDocumentFile` (the original file, for the viewer) and `exportAnkiCsv`
+(blob → synthetic `<a download>` click).
 
-#### `src/auth.tsx` (97)
+#### `src/auth.tsx` (127)
 Auth context, plus the `RequireAuth` gate.
 
 The ordering matters: `RequireAuth` checks `initializing` **before** `user`.
-While a stored token is being validated against `/me` it renders skeletons;
+While a stored token is being validated against `/me` it shows the loader;
 only once that resolves and `user` is still null does it redirect. Without that
 order, every hard refresh on a protected page would flash the login screen.
 `initializing` is seeded from `hasToken()`, so users with no token skip the wait
@@ -598,71 +616,65 @@ topic list while `invalidate("topics:3")` clears one. Writers explicitly name
 every derived view they dirty — adding a topic invalidates `topics:{id}`,
 `subjects` (the `topic_count` changed) and `dashboard` (the tile changed).
 
-#### `src/App.tsx` (213)
-Routing and the app shell. All 14 pages are `React.lazy()` — route-level code
-splitting, so visiting `/login` doesn't download the quiz engine.
+#### `src/App.tsx` (182)
+Routing and the app shell. Every page is `React.lazy()`, so visiting `/login`
+doesn't download the quiz engine.
 
-Public: `/`, `/login`, `/register`, `/forgot-password`, `/reset-password`,
-`/status`. Everything else sits under one pathless layout route:
+`/login`, `/register`, `/forgot-password`, `/reset-password` and `/status` are
+open to anyone. The rest sits under one pathless layout route:
 
 ```tsx
 <Route element={<RequireAuth><QuickAddProvider><Layout /></QuickAddProvider></RequireAuth>}>
 ```
 
 so auth-gating, the QuickAdd context, and the header/nav are declared exactly
-once for the whole authenticated app. `HomeGate` at `/` sends signed-in users to
-the dashboard and visitors to the landing page.
+once. `/documents/:id` is the exception: it's behind `RequireAuth` but outside
+`Layout`, because a document fills the screen.
 
-#### `src/index.css` (274)
-Tailwind v4, configured **entirely in CSS** — there is no `tailwind.config.js`.
+#### `src/index.css` (1040)
+Tailwind v4, configured **entirely in CSS**. There is no `tailwind.config.js`.
 
-`@theme` turns `--color-ink` into `text-ink`, `bg-ink`, `border-ink` and opacity
-variants automatically. Colors are named by **role**, not appearance:
-`ink`/`chalk`/`dust` is a text-hierarchy scale, so `text-dust/80` reads as
-"quieter still" everywhere in the app.
+The comment at the top holds the four design rules. `@theme` defines the
+tokens, named by **role**: `desk`, `sheet` and `well` are surfaces, `ink`,
+`soft` and `quiet` are text from loudest to calmest, `marker` is the
+highlighter. Each color is a `light-dark()` pair, so dark mode follows the
+device with no second stylesheet and no script.
 
-`:root` holds tokens that deliberately *don't* generate utilities — a three-step
-shadow ramp (ink-tinted, never flat grey) and two easing curves:
-`--ease-out` for settling, `--ease-press` for the compress-on-contact feel so
-button feedback lands on pointer-down rather than after it.
+`@layer components` defines the shared pieces: `.sheet`, `.card`, `.page`,
+`.btn`, `.field`, `.segments`, `.chip`, `.mark`, `.panel`, `.dialog`. Being in a
+layer means utilities win, which is why call sites can override with `!h-9`.
 
-The graph-paper background is `body::before` — fixed, `z-index: -1`, two 1px
-gradients. That's why most page containers use `bg-transparent`: content sits
-*on* the paper rather than covering it.
-
-`@layer components` defines `.btn-marker`, `.btn-quiet`, `.btn-icon`, `.card`,
-`.panel`, `.index-card`, `.ruled`, `.mark`, `.cite`, `.btn-rate-*`. Being in a
-layer means utilities always win, which is why call sites can override with
-`!py-1.5`.
+The springs (`--ease-spring`, `--ease-quick`) are sampled from a real spring
+with `linear()`. Things you can drag use the live version in
+`tool/lib/spring.ts`, because a CSS animation can't be caught halfway.
 
 ### Pages
 
 | File | Notes |
 |---|---|
-| `LandingPage.tsx` (387) | Marketing page + two animated demos. Both respect `prefers-reduced-motion` by seeding initial state, not by overriding on every render — otherwise the citation click would have nothing to toggle. |
-| `DashboardPage.tsx` (214) | Stat tiles, weakness ranking, 7-day chart. Topics with no data are listed separately rather than shown as zero. The bar encodes magnitude by **length only**, constant hue — colourblind-safe by construction. Bars have a minimum height so a 1-review day is still visible. |
-| `SubjectsPage.tsx` (202) / `SubjectPage.tsx` (240) | Near-identical CRUD. `T[] \| null` state distinguishes "not loaded" (skeleton) from "genuinely empty" (empty state). Deletes are optimistic with rollback. |
-| `TopicPage.tsx` (299) | The workspace: five tabs. Every visited tab **stays mounted** and is hidden with `className="hidden"`, so each section fetches once per visit rather than refiring on every tab click. |
-| `DocumentPage.tsx` (198) | PDF/video viewer + chat. Reads `?page=N` and appends `#page=N` to the blob URL, with `key={pdfSrc}` forcing an iframe remount — a fragment-only change won't re-navigate an already-loaded PDF viewer. The blob's whole lifecycle lives in one effect; splitting create and revoke breaks under StrictMode. |
-| `QuizPage.tsx` (383) | A four-mode state machine (`overview \| edit \| take \| result`) replacing a pile of booleans. Grading is server-side; the client only renders the result. |
-| `ReviewPage.tsx` (130) | The SM-2 loop. Space flips, 1–4 rate. |
-| `SettingsPage.tsx` (142) | Profile, password, delete account — behind two confirmations. |
-| `StatusPage.tsx` (97) | Public health page. Uses a `Loadable<T>` discriminated union that makes illegal states unrepresentable — the cleanest state modelling in the codebase. |
+| `DashboardPage.tsx` (156) | Cards due, weakness ranking, 7-day chart. Topics with no data are listed separately rather than shown as zero. Bars encode magnitude by **length only**, in one color, so they read the same for colorblind people. |
+| `SubjectsPage.tsx` (155) / `SubjectPage.tsx` (199) | Near-identical CRUD. `T[] \| null` state distinguishes "not loaded" (skeleton) from "genuinely empty" (empty state). Deletes are optimistic with rollback. |
+| `TopicPage.tsx` (297) | The workspace: five tabs. The tab lives in the address (`?tab=quizzes`), so Back from a quiz returns to the quizzes. A tab loads the first time you open it and then **stays mounted**, so it fetches once per visit. |
+| `DocumentPage.tsx` (207) | The open tool's PDF view and panel, fed from the library. A source from the server is a passage, so `QuoteChecker` finds it in the open document and `PdfPane` marks it. Text files get the same treatment, and videos jump to the second. |
+| `QuizPage.tsx` (376) | A four-mode state machine (`overview \| edit \| take \| result`) replacing a pile of booleans. Grading is server-side; the client only renders the result. |
+| `ReviewPage.tsx` (177) | The SM-2 loop. Space flips, 1–4 rate, a swipe means Good or Again. The card leaves at once and comes back if the server didn't save the rating. |
+| `SettingsPage.tsx` (128) | Profile, password, and deleting the account, which asks you to type your email. |
+| `StatusPage.tsx` (50) | Public health page. |
 | Auth pages (4) | All share `AuthShell`, so none of them is a dead end. |
 
 ### Components
 
 | File | Notes |
 |---|---|
-| `QuickAdd.tsx` (359) | Global "add material" dialog using native `<dialog>` — free focus trap, Escape handling, top-layer stacking, no dependency. Chains create-subject → create-topic → upload in one flow. |
-| `ComboBox.tsx` (162) | Generic `<T>` type-to-filter-or-create picker with full ARIA combobox semantics. Blur is handled on the wrapper with a `relatedTarget` containment check, the standard fix for "clicking an option closes the list first." Escape calls `stopPropagation()` so it closes the list, not the parent dialog. The create row is a virtual last index, so keyboard nav is one flat index space. |
-| `GenerateBar.tsx` (143) | Generation progress. No real percentage exists, so it shows *narrative* stages describing the actual pipeline rather than a fake percentage. The indeterminate bar animates `transform`, not `margin-left` — margin animates layout every frame and visibly janks. |
-| `SourcesView.tsx` (56) | "Show sources" → each citation is a link to `/documents/{id}?page={n}`, opening in a new tab so clicking one never discards an in-progress quiz. |
-| `ChatPanel.tsx` (159) | Shared by document chat and topic chat. Citation chips seek the embedded video in place when possible, otherwise deep-link. |
-| `Toast.tsx` (74) | Context + hook. The hook throws if the provider is missing, which is what makes the returned type non-nullable so call sites never write `toast?.success()`. IDs come from a `useRef` counter — collision-free even for two toasts in the same tick. |
-| `AuthShell.tsx` (51) | Shared frame for signed-out pages. Exists because those pages had no route back to the landing page. |
-| `icons.tsx` (145) | Hand-rolled inline SVG, `stroke="currentColor"` so icons inherit text colour — which is why `.btn-icon:hover` recolours them for free. Zero third-party JS. |
-| `Button/Card/EmptyState/Skeleton/PasswordInput` | Thin wrappers over the CSS component classes. |
+| `QuickAdd.tsx` (304) | Global "add material" dialog using native `<dialog>`: free focus trap, Escape handling, top-layer stacking, no dependency. Chains create-subject → create-topic → upload in one flow. |
+| `ComboBox.tsx` (173) | Generic `<T>` type-to-filter-or-create picker with full ARIA combobox semantics. The list is a `popover`, so the dialog around it can't clip it. Blur is handled on the wrapper with a `relatedTarget` containment check, the standard fix for "clicking an option closes the list first." The create row is a virtual last index, so keyboard nav is one flat index space. |
+| `GenerateBar.tsx` (104) | Generation progress. No real percentage exists, so it names the stages of the actual pipeline rather than inventing a number. |
+| `SourcesView.tsx` (40) | "Where does this come from?" Each passage links to `/documents/{id}?page={n}` in a new tab, so checking one never discards a quiz. `find.ts` hands the words to the new tab through local storage, which keeps them out of the address bar. |
+| `ChatPanel.tsx` (187) | Shared by document chat and topic chat. The caller decides what a source link does: mark the page, seek the video, or open another file. |
+| `Toast.tsx` (70) | Context + hook. The hook throws if the provider is missing, which is what makes the returned type non-nullable so call sites never write `toast?.success()`. The value is memoized: pages list it as an effect dependency, and a fresh object per toast made them load again. |
+| `AuthShell.tsx` (38) | Shared frame for signed-out pages. |
+| `icons.tsx` (158) | Hand-rolled inline SVG, `stroke="currentColor"` so icons inherit text colour. Zero third-party JS. |
+| `Button`, `Field`, `EmptyState`, `Skeleton`, `PasswordInput` | Thin wrappers over the CSS component classes. |
 
 ---
 
@@ -709,6 +721,13 @@ Removing it properly needs verified signup — a feature, not a patch.
 So a stranger can clone the repo and have a working app in two minutes. The AI
 is the headline feature but not the whole product — without a Gemini key,
 GroundWork is still a complete manual study tool with spaced repetition.
+
+**Why does signing in with Google turn off an existing password?**
+Signing up doesn't prove you own an address. Someone could register yours, wait
+for you to arrive through Google, and read what you upload with the password they
+picked. Google does prove it, for Gmail and Workspace addresses. So the owner
+keeps the account, and the old password and its sessions end. For any other
+address Google can't vouch for the mailbox, and we ask for the password.
 
 ### Known limitations, stated plainly
 

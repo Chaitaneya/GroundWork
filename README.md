@@ -93,7 +93,7 @@ Every generation call is logged in `generation_jobs`: model, prompt version, ite
 | Build | Vite 8 |
 | Routing | React Router 7 |
 | Styling | Tailwind CSS 4 |
-| Animation | Framer Motion |
+| Motion | Our own springs, about 100 lines (`src/tool/lib/spring.ts`) |
 | Linting | oxlint |
 
 **Infrastructure**
@@ -126,10 +126,13 @@ groundwork/
 │   └── requirements.txt
 └── frontend/
     ├── src/
-    │   ├── pages/           # LandingPage, Dashboard, Subject, Topic,
+    │   ├── tool/            # The open tool: PDF view, search, quote check,
+    │   │                    # public pages. No account, runs in the browser
+    │   ├── pages/           # The library: Dashboard, Subject, Topic,
     │   │                    # Document, Quiz, Review, Login, Register
     │   ├── components/      # Shared UI components
     │   └── api.ts           # Typed wrapper over every backend endpoint
+    ├── worker/              # Cloudflare Worker for the free questions
     └── public/              # Static assets served from /
 ```
 
@@ -238,10 +241,11 @@ in — check there first if something looks wrong. Interactive API docs are at
 | `SECRET_KEY` | Yes | Signs JWTs — generate a fresh one, never reuse the example |
 | `GEMINI_API_KEY` | No | Enables AI features; they disable themselves cleanly if absent |
 | `GEMINI_API_KEY_FALLBACK` | No | Second key, used automatically when the first hits its quota |
-| `GOOGLE_CLIENT_ID` | No | Enables "Continue with Google"; the button degrades gracefully without it |
+| `GOOGLE_CLIENT_ID` | No | Enables "Continue with Google"; the button hides without it |
 | `SMTP_USER` / `SMTP_PASSWORD` | No | Password-reset email. Unset = the link is logged instead of sent |
 | `FRONTEND_URL` | No | Where reset links point. Defaults to `http://localhost:5173` |
 | `CORS_ORIGINS` | Prod only | JSON list of allowed origins. Unset locally = any localhost port is allowed |
+| `ACCOUNT_STORAGE_MB` | No | How much one account can upload. Defaults to 250 |
 | `ENABLE_DOCS` | No | Serves `/docs`. **Defaults to off**, so a deploy that forgets it stays closed |
 
 **Frontend** — `frontend/.env` locally, Vercel environment tab in production
