@@ -128,6 +128,10 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 **Why:** we want zero cost with no date on it.
 
+**Where it runs:** since 26 December 2026 the site sits on a free Cloudflare address, for testing. We tell search engines to skip that address, so they first meet the site on its real domain. `npm run deploy` in `frontend/` builds it and puts it live. The settings for our own copy stay out of Git, or other people's copies would call our server.
+
+**No log of visits:** Cloudflare can keep a line for each visit, with the visitor's network address. We turned that off, because the privacy page says we don't keep it. Errors still get logged.
+
 **Cost:** each Worker request gets 10 milliseconds of computing time. Waiting for the AI doesn't count, so that's enough for passing an answer along. It isn't enough for reading PDFs on the server.
 
 ### 10. Neon stays
@@ -401,5 +405,5 @@ We used the whole tool with a small local model (qwen2 7B). It makes more mistak
 ## Still to decide
 
 1. **Licence.** The repo has none, so nobody may legally reuse the code. MIT is the simple choice.
-2. **Domain.** We need our own before launch. Search engines tie a site's reputation to its address.
+2. **Domain.** We need our own before launch. Search engines tie a site's reputation to its address. The GitHub Student Developer Pack gives students one for a year, for free.
 3. **Name.** "Groundwork" is a common word, so searching for it will be crowded.
