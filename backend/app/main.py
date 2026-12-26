@@ -8,6 +8,7 @@ from slowapi.errors import RateLimitExceeded
 from sqlalchemy import text
 
 from .config import settings
+from .crash import CrashReply
 from .db import get_engine, warm_pool
 from .ratelimit import limiter, overall_limit
 from .routers import (
@@ -78,6 +79,8 @@ _dev_localhost_origins = (
     None if os.getenv("CORS_ORIGINS") else r"http://(localhost|127\.0\.0\.1):\d+"
 )
 
+# Added first, so it ends up inside the CORS layer.
+app.add_middleware(CrashReply)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,

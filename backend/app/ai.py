@@ -36,6 +36,13 @@ _client: genai.Client | None = None
 _fallback_client: genai.Client | None = None
 
 
+def _new_client(api_key: str) -> genai.Client:
+    # "gemini-flash-latest" exists only on v1beta. Google's library switched its
+    # default to v1 in version 3.0, and one rebuild on Render took all AI
+    # features down with it. So we name the address ourselves.
+    return genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version="v1beta"))
+
+
 def get_client() -> genai.Client:
     global _client
     if not settings.gemini_api_key:
@@ -43,7 +50,7 @@ def get_client() -> genai.Client:
             "This copy of GroundWork has no AI key yet. Add GEMINI_API_KEY to backend/.env."
         )
     if _client is None:
-        _client = genai.Client(api_key=settings.gemini_api_key)
+        _client = _new_client(settings.gemini_api_key)
     return _client
 
 
@@ -85,7 +92,7 @@ def with_fallback(call):
             if not settings.gemini_api_key_fallback or not _is_out_of_quota(exc):
                 raise
             if _fallback_client is None:
-                _fallback_client = genai.Client(api_key=settings.gemini_api_key_fallback)
+                _fallback_client = _new_client(settings.gemini_api_key_fallback)
             return call(_fallback_client)
 
     last: Exception | None = None

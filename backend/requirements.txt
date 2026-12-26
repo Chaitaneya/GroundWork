@@ -1,18 +1,25 @@
-fastapi>=0.115
-uvicorn[standard]>=0.30
-sqlalchemy>=2.0
-alembic>=1.13
-psycopg[binary]>=3.2
-pydantic-settings>=2.4
-pwdlib[argon2]>=0.2
-pyjwt>=2.9
-email-validator>=2.2
-python-multipart>=0.0.9
-pypdf>=5.0
-pytest>=8.0
-google-genai>=1.0
-pgvector>=0.3
-youtube-transcript-api>=0.6
-google-auth>=2.35
-slowapi>=0.1.9
-httpx>=0.27
+# Exact versions, so a rebuild on Render gives the same server as here.
+# constraints.txt pins everything these bring along.
+#
+# To update: change a version here, install, run the tests, then
+#   pip freeze > constraints.txt
+-c constraints.txt
+
+fastapi==0.139.0
+uvicorn[standard]==0.51.0
+sqlalchemy==2.0.51
+alembic==1.18.5
+psycopg[binary]==3.3.4
+pydantic-settings==2.14.2
+pwdlib[argon2]==0.3.0
+pyjwt==2.13.0
+email-validator==2.3.0
+python-multipart==0.0.32
+pypdf==6.14.2
+google-genai==2.11.0
+pgvector==0.5.0
+youtube-transcript-api==1.2.4
+google-auth==2.56.0
+slowapi==0.1.10
+httpx==0.28.1
+pytest==9.1.1
