@@ -318,9 +318,11 @@
       clip-path: inset(-20% -10% -20% 0);
     }
   }
+  /* A round pen leaves a dot before it moves, so it hides until then. */
   @keyframes ink {
     from {
       stroke-dashoffset: 1;
+      visibility: hidden;
     }
     to {
       stroke-dashoffset: 0;
