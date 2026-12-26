@@ -21,9 +21,14 @@ for (const mark of [HEAD, BODY]) {
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
-// The font the first screen uses. Preloading it avoids a late text swap.
-const fonts = readdirSync(join(dist, "assets")).filter((f) => /^schibsted-grotesk-latin-wght-normal-.*\.woff2$/.test(f));
-if (fonts.length !== 1) throw new Error(`Expected 1 font to preload, found ${fonts.length}: ${fonts}`);
+// The fonts of the first screen: one for headlines, one for everything else.
+// Preloading them avoids a late text swap.
+const files = readdirSync(join(dist, "assets"));
+const fonts = ["literata-display-latin-500", "schibsted-grotesk-latin-wght-normal"].map((name) => {
+  const found = files.filter((f) => f.startsWith(`${name}-`) && f.endsWith(".woff2"));
+  if (found.length !== 1) throw new Error(`Expected 1 file for ${name}, found ${found.length}`);
+  return found[0];
+});
 const preload = fonts.map((f) => `<link rel="preload" href="/assets/${f}" as="font" type="font/woff2" crossorigin />`);
 
 // Chrome builds the next page while you hover its link, so it opens at once.

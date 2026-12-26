@@ -1,4 +1,4 @@
-import { A, Headline, L, Lead, OpenPdf, P, Promise, Sheet, Steps, Text, Title } from "./parts";
+import { A, Headline, L, Lead, OpenPdf, P, Sheet, Steps, Text, Title } from "./parts";
 import type { PageInfo } from "./types";
 
 const OwnKey = ({ what }: { what: string }) => (
@@ -21,18 +21,8 @@ export const summarizer: PageInfo = {
   sheets: (
     <>
       <Sheet n={1} first>
-        <Headline>
-          <span>Summarize a PDF, </span>
-          <span>
-            with a <Promise>page link</Promise>{" "}
-          </span>
-          <span>
-            <Promise delay={260}>on every point.</Promise>
-          </span>
-        </Headline>
-        <div className="mt-[clamp(1.25rem,3.4cqi,2.25rem)]">
-          <Lead>Read the short version first. Click a point to see the line behind it.</Lead>
-        </div>
+        <Headline>Summarize a PDF, with a page link on every point.</Headline>
+        <Lead>Read the short version first. Click a point to see the line behind it.</Lead>
         <OpenPdf />
       </Sheet>
       <Sheet n={2}>
@@ -89,16 +79,8 @@ export const flashcards: PageInfo = {
   sheets: (
     <>
       <Sheet n={1} first>
-        <Headline>
-          <span>Turn a PDF into </span>
-          <span>flashcards that </span>
-          <span>
-            <Promise delay={260}>show their page.</Promise>
-          </span>
-        </Headline>
-        <div className="mt-[clamp(1.25rem,3.4cqi,2.25rem)]">
-          <Lead>Make 10 to 40 cards from your notes. Flip one, then open the page it came from.</Lead>
-        </div>
+        <Headline>Turn a PDF into flashcards that show their page.</Headline>
+        <Lead>Make 10 to 40 cards from your notes. Flip one, then open the page it came from.</Lead>
         <OpenPdf />
       </Sheet>
       <Sheet n={2}>
@@ -176,17 +158,10 @@ export const quiz: PageInfo = {
     <>
       <Sheet n={1} first>
         <Headline>
-          <span>Turn a PDF into </span>
-          <span>
-            a quiz. See the <Promise>line</Promise>{" "}
-          </span>
-          <span>
-            <Promise delay={260}>behind each answer.</Promise>
-          </span>
+          <span>Turn a PDF into a quiz. </span>
+          <span>See the line behind each answer.</span>
         </Headline>
-        <div className="mt-[clamp(1.25rem,3.4cqi,2.25rem)]">
-          <Lead>Test yourself on your own notes. Miss one, and you land on the paragraph to read again.</Lead>
-        </div>
+        <Lead>Test yourself on your own notes. Miss one, and you land on the paragraph to read again.</Lead>
         <OpenPdf />
       </Sheet>
       <Sheet n={2}>

@@ -58,7 +58,7 @@ export default function Deck({ cards, title, onJump, actions }: Props) {
 
   const header = (
     <div className="flex min-h-9 items-center justify-between gap-3">
-      <h2 className="text-heading font-bold">{title}</h2>
+      <h2 className="text-heading font-semibold">{title}</h2>
       <div className="flex items-center gap-1">
         {past.length > 0 && (
           <button type="button" onClick={undo} className="btn-icon" aria-label="Undo" title="Undo">
@@ -75,7 +75,7 @@ export default function Deck({ cards, title, onJump, actions }: Props) {
       <div>
         {header}
         <div className="rise mt-4 rounded-box bg-well p-6">
-          <p className="text-title font-bold text-ink">
+          <p className="title">
             {dealt - missed.length} of {dealt}
           </p>
           <p className="mt-1 text-body">

@@ -71,7 +71,7 @@ function QuestionForm({ quizId, onAdded }: { quizId: number; onAdded: () => void
   const radio = "h-5 w-5 shrink-0 accent-[var(--color-ink)]";
   return (
     <form onSubmit={onSubmit} className="space-y-3 rounded-box p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
-      <h2 className="text-heading font-bold">Add a question</h2>
+      <h2 className="text-heading font-semibold">Add a question</h2>
       <div className="segments max-w-md" role="group" aria-label="Kind of question" style={{ "--n": 3, "--i": TYPES.findIndex((t) => t.id === qtype) } as CSSProperties}>
         {TYPES.map((t) => (
           <button key={t.id} type="button" aria-pressed={qtype === t.id} onClick={() => setQtype(t.id)} className="segment">
@@ -161,7 +161,7 @@ function Take({ quiz, onDone, onQuit }: { quiz: QuizDetail; onDone: (answers: Re
         }}
       >
         <div key={q.id} className="rise">
-          <h1 className="text-[1.5rem] leading-[1.22] font-bold tracking-[-0.026em]">{q.prompt}</h1>
+          <h1 className="text-[1.375rem] leading-[1.3] font-semibold tracking-[-0.018em]">{q.prompt}</h1>
           {q.qtype === "short_answer" ? (
             <input autoFocus placeholder="Your answer" aria-label="Your answer" value={answers[q.id] ?? ""} onChange={(e) => answer(e.target.value)} className="field mt-6" />
           ) : (
@@ -248,7 +248,7 @@ export default function QuizPage() {
       <div className="mx-auto max-w-2xl">
         <section className="sheet p-7 sm:p-10">
           <p className="text-body font-medium text-quiet">{quiz.title}</p>
-          <h1 className="mt-1 text-[clamp(2.5rem,6vw,4.5rem)] leading-[0.98] font-bold tracking-[-0.045em]">
+          <h1 className="mt-1 headline">
             {right} of {count} right.
           </h1>
           <div className="mt-8 flex flex-wrap gap-2">
@@ -289,7 +289,7 @@ export default function QuizPage() {
       <div className="mx-auto max-w-2xl">
         <div className="flex flex-wrap items-end justify-between gap-3 px-1 pt-2 pb-6">
           <div>
-            <h1 className="text-title font-bold">{quiz.title}</h1>
+            <h1 className="title">{quiz.title}</h1>
             <p className="mt-1 text-ui text-quiet">The right answers show while you edit.</p>
           </div>
           <Button onClick={() => setMode("overview")}>Done</Button>
@@ -351,7 +351,7 @@ export default function QuizPage() {
           <p className="text-body font-medium text-quiet">
             {count} {count === 1 ? "question" : "questions"}
           </p>
-          <h1 className="mt-1 text-[clamp(2.25rem,5vw,3.75rem)] leading-[1] font-bold tracking-[-0.045em]">{quiz.title}</h1>
+          <h1 className="mt-1 headline">{quiz.title}</h1>
           <div className="mt-auto flex flex-wrap gap-2 pt-10">
             <Button onClick={() => setMode("take")} className="btn-lg">Take the quiz</Button>
             <Button variant="quiet" onClick={() => setMode("edit")} className="btn-lg">Edit</Button>
@@ -360,7 +360,7 @@ export default function QuizPage() {
       )}
       {attempts.length > 0 && (
         <section className="sheet mt-3 p-7">
-          <h2 className="text-heading font-bold">Your scores</h2>
+          <h2 className="text-heading font-semibold">Your scores</h2>
           <ul className="mt-3 divide-y divide-line">
             {attempts.map((a) => (
               <li key={a.id} className="flex items-center justify-between py-3 text-ui">

@@ -116,7 +116,7 @@ export default function FlashcardsSection({ topicId, topicName }: { topicId: num
       {cards && cards.length > 0 && (
         <>
           <div className="flex items-center justify-between gap-3 px-1 pt-4">
-            <h2 className="text-heading font-bold">
+            <h2 className="text-heading font-semibold">
               {cards.length} {cards.length === 1 ? "card" : "cards"}
             </h2>
             <Button variant="quiet" onClick={() => void onExport()} disabled={exporting} className="btn-sm">
@@ -163,7 +163,7 @@ export default function FlashcardsSection({ topicId, topicName }: { topicId: num
       )}
 
       <form onSubmit={onCreate} className="!mt-8 max-w-xl rounded-box p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
-        <h2 className="mb-3 text-heading font-bold">Write a card</h2>
+        <h2 className="mb-3 text-heading font-semibold">Write a card</h2>
         <div className="space-y-2">
           <textarea required rows={2} maxLength={5000} placeholder="Question" aria-label="Question" value={front} onChange={(e) => setFront(e.target.value)} className="field" />
           <textarea required rows={2} maxLength={5000} placeholder="Answer" aria-label="Answer" value={back} onChange={(e) => setBack(e.target.value)} className="field" />

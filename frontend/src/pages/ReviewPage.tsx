@@ -105,7 +105,7 @@ export default function ReviewPage() {
   if (!card) {
     return (
       <div className="sheet rise mx-auto flex min-h-[26rem] max-w-2xl flex-col p-7 sm:p-10">
-        <h1 className="max-w-[14ch] text-[clamp(2.25rem,5vw,3.75rem)] leading-[1] font-bold tracking-[-0.045em]">
+        <h1 className="headline max-w-[20ch]">
           {done > 0 ? `${done} ${done === 1 ? "card" : "cards"} reviewed.` : "Nothing to review right now."}
         </h1>
         <p className="mt-4 max-w-[46ch] text-body">
@@ -141,7 +141,7 @@ export default function ReviewPage() {
                 flipped={flipped && depth === 0}
                 onFlip={() => setFlipped((f) => !f)}
                 onGone={gone}
-                front={<p className="text-[1.5rem] leading-[1.22] font-bold tracking-[-0.026em] text-balance whitespace-pre-wrap text-ink">{c.front}</p>}
+                front={<p className="text-[1.375rem] leading-[1.3] font-semibold tracking-[-0.018em] text-balance whitespace-pre-wrap text-ink">{c.front}</p>}
                 back={
                   <>
                     <p className="text-[1.1875rem] leading-relaxed whitespace-pre-wrap text-ink">{c.back}</p>

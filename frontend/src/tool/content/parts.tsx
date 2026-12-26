@@ -10,14 +10,14 @@ export function Sheet({ n, first, children }: { n: number; first?: boolean; chil
   return (
     <section
       data-page={n}
-      className={`sheet @container relative ${first ? "flex min-h-[min(46rem,calc(100dvh-8.5rem))] flex-col max-lg:min-h-0" : ""}`}
+      className={`sheet @container relative ${first ? "flex flex-col" : ""}`}
       style={first ? ({ viewTransitionName: "first-page" } as CSSProperties) : undefined}
     >
       <div
         className={`px-(--pad) [--pad:clamp(1.375rem,7.5cqi,5rem)] ${
           first
-            ? "flex flex-1 flex-col pt-[clamp(2.25rem,7cqi,4.5rem)] pb-[clamp(3.5rem,7cqi,4.5rem)]"
-            : "pt-[clamp(2.75rem,8cqi,5.25rem)] pb-[clamp(4.25rem,9cqi,6rem)]"
+            ? "flex flex-1 flex-col pt-[clamp(2.25rem,7.5cqi,5rem)] pb-[clamp(4rem,8.5cqi,5.5rem)]"
+            : "pt-[clamp(2.5rem,7cqi,4.5rem)] pb-[clamp(4rem,8cqi,5.25rem)]"
         }`}
       >
         {children}
@@ -60,49 +60,21 @@ export function L({ k, children, className = "" }: { k: string; children: ReactN
   );
 }
 
-/** The part of a headline that arrives already marked: the panel's first
- *  answer points at it. */
-export function Promise({ children, delay = 0 }: { children: ReactNode; delay?: number }) {
-  return (
-    <span data-line="promise" className="line on intro" style={{ "--delay": `${700 + delay}ms` } as CSSProperties}>
-      {children}
-    </span>
-  );
-}
+/** Wrap each sentence in a span and it starts on its own line. */
+export const Headline = ({ children }: { children: ReactNode }) => <h1 className="headline max-w-[21ch]">{children}</h1>;
 
-/** How wide Schibsted Grotesk's letters are at headline weight, in ems. */
-const LETTERS: [number, string][] = [
-  [0.21, " "], [0.29, "i,’!"], [0.3, "l"], [0.31, "j.:"], [0.37, "f"], [0.38, "t"], [0.41, "1"], [0.43, "I"], [0.46, "r-"], [0.55, "sz"],
-  [0.57, "7?"], [0.58, "Lg"], [0.59, "FJc"], [0.6, "ae23"], [0.61, "Ehkovxy"], [0.62, "nu5689"], [0.63, "bdpq04"], [0.64, "Z"], [0.65, "S"],
-  [0.66, "Y"], [0.68, "BP"], [0.69, "RT"], [0.72, "CUV"], [0.73, "GK"], [0.74, "ADX"], [0.76, "H"], [0.77, "NOQ"], [0.89, "w"], [0.92, "m"],
-  [0.94, "M"], [1.01, "W"],
-];
-const WIDTH = new Map(LETTERS.flatMap(([width, letters]) => [...letters].map((c): [string, number] => [c, width])));
-const TRACKING = -0.047; // the same as .headline in index.css
-
-const textOf = (node: ReactNode): string =>
-  Children.toArray(node)
-    .map((c) => (isValidElement<{ children?: ReactNode }>(c) ? textOf(c.props.children) : String(c)))
-    .join("");
-const widthOf = (line: string) => [...line.trim()].reduce((sum, c) => sum + (WIDTH.get(c) ?? 0.65) + TRACKING, 0);
-
-/** One child per printed line. The type is as big as the longest line allows,
- *  so no line ever wraps, on a phone or a wide screen. */
-export function Headline({ children }: { children: ReactNode }) {
-  const longest = Math.max(...Children.toArray(children).map((line) => widthOf(textOf(line))));
-  return (
-    <h1 className="headline" style={{ "--fit": `calc((100cqi - 2 * var(--pad)) / ${(longest * 1.02).toFixed(2)})` } as CSSProperties}>
-      {children}
-    </h1>
-  );
-}
-
-export const Lead = ({ children }: { children: ReactNode }) => (
-  <p className="max-w-[34ch] text-lead text-soft">{children}</p>
+/** The top of the first page: words on one side, the product on the other. */
+export const Beside = ({ children, show }: { children: ReactNode; show: ReactNode }) => (
+  <div className="grid flex-1 content-center items-center gap-x-[clamp(2rem,6cqi,4.25rem)] gap-y-12 @2xl:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]">
+    <div>{children}</div>
+    {show}
+  </div>
 );
 
+export const Lead = ({ children }: { children: ReactNode }) => <p className="mt-5 max-w-[36ch] text-lead text-soft">{children}</p>;
+
 export const Title = ({ children }: { children: ReactNode }) => (
-  <h2 className="max-w-[19ch] text-title font-bold">{children}</h2>
+  <h2 className="title max-w-[26ch]">{children}</h2>
 );
 
 export const Text = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
@@ -119,7 +91,7 @@ export const A = ({ href, children }: { href: string; children: ReactNode }) => 
  *  any script has loaded. */
 export function OpenPdf({ note }: { note?: ReactNode }) {
   return (
-    <div className="mt-auto pt-9">
+    <div className="mt-8">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <label htmlFor="pdf-file" data-open className="btn btn-primary btn-lg max-sm:w-full">
           <FileIcon className="-ml-1 h-5 w-5" />
@@ -147,7 +119,7 @@ export function Steps({ items }: { items: [ReactNode, ReactNode][] }) {
     <ol className="max-w-[62ch] space-y-5 text-body">
       {items.map(([name, text], i) => (
         <li key={i} className="grid grid-cols-[1.75rem_1fr] gap-x-3">
-          <span aria-hidden="true" className="pt-px font-bold text-ink tabular-nums">
+          <span aria-hidden="true" className="font-head pt-px font-medium text-ink">
             {i + 1}
           </span>
           <div>

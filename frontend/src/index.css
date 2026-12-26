@@ -11,8 +11,9 @@
       are round. Anything the highlighter touched has a slanted edge.
    3. Yellow means "it's in your PDF". It marks lines and page links, and
       nothing else. No yellow buttons, tabs or decoration.
-   4. Two voices. Schibsted Grotesk speaks for GroundWork, Literata speaks
-      for your document.
+   4. Set like a book, run like a tool. Headlines and documents are in
+      Literata, medium weight, no bigger than a chapter title. What you
+      press, type or get as an answer is in Schibsted Grotesk.
 ------------------------------------------------------------------- */
 
 /* Arial and Georgia, stretched to the measurements of the real fonts, so
@@ -34,7 +35,26 @@
   line-gap-override: 0%;
 }
 
+/* Literata's cut for large sizes, medium weight, Latin letters only: 19 KB
+   instead of 120. Cut with fontTools from @fontsource-variable/literata at
+   opsz 48 and wght 500. Licence: src/fonts/OFL.txt. */
+@font-face {
+  font-family: "Literata Display";
+  src: url("./fonts/literata-display-latin-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Literata Display Fallback";
+  src: local("Georgia");
+  size-adjust: 109.08%;
+  ascent-override: 107.9%;
+  descent-override: 28.24%;
+  line-gap-override: 0%;
+}
+
 @theme {
+  --font-head: "Literata Display", "Literata Display Fallback", ui-serif, Georgia, serif;
   --font-sans: "Schibsted Grotesk Variable", "Schibsted Fallback", ui-sans-serif, system-ui, sans-serif;
   --font-doc: "Literata Variable", "Literata Fallback", ui-serif, Georgia, serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -46,8 +66,8 @@
   --color-soft: light-dark(#3b424e, #c3c9d3);
   --color-quiet: light-dark(#5f6775, #98a0ae);
   --color-line: light-dark(rgb(14 17 22 / 0.1), rgb(255 255 255 / 0.12));
-  --color-marker: #ffe14d;
-  --color-marker-deep: #ffd21f;
+  --color-marker: light-dark(#fff0a6, #f6e08a);
+  --color-marker-deep: light-dark(#ffe26b, #ffd84f);
   --color-onmarker: #0e1116;
   --color-good: light-dark(#17703f, #5fcf92);
   --color-bad: light-dark(#b3291f, #ff8f82);
@@ -61,15 +81,15 @@
   --text-body: 1.0625rem;
   --text-body--line-height: 1.55;
   --text-body--letter-spacing: -0.008em;
-  --text-lead: clamp(1.1875rem, 1.08rem + 0.45vw, 1.4375rem);
-  --text-lead--line-height: 1.38;
-  --text-lead--letter-spacing: -0.016em;
-  --text-heading: 1.25rem;
-  --text-heading--line-height: 1.25;
-  --text-heading--letter-spacing: -0.021em;
-  --text-title: clamp(1.9rem, 1.35rem + 1.95vw, 3rem);
-  --text-title--line-height: 1.04;
-  --text-title--letter-spacing: -0.037em;
+  --text-lead: clamp(1.125rem, 1.05rem + 0.3vw, 1.25rem);
+  --text-lead--line-height: 1.5;
+  --text-lead--letter-spacing: -0.011em;
+  --text-heading: 1.1875rem;
+  --text-heading--line-height: 1.3;
+  --text-heading--letter-spacing: -0.014em;
+  --text-title: clamp(1.6875rem, 1.35rem + 1.15vw, 2.25rem);
+  --text-title--line-height: 1.18;
+  --text-title--letter-spacing: -0.014em;
 
   --radius-page: 0.375rem;
   --radius-box: 0.875rem;
@@ -222,7 +242,7 @@
   .line,
   .chip,
   .stroke {
-    --nib: 0.23em;
+    --nib: 0.16em;
     --stroke: var(--color-marker);
     background-image: linear-gradient(
       102deg,
@@ -275,17 +295,10 @@
       background-size 640ms var(--ease-stroke),
       color 420ms linear;
   }
-  /* On arrival the panel answers its first question, and the headline gets
-     marked as the source. */
-  .line.intro {
-    animation:
-      stroke 620ms var(--ease-stroke) var(--delay, 0ms) both,
-      onmarker 620ms linear var(--delay, 0ms) both;
-  }
   /* The link to a line: a small piece of the same stroke. */
   .chip {
-    @apply relative inline-block text-[0.8125em] font-semibold whitespace-nowrap;
-    --nib: 0.26em;
+    @apply relative inline-block text-[0.8125em] font-medium whitespace-nowrap;
+    --nib: 0.18em;
     padding: 0 0.62em;
     margin: 0 0.04em 0 -0.08em;
     line-height: 1.55;
@@ -319,27 +332,88 @@
     text-underline-offset: 0.22em;
   }
 
-  /* ---------- the public pages ---------- */
+  /* ---------- headlines ---------- */
+  .headline,
+  .title {
+    @apply font-head font-medium text-ink;
+    text-wrap: balance;
+  }
   .headline {
-    font-size: min(var(--fit), 6.75rem, 13.5svh);
-    font-weight: 720;
-    line-height: 0.97;
-    letter-spacing: -0.047em;
-    text-wrap: initial;
+    font-size: clamp(2.25rem, 1.5rem + 3.3vw, 3.75rem);
+    line-height: 1.1;
+    letter-spacing: -0.018em;
   }
-  .headline > span {
+  .title {
+    @apply text-title;
+  }
+  /* On the public pages the sheet decides, not the window. Each sentence
+     starts on a line of its own. */
+  .sheet .headline {
+    font-size: clamp(2.25rem, 1.375rem + 3.3cqi, 3.75rem);
+  }
+  .sheet .headline > span {
     display: block;
+    text-wrap: balance;
   }
-  /* Cap height to just under the baseline, so strokes never touch. */
-  .headline .line {
-    --tall: 0.92em;
-    --nib: 0.19em;
-    background-position: 0 50%;
+  :is(.headline, .title) .line {
+    --tall: 1.02em;
+    --nib: 0.14em;
+    background-position: 0 56%;
   }
+
+  /* ---------- the public pages ---------- */
   /* The label shows the focus ring for the file input it stands for. */
   body:has(#pdf-file:focus-visible) label[data-open] {
     outline: 2.5px solid var(--color-ink);
     outline-offset: 4px;
+  }
+  /* The silent demo. Without scripts, or with less motion, you see the first
+     question answered and its line marked. */
+  .demo .chip {
+    margin-left: 0;
+  }
+  .demo-line:first-of-type {
+    background-size: 100% var(--tall);
+  }
+  .demo-scene:nth-child(2),
+  .demo-button {
+    visibility: hidden;
+  }
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    .demo-scene,
+    .demo-button {
+      visibility: visible !important;
+    }
+    .demo-line {
+      background-size: 100% var(--tall);
+      transition: none;
+      animation:
+        stroke 640ms var(--ease-stroke) var(--at) both,
+        unstroke 260ms ease-out var(--until, 1000s) forwards;
+    }
+    .demo-letter {
+      animation: fade 1ms linear var(--at) both;
+    }
+    .demo-word {
+      animation: fade 240ms ease-out var(--at) both;
+    }
+    .demo-scene:nth-child(1) {
+      animation: leave 260ms ease-out var(--until) forwards;
+    }
+    .demo:not(.seen) *,
+    .demo[data-paused] * {
+      animation-play-state: paused !important;
+    }
+  }
+  @keyframes unstroke {
+    to {
+      background-size: 0% var(--tall);
+    }
+  }
+  @keyframes leave {
+    to {
+      opacity: 0;
+    }
   }
   /* Drawings wait until you reach them. Without scripts they show finished. */
   @media (scripting: enabled) {
@@ -387,7 +461,7 @@
     margin-top: 0.9em;
   }
   .note :is(h1, h2, h3, h4) {
-    @apply font-sans leading-tight font-bold tracking-[-0.02em];
+    @apply font-sans leading-tight font-semibold tracking-[-0.014em];
     margin-top: 1.5em;
   }
   .note > :first-child {
@@ -535,7 +609,7 @@
     @apply h-9 px-4 text-[0.875rem];
   }
   .btn-lg {
-    @apply h-14 px-7 text-[1.0625rem];
+    @apply h-13 px-6.5 text-base;
   }
   .btn-primary {
     @apply bg-ink text-desk;
@@ -959,6 +1033,21 @@
     }
   }
 
+  /* A tip on the PDF. It comes, stays long enough to read, and goes. */
+  .tip {
+    animation: tip 7s linear both;
+  }
+  @keyframes tip {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    5%,
+    94% {
+      opacity: 1;
+    }
+  }
+
   .rise {
     animation: rise 520ms var(--ease-spring) var(--delay, 0ms) both;
   }
@@ -1018,8 +1107,7 @@
   .word {
     animation-delay: 0ms;
   }
-  .mark.draw,
-  .line.intro {
+  .mark.draw {
     animation: none;
   }
   .btn:active:not(:disabled),

@@ -38,7 +38,7 @@ function markLine({ page, quote }: { page: number; quote: string }, panelEdge: n
   }
   const hit = [...groups.values()].find((els) => reduce(els.map((el) => el.textContent).join(" ")).text.includes(wanted));
   if (!hit) return;
-  for (const el of document.querySelectorAll(".line.on")) el.classList.remove("on", "intro");
+  for (const el of document.querySelectorAll(".line.on")) el.classList.remove("on");
 
   // Bring it into the part of the screen the panel doesn't cover.
   const top = 64;
@@ -258,6 +258,7 @@ function Demo({ ref, info, onAsk, onJump }: { ref: React.Ref<PanelHandle>; info:
   const [thread, setThread] = useState<number[]>(asks.length ? [0] : []);
   const [current, setCurrent] = useState<{ page: number; quote: string } | null>(null);
   const timer = useRef(0);
+  const asked = useRef(false); // the first answer is there when you arrive
   const newest = useNewestOnTop(thread.join(), thread.length < 2);
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -271,6 +272,7 @@ function Demo({ ref, info, onAsk, onJump }: { ref: React.Ref<PanelHandle>; info:
     // Let the words up to the first page link arrive, then go to the line.
     const words = asks[i].a.slice(0, first.index).trim().split(/\s+/).length;
     onAsk();
+    asked.current = true;
     setThread([...thread.filter((n) => n !== i), i]);
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => jump({ page: Number(first[1]), quote: first[2] }), words * 26 + 160);
@@ -321,9 +323,9 @@ function Demo({ ref, info, onAsk, onJump }: { ref: React.Ref<PanelHandle>; info:
           const isLast = n === thread.length - 1;
           return (
             <article key={i} ref={isLast ? newest.ref : undefined} className="shrink-0 pt-2.5 pb-6" style={isLast ? newest.style : undefined} aria-live="polite">
-              <h2 className="text-heading font-bold">{asks[i].q}</h2>
+              <h2 className="text-heading font-semibold">{asks[i].q}</h2>
               <div className="mt-2.5">
-                <AnswerText raw={asks[i].a} checker={TRUST} onJump={jump} current={current as Source | null} arrive />
+                <AnswerText raw={asks[i].a} checker={TRUST} onJump={jump} current={current as Source | null} arrive={asked.current} />
               </div>
               {isLast && <HandWritten what="these answers" />}
             </article>
@@ -331,8 +333,8 @@ function Demo({ ref, info, onAsk, onJump }: { ref: React.Ref<PanelHandle>; info:
         })}
         {info.summary && (
           <div className="pt-2.5">
-            <h2 className="mb-3 text-heading font-bold">This page, summarized</h2>
-            <AnswerText raw={info.summary} checker={TRUST} onJump={jump} current={current as Source | null} arrive />
+            <h2 className="mb-3 text-heading font-semibold">This page, summarized</h2>
+            <AnswerText raw={info.summary} checker={TRUST} onJump={jump} current={current as Source | null} />
             <HandWritten what="this summary" />
           </div>
         )}

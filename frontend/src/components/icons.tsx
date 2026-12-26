@@ -156,3 +156,28 @@ export function MinusIcon({ className = "h-4 w-4" }: P) {
     </svg>
   );
 }
+
+export function PauseIcon({ className = "h-4 w-4" }: P) {
+  return (
+    <svg {...base} strokeWidth={2.25} className={className}>
+      <path d="M9 6v12M15 6v12" />
+    </svg>
+  );
+}
+
+export function PlayIcon({ className = "h-4 w-4" }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path d="m8 5 11 7-11 7z" />
+    </svg>
+  );
+}
+
+export function RepeatIcon({ className = "h-4 w-4" }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M20 11a8 8 0 1 0-2.3 6.2" />
+      <path d="M20 5v6h-6" />
+    </svg>
+  );
+}

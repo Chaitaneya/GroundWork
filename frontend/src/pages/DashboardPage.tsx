@@ -66,7 +66,7 @@ export default function DashboardPage() {
   if (data.topics.length === 0) {
     return (
       <div className="sheet rise flex min-h-[60dvh] flex-col p-7 sm:p-12">
-        <h1 className="max-w-[14ch] text-[clamp(2.5rem,6vw,4.75rem)] leading-[0.98] font-bold tracking-[-0.045em]">Add the first thing you have to learn.</h1>
+        <h1 className="headline max-w-[20ch]">Add the first thing you have to learn.</h1>
         <p className="mt-5 max-w-[46ch] text-lead">Drop in a PDF or your notes. GroundWork makes cards, notes and quizzes from it, and each one names its page.</p>
         <Button onClick={() => quickAdd.open()} className="btn-lg mt-auto w-fit">
           <PlusIcon className="-ml-1 h-5 w-5" />
@@ -86,7 +86,7 @@ export default function DashboardPage() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <section className="sheet flex min-h-[22rem] flex-col p-7 sm:p-10">
         <p className="text-body font-medium text-quiet">{name ? `Hello, ${name}.` : "Hello."}</p>
-        <h1 className="mt-1 max-w-[13ch] text-[clamp(2.5rem,5.6vw,4.5rem)] leading-[0.98] font-bold tracking-[-0.045em]">
+        <h1 className="mt-1 headline max-w-[18ch]">
           {data.due_now > 0 ? `${data.due_now} ${data.due_now === 1 ? "card is" : "cards are"} ready for you.` : "You’re all caught up."}
         </h1>
         <p className="mt-4 text-body">{data.due_now > 0 ? "The topics you’re weakest on come first." : "Cards come back when you’re about to need them."}</p>
@@ -103,7 +103,7 @@ export default function DashboardPage() {
       </section>
 
       <section className="sheet flex flex-col p-7">
-        <h2 className="text-heading font-bold">{weekTotal} {weekTotal === 1 ? "review" : "reviews"} this week</h2>
+        <h2 className="text-heading font-semibold">{weekTotal} {weekTotal === 1 ? "review" : "reviews"} this week</h2>
         <div className="mt-6 flex min-h-44 flex-1 gap-2">
           {data.reviews_by_day.map((d) => (
             <div key={d.day} className="flex flex-1 flex-col items-center" title={`${d.day}: ${d.count} ${d.count === 1 ? "review" : "reviews"}`}>
@@ -119,7 +119,7 @@ export default function DashboardPage() {
       </section>
 
       <section className="sheet p-7">
-        <h2 className="text-heading font-bold">Topics that are slipping</h2>
+        <h2 className="text-heading font-semibold">Topics that are slipping</h2>
         <p className="mt-1 text-ui">Out of 100. Higher means you need it more.</p>
         {ranked.length === 0 ? (
           <p className="mt-6 text-ui text-quiet">Review some cards or take a quiz, and your weak topics show up here.</p>
@@ -134,7 +134,7 @@ export default function DashboardPage() {
       </section>
 
       <section className="sheet p-7">
-        <h2 className="text-heading font-bold">Recent quizzes</h2>
+        <h2 className="text-heading font-semibold">Recent quizzes</h2>
         {data.recent_attempts.length === 0 ? (
           <p className="mt-3 text-ui text-quiet">Take a quiz from any topic, and your scores land here.</p>
         ) : (
@@ -145,7 +145,7 @@ export default function DashboardPage() {
                   <span className="block truncate text-ui font-semibold text-ink">{a.quiz_title}</span>
                   <span className="block truncate text-note text-quiet">{a.topic_name}</span>
                 </span>
-                <span className={`shrink-0 text-heading font-bold ${(a.score_pct ?? 0) >= 60 ? "text-good" : "text-bad"}`}>{a.score_pct}%</span>
+                <span className={`shrink-0 text-heading font-semibold ${(a.score_pct ?? 0) >= 60 ? "text-good" : "text-bad"}`}>{a.score_pct}%</span>
               </li>
             ))}
           </ul>

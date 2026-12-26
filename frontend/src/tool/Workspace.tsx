@@ -9,12 +9,13 @@ import Split from "./Split";
 import StudyPane from "./StudyPane";
 import { QuoteChecker, type Source } from "./lib/citations";
 import { freeLeft as countFree } from "./lib/free";
-import { loadConnection } from "./lib/keys";
+import { isRemembered, loadConnection, saveConnection } from "./lib/keys";
 import type { OpenPdf } from "./lib/pdf";
-import { providerById, type Connection } from "./lib/providers";
+import { connectTo, listModels, providerById, type Connection } from "./lib/providers";
 import { PdfIndex } from "./lib/search";
 import type { Mode } from "./content/types";
 import { TABS, ToolTabs } from "./Tabs";
+import { spend, useTip } from "./tips";
 
 export interface WorkspaceProps {
   pdf: OpenPdf;
@@ -37,6 +38,8 @@ export default function Workspace({ pdf, startMode, onOpenAnother }: WorkspacePr
   const panel = useRef<PanelHandle>(null);
   const jumps = useRef(0);
   const touched = useRef(false);
+  const [reading, setReading] = useState(false);
+  const tip = useTip(reading ? "select" : null);
 
   const index = useMemo(() => new PdfIndex(pdf.pages), [pdf]);
   const checker = useMemo(() => new QuoteChecker(pdf.pages), [pdf]);
@@ -44,6 +47,21 @@ export default function Workspace({ pdf, startMode, onOpenAnother }: WorkspacePr
   useEffect(() => {
     document.title = `${pdf.name} | GroundWork`;
   }, [pdf]);
+
+  // A key saved by an older version of this page has no backup models yet.
+  useEffect(() => {
+    if (!connection || connection.backups) return;
+    const { provider: id, key, model } = connection;
+    listModels(id, key).then(
+      (models) => {
+        if (!models.length) return;
+        const next = connectTo(id, key, models, models.some((m) => m.id === model) ? model : undefined);
+        saveConnection(next, isRemembered());
+        setConnection(next);
+      },
+      () => {}, // the next question will say what's wrong
+    );
+  }, [connection]);
 
   // On a phone, start with the answers half open: the document stays in view.
   useEffect(() => panel.current?.show("half"), []);
@@ -102,11 +120,17 @@ export default function Workspace({ pdf, startMode, onOpenAnother }: WorkspacePr
           evidence={evidence[mode] ?? NONE}
           onJump={jump}
           onAskAbout={(text) => {
+            spend("select");
+            setReading(false);
             setAbout(text);
             setMode("ask");
             panel.current?.show("half");
           }}
-          onTouch={() => (touched.current = true)}
+          onTouch={() => {
+            touched.current = true;
+            if (hasWork) setReading(true);
+          }}
+          tip={tip === "select"}
           coveredFrom={coveredFrom}
         />
         <Panel ref={panel} label="Answers" tabs={<ToolTabs mode={mode} onChange={setMode} />} foot={<div ref={setFoot} />}>
@@ -129,6 +153,7 @@ export default function Workspace({ pdf, startMode, onOpenAnother }: WorkspacePr
                   onNeedKey={needKey}
                   onJump={jump}
                   onArrive={arrive}
+                  onStudy={() => setMode("cards")}
                   onEvidence={(found) => setEvidence((all) => ({ ...all, [t.id]: found }))}
                 />
               ) : (

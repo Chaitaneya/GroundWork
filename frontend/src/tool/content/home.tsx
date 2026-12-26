@@ -1,4 +1,5 @@
-import { A, Facts, Headline, L, Lead, OpenPdf, P, Promise, REPO_URL, Sheet, Steps, Text, Title } from "./parts";
+import { A, Beside, Facts, Headline, L, Lead, OpenPdf, P, REPO_URL, Sheet, Steps, Text, Title } from "./parts";
+import SilentDemo from "./SilentDemo";
 import type { PageInfo } from "./types";
 import { Allowance, Checks, Crossing, FiveHundredPages, ToolLinks } from "./visuals";
 
@@ -37,19 +38,16 @@ export const home: PageInfo = {
   sheets: (
     <>
       <Sheet n={1} first>
-        <Headline>
-          <span>Ask your PDF. </span>
-          <span>
-            See the <Promise>line</Promise>{" "}
-          </span>
-          <span>
-            <Promise delay={260}>it came from.</Promise>
-          </span>
-        </Headline>
-        <div className="mt-[clamp(1.25rem,3.4cqi,2.25rem)]">
+        <Beside show={<SilentDemo />}>
+          <Headline>
+            <span>Ask your PDF. </span>
+            <span>
+              See the <L k="promise">line it{"\u00a0"}came from.</L>
+            </span>
+          </Headline>
           <Lead>Open a file and start asking. It’s free, and you don’t need an account.</Lead>
-        </div>
-        <OpenPdf />
+          <OpenPdf />
+        </Beside>
       </Sheet>
 
       <Sheet n={2}>
@@ -119,7 +117,7 @@ export const home: PageInfo = {
       </Sheet>
 
       <Sheet n={5}>
-        <Title>When the AI makes up a quote, you see it.</Title>
+        <Title>When the AI makes{"\u00a0"}up a quote, you see it.</Title>
         <Text className="mt-6">
           <P>
             AI models misread pages, and sometimes they invent a quote. So <L k="caught">code checks each one against your PDF</L> and tells you what it found.

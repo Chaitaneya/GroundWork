@@ -26,7 +26,7 @@ export default function AuthShell({
       <main className="flex flex-1 items-center justify-center px-3 pt-4 pb-24">
         <div className="w-full max-w-[27rem]">
           <div className="sheet rise p-6 sm:p-9">
-            <h1 className="text-[2rem] leading-[1.05] font-bold tracking-[-0.037em]">{title}</h1>
+            <h1 className="title !text-[1.875rem]">{title}</h1>
             <p className="mt-2 text-body">{subtitle}</p>
             <div className="mt-7">{children}</div>
           </div>

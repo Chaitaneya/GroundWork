@@ -200,7 +200,7 @@ There are two apps in this repo. The **open tool** is the public page above. The
 1. **Pages are sheets on a desk.** The site, your PDF and the library sit on the same grey desk.
 2. **Text is pills, marks are chisels.** Buttons are round. Anything the highlighter touched has a slanted edge.
 3. **Yellow means "it's in your PDF".** We never use it for a button or decoration. If you see yellow, you can click it and check.
-4. **Two voices.** Schibsted Grotesk, drawn for newspapers, speaks for GroundWork. Literata, drawn for reading books on screens, speaks for your document.
+4. **Set like a book, run like a tool.** Headlines and documents are in Literata, drawn for reading books on screens. What you press, type or get as an answer is in Schibsted Grotesk, drawn for newspapers.
 
 **Why:** when a colour means one thing, you learn it once. The rules also settle small arguments. "Should this tab be yellow?" No, it isn't in your PDF.
 
@@ -214,13 +214,11 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 **Code:** `frontend/src/brand.tsx` and `frontend/public/icon.svg`
 
-### 18. Headlines work out their own size
+### 18. Headlines worked out their own size (dropped)
 
-**Decision:** we store the width of each letter in the headline font. The page adds up the longest line and picks the largest type that fits.
+**What it was:** headlines filled the whole width, so the page added up the width of each letter to pick a size that fits.
 
-**Why:** we set the sizes by hand at first, and four of seven headlines broke in ugly places. Now none do, from a 320-pixel phone to a 1920-pixel screen.
-
-**Code:** `Headline` in `frontend/src/tool/content/parts.tsx`
+**Why we dropped it:** decision 26 made headlines smaller. At that size the browser breaks the lines well by itself, and we deleted the code.
 
 ### 19. Motion you can grab
 
@@ -272,7 +270,7 @@ We reviewed all the new code, and then the library's server. The review found no
 
 ---
 
-## December 2026: the AI behind the free questions
+## December 2026: the AI behind the answers
 
 ### 24. Gemma answers, and Groq steps in
 
@@ -297,11 +295,52 @@ We wanted a Chinese model at first, because those are cheap to run. GLM was too 
 
 **Code:** `frontend/worker/answer.ts` picks the model. `modelsFor` in `frontend/worker/index.ts` lists them in order.
 
+### 25. On your own key, another free model steps in
+
+**Decision:** if your model is full or goes silent, the tool asks the next free one and tells you who answered. If all of them are at their limit for the minute, it counts down and asks again by itself. If you've used up your day, it says so and tells you when to come back. On OpenRouter you also see how many free requests you have left today.
+
+**Why:** the first version gave up at the first refusal and blamed your limit each time. Often the model was full, or the company had switched it off. On the day we built this, one of the free models we used to try had been down for 24 hours.
+
+**The rules:**
+- We switch only between models a free plan covers. If you picked a paid model, we wait for that one.
+- Fast models go first. We used to start with GLM 5.3 on OpenRouter. It thinks before each answer, at full power unless you tell it not to, and that can leave no room for the answer. Gemma goes first now, and we tell the thinkers to keep it short.
+
+**Cost:** an answer can come from a model you didn't choose. The companies also word their refusals differently, so our code has to read their messages. If one of them changes its wording, you get a less helpful sentence.
+
+**Code:** `frontend/src/tool/lib/ask.ts` decides who to ask. `explain` in `providers.ts` reads the refusals.
+
+---
+
+## December 2026: a calmer look
+
+### 26. Set like a book
+
+**Decision:** headlines are in Literata at medium weight, a little over half their old size. The yellow is lighter. On the first page the product sits beside the headline.
+
+**Why:** the old headlines were huge and heavy, on yellow blocks. They looked like a poster, and the site didn't look like a serious place. A book typeface suits a site about documents. With smaller type, you see the product without scrolling.
+
+**Cost:** one more font. We cut our own from Literata, with one weight, one size range and Latin letters. It's 19 KB instead of 120. The first page still shows its text in 0.8 seconds on a simulated slow phone.
+
+**Code:** `.headline` and `.title` in `frontend/src/index.css`, and the font in `frontend/src/fonts/`
+
+### 27. A silent demo and three tips, no tour
+
+**Decision:** the first page plays an eight-second demo once: a question, its answer, and the line lighting up. Later you get three short tips, each one once, when it helps. The first says that the yellow tags open their line. The second says you can select text and ask about it. The third offers flashcards.
+
+**Why:** people close pop-up tours. A demo you can ignore costs nobody a click, and a tip works best when you're about to need it.
+
+**Details that matter:**
+- The demo uses the words of our sample PDF. A test compares the two, so it can't show a line that isn't there.
+- It has a pause button. If your device asks for less motion, or scripts are off, you see one finished example.
+- A tip that you already followed by yourself never shows.
+
+**Code:** `frontend/src/tool/content/SilentDemo.tsx` and `frontend/src/tool/tips.ts`
+
 ---
 
 ## What testing changed
 
-We used the whole tool with a small local model (qwen2 7B). It makes more mistakes than the ones we'll use, which made it a good test. The last three rows come from the test in decision 24.
+We used the whole tool with a small local model (qwen2 7B). It makes more mistakes than the ones we'll use, which made it a good test. Some rows come from the test in decision 24.
 
 | We saw | We changed |
 |---|---|
@@ -336,7 +375,7 @@ We used the whole tool with a small local model (qwen2 7B). It makes more mistak
 
 ## Known problems
 
-1. **We haven't tried a real Groq or OpenRouter key yet.** Gemma is tested for real. The Groq models ran on Cloudflare's copies, and the hand-over to Groq ran against a stand-in. Nobody has clicked through the OpenRouter sign-in to the end, or imported a card file into Anki.
+1. **We haven't tried a real Groq or OpenRouter key yet.** Gemma is tested for real. The Groq models ran on Cloudflare's copies, and the hand-over to Groq ran against a stand-in. We tested switching models with the companies' own error messages, copied from their docs, but not on their servers. Nobody has clicked through the OpenRouter sign-in to the end, or imported a card file into Anki.
 2. **Scans don't work.** They need text recognition.
 3. **The library doesn't confirm email addresses.** Sign-up can tell a stranger that an address has an account, so we limit it to 3 tries an hour. If somebody registers your Outlook address first, you need a reset email to get in.
 4. **Reset emails don't leave Render.** Its free plan blocks outgoing mail. The fix is an email service with an API, and a domain of our own.

@@ -64,7 +64,7 @@ export default function QuizzesSection({ topicId }: { topicId: number }) {
         {(quizzes ?? []).map((q) => (
           <li key={q.id} className="card card-interactive group relative p-6">
             <Link to={`/quizzes/${q.id}`} className="block after:absolute after:inset-0 after:rounded-box">
-              <h2 className="pr-10 text-heading font-bold">{q.title}</h2>
+              <h2 className="pr-10 text-heading font-semibold">{q.title}</h2>
               <p className="mt-1 text-ui text-quiet">
                 {q.question_count} {q.question_count === 1 ? "question" : "questions"}
               </p>
@@ -77,7 +77,7 @@ export default function QuizzesSection({ topicId }: { topicId: number }) {
       </ul>
 
       <form onSubmit={onCreate} className="!mt-8 max-w-xl rounded-box p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
-        <h2 className="mb-3 text-heading font-bold">Start an empty quiz</h2>
+        <h2 className="mb-3 text-heading font-semibold">Start an empty quiz</h2>
         <div className="flex gap-2">
           <input required maxLength={255} placeholder="Normalization basics" aria-label="Quiz title" value={title} onChange={(e) => setTitle(e.target.value)} className="field flex-1" />
           <Button type="submit">Create</Button>

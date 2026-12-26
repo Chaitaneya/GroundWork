@@ -51,7 +51,7 @@ export default function Quiz({ questions, title, onJump, growing }: Props) {
     if (growing) {
       return (
         <div>
-          <h2 className="text-heading font-bold">{title}</h2>
+          <h2 className="text-heading font-semibold">{title}</h2>
           {bar}
           <p className="mt-6 text-ui text-quiet">You’re quicker than the AI. The next question is on its way.</p>
         </div>
@@ -59,9 +59,9 @@ export default function Quiz({ questions, title, onJump, growing }: Props) {
     }
     return (
       <div>
-        <h2 className="text-heading font-bold">{title}</h2>
+        <h2 className="text-heading font-semibold">{title}</h2>
         <div className="rise mt-4 rounded-box bg-well p-6">
-          <p className="text-title font-bold text-ink">
+          <p className="title">
             {right} of {order.length}
           </p>
           <p className="mt-1 text-body">{missed.length === 0 ? "All right. Try the next chapter." : "Read these lines again, then retake them:"}</p>
@@ -99,7 +99,7 @@ export default function Quiz({ questions, title, onJump, growing }: Props) {
         if (n >= 1 && n <= q.options.length) pick(n - 1);
       }}
     >
-      <h2 className="text-heading font-bold">{title}</h2>
+      <h2 className="text-heading font-semibold">{title}</h2>
       {bar}
       <div key={id} className="rise mt-6">
         <p className="text-[1.1875rem] leading-snug font-semibold tracking-[-0.016em] text-balance text-ink">{q.question}</p>

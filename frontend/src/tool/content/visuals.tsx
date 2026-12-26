@@ -170,7 +170,7 @@ export function ToolLinks({ items }: { items: { href: string; art: string; name:
           <span aria-hidden="true" className="flex h-32 items-center justify-center">
             {TOOL_ART[t.art]}
           </span>
-          <span className="mt-4 text-heading font-bold text-ink">{t.name}</span>
+          <span className="mt-4 text-heading font-semibold text-ink">{t.name}</span>
           <span className="mt-1 text-ui">{t.text}</span>
         </a>
       ))}

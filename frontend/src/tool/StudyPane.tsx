@@ -4,8 +4,10 @@ import AnswerText from "./AnswerText";
 import { Copy } from "./AskPane";
 import Deck from "./Deck";
 import Quiz from "./Quiz";
+import Waiting from "./Waiting";
+import { ask, type Wait } from "./lib/ask";
 import { backUp, parseAnswer, type QuoteChecker, type Source } from "./lib/citations";
-import { chat, providerById, type Connection } from "./lib/providers";
+import { providerById, type Connection } from "./lib/providers";
 import type { PdfIndex } from "./lib/search";
 import { cardsToAnki, makeCards, makeQuiz, makeSummary, requestsFor, type Card, type JobOptions, type Progress, type QuizQuestion } from "./lib/study";
 
@@ -35,6 +37,7 @@ export default function StudyPane({ kind, index, checker, pdfName, connection, c
   const [from, setFrom] = useState("1");
   const [to, setTo] = useState(String(last));
   const [count, setCount] = useState(10);
+  const [wait, setWait] = useState<Wait | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState("");
   const [run, setRun] = useState(0);
@@ -66,14 +69,14 @@ export default function StudyPane({ kind, index, checker, pdfName, connection, c
       pages,
       checker,
       budget: provider.budget,
-      signal: abort.signal,
       onProgress: setProgress,
       ask: (messages, maxTokens, onText) =>
-        chat(connection, messages, {
+        ask(connection, messages, {
           // Models that think before they write need room for both.
           maxTokens: provider.room ?? maxTokens + 4000,
           signal: abort.signal,
           onText,
+          onWait: setWait,
         }),
     };
     try {
@@ -104,11 +107,7 @@ export default function StudyPane({ kind, index, checker, pdfName, connection, c
     <div className="flex items-center gap-3 text-ui text-quiet" aria-live="polite">
       <Reading />
       <span>
-        {progress.waitSeconds
-          ? `${provider?.name} asked us to slow down. Going on in ${progress.waitSeconds} seconds.`
-          : progress.parts > 1
-            ? `Reading part ${progress.part} of ${progress.parts}`
-            : "Reading the pages"}
+        {wait ? <Waiting key={wait.until} wait={wait} name={provider?.name ?? ""} /> : progress.parts > 1 ? `Reading part ${progress.part} of ${progress.parts}` : "Reading the pages"}
       </span>
       <button type="button" onClick={() => stop.current?.abort()} className="btn btn-sm btn-quiet ml-auto">
         Stop
@@ -161,7 +160,7 @@ export default function StudyPane({ kind, index, checker, pdfName, connection, c
     <div className="px-5 pt-3 pb-8 lg:pt-4">
       {!hasResult && !progress && (
         <div className="rise">
-          <h2 className="text-heading font-bold">{WORDS[kind].title}</h2>
+          <h2 className="text-heading font-semibold">{WORDS[kind].title}</h2>
           <p className="mt-1.5 mb-6 text-ui">{WORDS[kind].about}</p>
         </div>
       )}
@@ -173,7 +172,7 @@ export default function StudyPane({ kind, index, checker, pdfName, connection, c
 
       {summary && (
         <article>
-          <h2 className="mb-3 text-heading font-bold">Summary</h2>
+          <h2 className="mb-3 text-heading font-semibold">Summary</h2>
           <AnswerText raw={summary} checker={checker} onJump={onJump} current={current} />
           {!progress && <Copy text={() => parseAnswer(summary, checker).map((s) => (s.type === "text" ? s.text : s.source.found ? ` (p. ${s.source.page})` : "")).join("").replace(/ +/g, " ")} />}
         </article>

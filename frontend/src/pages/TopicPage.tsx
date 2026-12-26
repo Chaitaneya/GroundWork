@@ -207,7 +207,7 @@ export default function TopicPage() {
           <ArrowLeftIcon className="h-4 w-4" />
           {subject ?? "All topics"}
         </Link>
-        <h1 className="mt-3 text-title font-bold">{topic?.name ?? <Skeleton inline className="h-[0.7em] w-64 max-w-full" />}</h1>
+        <h1 className="mt-3 title">{topic?.name ?? <Skeleton inline className="h-[0.7em] w-64 max-w-full" />}</h1>
         {topic?.description !== "" && <p className="mt-2 max-w-[60ch] text-body">{topic?.description ?? <Skeleton inline className="h-[0.7em] w-48" />}</p>}
       </div>
 

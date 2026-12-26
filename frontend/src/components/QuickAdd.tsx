@@ -215,7 +215,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
       >
         <form onSubmit={onSubmit} className="p-6 sm:p-7">
           <div className="flex items-start justify-between gap-4">
-            <h2 id="add-title" className="text-[1.75rem] leading-[1.08] font-bold tracking-[-0.035em]">
+            <h2 id="add-title" className="title !text-[1.625rem]">
               What are you learning from?
             </h2>
             <button type="button" onClick={close} className="btn-icon -mt-1.5 -mr-2" aria-label="Close">

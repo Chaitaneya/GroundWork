@@ -3,7 +3,7 @@ import { useBackdrop } from "../components/backdrop";
 import { XIcon } from "../components/icons";
 import { forgetConnection, isRemembered, saveConnection } from "./lib/keys";
 import { connectOpenRouter } from "./lib/openrouter";
-import { detectProvider, listModels, providerById, providers, type Connection, type ProviderId } from "./lib/providers";
+import { connectTo, detectProvider, freeLeftToday, listModels, providerById, providers, type Connection, type Model, type ProviderId } from "./lib/providers";
 
 interface Props {
   open: boolean;
@@ -22,7 +22,8 @@ export default function KeyDialog({ open, onClose, connection, onChange, reason 
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState<"" | "openrouter" | "key">("");
   const [error, setError] = useState("");
-  const [models, setModels] = useState<string[]>([]);
+  const [models, setModels] = useState<Model[]>([]);
+  const [today, setToday] = useState<{ left: number; of: number } | null>(null);
 
   useEffect(() => {
     if (open && !box.current?.open) {
@@ -43,6 +44,13 @@ export default function KeyDialog({ open, onClose, connection, onChange, reason 
     listModels(connection.provider, connection.key).then(setModels, (e: Error) => setError(e.message));
   }, [open, connection, models.length]);
 
+  useEffect(() => {
+    let here = true;
+    setToday(null);
+    if (open && connection) void freeLeftToday(connection).then((t) => here && setToday(t));
+    return () => void (here = false);
+  }, [open, connection]);
+
   const typed = key.trim();
   const guess = detectProvider(typed);
   const provider = guess ?? (chosen || null);
@@ -51,7 +59,7 @@ export default function KeyDialog({ open, onClose, connection, onChange, reason 
   async function connectWith(id: ProviderId, value: string) {
     const list = await listModels(id, value);
     if (!list.length) throw new Error(`${providerById(id).name} has no chat model for this key.`);
-    const next: Connection = { provider: id, key: value, model: list[0] };
+    const next = connectTo(id, value, list);
     saveConnection(next, remember);
     setModels(list);
     setKey("");
@@ -77,7 +85,7 @@ export default function KeyDialog({ open, onClose, connection, onChange, reason 
     <dialog ref={box} onClose={onClose} {...useBackdrop(onClose)} aria-labelledby="key-title" className="dialog">
       <div className="p-6 sm:p-7">
         <div className="flex items-start justify-between gap-4">
-          <h2 id="key-title" className="text-[1.5rem] leading-tight font-bold tracking-[-0.028em]">
+          <h2 id="key-title" className="title !text-[1.5rem]">
             {connection ? `${providerById(connection.provider).name} is connected.` : "Keep going on your own key."}
           </h2>
           <button type="button" onClick={onClose} className="btn-icon -mt-1.5 -mr-2" aria-label="Close">
@@ -92,17 +100,23 @@ export default function KeyDialog({ open, onClose, connection, onChange, reason 
               <select
                 value={connection.model}
                 onChange={(e) => {
-                  const next = { ...connection, model: e.target.value };
+                  const next = connectTo(connection.provider, connection.key, models, e.target.value);
                   saveConnection(next, isRemembered());
                   onChange(next);
                 }}
                 className="field mt-1.5"
               >
-                {[...new Set([connection.model, ...models])].map((m) => (
+                {[...new Set([connection.model, ...models.map((m) => m.id)])].map((m) => (
                   <option key={m}>{m}</option>
                 ))}
               </select>
             </label>
+            {(today || Boolean(connection.backups?.length)) && (
+              <p className="text-ui">
+                {today && `${today.left} of ${today.of} free requests left today. `}
+                {Boolean(connection.backups?.length) && "If this model is full, another free one answers, and we tell you."}
+              </p>
+            )}
             <p className="text-ui">{isRemembered() ? "The key stays on this device until you remove it." : "The key goes away when you close this tab."}</p>
             {error && (
               <p role="alert" className="text-ui text-bad">

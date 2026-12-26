@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { A, Headline, L, Lead, OpenPdf, P, Promise, Sheet, Steps, Text, Title } from "./parts";
+import { A, Headline, L, Lead, OpenPdf, P, Sheet, Steps, Text, Title } from "./parts";
 import type { PageInfo } from "./types";
 import { Intervals } from "./visuals";
 
@@ -42,14 +42,8 @@ export const keys: PageInfo = {
   sheets: (
     <>
       <Sheet n={1} first>
-        <Headline>
-          <span>Three companies </span>
-          <span>will give you </span>
-          <span>
-            <Promise delay={260}>a free AI key.</Promise>
-          </span>
-        </Headline>
-        <div className="mt-[clamp(1.25rem,3.4cqi,2.25rem)] max-w-[40ch] text-lead">
+        <Headline>Three companies will give you a free AI key.</Headline>
+        <div className="mt-5 max-w-[40ch] text-lead">
           <L k="what">A key is a long password that lets an app use an AI model on your account.</L> Connect one, and GroundWork answers on it.
         </div>
         <OpenPdf note="Open a PDF first, then click “Add your key”." />
@@ -60,6 +54,7 @@ export const keys: PageInfo = {
           <P>
             <L k="pick">Start with OpenRouter.</L> It takes a long PDF in one go, and there’s no key to copy.
           </P>
+          <P>If a free model is full, GroundWork asks another one and tells you which one answered.</P>
         </Text>
         <table className="mt-8 w-full border-collapse text-ui max-sm:block">
           <thead className="max-sm:sr-only">
@@ -138,16 +133,10 @@ export const privacy: PageInfo = {
     <>
       <Sheet n={1} first>
         <Headline>
-          <span>Your PDF </span>
-          <span>stays with you. </span>
-          <span>We keep </span>
-          <span>
-            <Promise delay={120}>one number.</Promise>
-          </span>
+          <span>Your PDF stays with you. </span>
+          <span>We keep one number.</span>
         </Headline>
-        <div className="mt-[clamp(1.25rem,3.4cqi,2.25rem)]">
-          <Lead>It’s how many free questions your network has used today.</Lead>
-        </div>
+        <Lead>It’s how many free questions your network has used today.</Lead>
       </Sheet>
       <Sheet n={2}>
         <Title>Your PDF</Title>
@@ -222,15 +211,12 @@ export const library: PageInfo = {
       <Sheet n={1} first>
         <Headline>
           <span>Save your files. </span>
-          <span>It brings back the </span>
-          <span>
-            <Promise>cards you forget.</Promise>
-          </span>
+          <span>It brings back the cards you forget.</span>
         </Headline>
-        <div className="mt-[clamp(1.25rem,3.4cqi,2.25rem)] max-w-[40ch] text-lead">
+        <div className="mt-5 max-w-[40ch] text-lead">
           The study library is the part of GroundWork with an account. <L k="keeps">It keeps your files, cards and quizzes,</L> and plans your reviews. <L k="price">It’s free.</L>
         </div>
-        <div className="mt-auto flex flex-wrap items-center gap-3 pt-9">
+        <div className="mt-8 flex flex-wrap items-center gap-3">
           <a href="/register" className="btn btn-primary btn-lg max-sm:w-full">Create a free account</a>
           <a href="/login" className="btn btn-quiet btn-lg max-sm:w-full">Sign in</a>
         </div>

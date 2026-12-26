@@ -122,7 +122,7 @@ export default function SubjectPage() {
           <ArrowLeftIcon className="h-4 w-4" />
           All subjects
         </Link>
-        <h1 className="mt-3 text-title font-bold">{subject?.name ?? <Skeleton inline className="h-[0.7em] w-64 max-w-full" />}</h1>
+        <h1 className="mt-3 title">{subject?.name ?? <Skeleton inline className="h-[0.7em] w-64 max-w-full" />}</h1>
         {subject?.description !== "" && <p className="mt-2 max-w-[60ch] text-body">{subject?.description ?? <Skeleton inline className="h-[0.7em] w-48" />}</p>}
       </div>
 
@@ -185,7 +185,7 @@ export default function SubjectPage() {
         </section>
 
         <form onSubmit={onCreate} className="rounded-box p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
-          <h2 className="mb-3 text-heading font-bold">Add a topic</h2>
+          <h2 className="mb-3 text-heading font-semibold">Add a topic</h2>
           <div className="space-y-2">
             <input required maxLength={200} placeholder="Process scheduling" aria-label="Topic name" value={name} onChange={(e) => setName(e.target.value)} className="field" />
             <input maxLength={2000} placeholder="What it covers (optional)" aria-label="Description" value={description} onChange={(e) => setDescription(e.target.value)} className="field" />

@@ -124,9 +124,11 @@ interface Props {
   onTouch: () => void;
   /** Top edge of whatever covers the document, or null. */
   coveredFrom: () => number | null;
+  /** Say, once, that you can select text and ask about it. */
+  tip?: boolean;
 }
 
-export default function PdfPane({ pdf, target, evidence, onJump, onAskAbout, onTouch, coveredFrom }: Props) {
+export default function PdfPane({ pdf, target, evidence, onJump, onAskAbout, onTouch, coveredFrom, tip }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(1);
   const [typed, setTyped] = useState<string | null>(null);
@@ -299,6 +301,12 @@ export default function PdfPane({ pdf, target, evidence, onJump, onAskAbout, onT
           <span className="text-quiet">of {pdf.pages.length}</span>
         </label>
       </div>
+
+      {tip && !selection && (
+        <p role="status" className="tip material pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 rounded-full px-4 py-2 text-note font-medium whitespace-nowrap text-ink max-lg:top-2 lg:bottom-19">
+          Select any text to ask about it
+        </p>
+      )}
 
       {selection && (
         <button

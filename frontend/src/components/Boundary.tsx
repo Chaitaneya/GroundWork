@@ -11,7 +11,7 @@ export default class Boundary extends Component<{ children: ReactNode }, { broke
     if (!this.state.broken) return this.props.children;
     return (
       <main role="alert" className="mx-auto flex min-h-dvh max-w-lg flex-col items-start justify-center p-6">
-        <h1 className="text-title font-bold">Something broke on our side.</h1>
+        <h1 className="title">Something broke on our side.</h1>
         <p className="mt-3 text-body">Your files are safe: a PDF you opened never left your device, and your library is saved. Reload to carry on.</p>
         <button type="button" onClick={() => location.reload()} className="btn btn-primary mt-7">
           Reload the page

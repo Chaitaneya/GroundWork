@@ -87,7 +87,7 @@ export default function SubjectsPage() {
 
   return (
     <div>
-      <h1 className="px-1 pt-3 pb-6 text-title font-bold">Your subjects</h1>
+      <h1 className="px-1 pt-3 pb-6 title">Your subjects</h1>
       {error && <p role="alert" className="mb-3 px-1 text-ui text-bad">{error}</p>}
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {subjects === null &&
@@ -112,7 +112,7 @@ export default function SubjectsPage() {
             ) : (
               <>
                 <Link to={`/subjects/${s.id}`} state={{ subject: s }} className="flex flex-1 flex-col after:absolute after:inset-0 after:rounded-box">
-                  <h2 className="pr-16 text-[1.375rem] leading-tight font-bold tracking-[-0.025em]">{s.name}</h2>
+                  <h2 className="pr-16 title !text-[1.375rem]">{s.name}</h2>
                   {s.description && <p className="mt-1.5 line-clamp-2 text-ui">{s.description}</p>}
                   <p className="mt-auto pt-6 text-note font-medium text-quiet">
                     {s.topic_count} {s.topic_count === 1 ? "topic" : "topics"}
@@ -133,7 +133,7 @@ export default function SubjectsPage() {
         {subjects !== null && (
           <li className="rounded-box p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
             <form onSubmit={onCreate} className="space-y-2">
-              <h2 className="mb-3 text-heading font-bold">{subjects.length === 0 ? "Start with one subject" : "Add a subject"}</h2>
+              <h2 className="mb-3 text-heading font-semibold">{subjects.length === 0 ? "Start with one subject" : "Add a subject"}</h2>
               <input required maxLength={200} placeholder="Operating Systems" aria-label="Subject name" value={name} onChange={(e) => setName(e.target.value)} className="field" />
               <input maxLength={2000} placeholder="What it covers (optional)" aria-label="Description" value={description} onChange={(e) => setDescription(e.target.value)} className="field" />
               <Button type="submit" className="!mt-3 btn-sm">Add subject</Button>

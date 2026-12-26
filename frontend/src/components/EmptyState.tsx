@@ -9,7 +9,7 @@ export default function EmptyState({ title, message, action }: { title?: string;
           <i key={width} className="h-1.5 rounded-full bg-well" style={{ width }} />
         ))}
       </span>
-      {title && <h3 className="mt-5 text-heading font-bold">{title}</h3>}
+      {title && <h3 className="mt-5 text-heading font-semibold">{title}</h3>}
       <p className={`max-w-sm text-ui ${title ? "mt-1" : "mt-5"}`}>{message}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>

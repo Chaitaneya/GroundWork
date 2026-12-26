@@ -67,7 +67,7 @@ export default function DropLayer({ over, reading }: { over: boolean; reading: R
             </span>
           ))}
         </div>
-        <p role="status" className="mt-7 max-w-[80vw] text-center text-heading font-bold text-ink">
+        <p role="status" className="mt-7 max-w-[80vw] text-center text-heading font-semibold text-ink">
           {reading ? (
             <>
               <span className="block truncate">Reading {reading.name}</span>

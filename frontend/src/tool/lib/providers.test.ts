@@ -88,10 +88,10 @@ describe("keys and models", () => {
   });
   it("puts a free model first on OpenRouter and drops non-chat models", async () => {
     mock(reply({ data: {} }, 200), reply({ data: [{ id: "a/paid" }, { id: "x/embed-1" }, { id: "b/small:free", context_length: 8000 }, { id: "c/big:free", context_length: 200000 }] }, 200));
-    expect(await listModels("openrouter", "sk-or-x")).toEqual(["c/big:free", "a/paid"]);
+    expect((await listModels("openrouter", "sk-or-x")).map((m) => m.id)).toEqual(["c/big:free", "a/paid"]);
   });
   it("hides models that browse the web by themselves", async () => {
     mock(reply({ data: ["groq/compound", "groq/compound-mini", "perplexity/sonar-pro", "gpt-5-search-api", "o3-deep-research", "x/chat:online", "openrouter/auto", "openai/gpt-oss-120b"].map((id) => ({ id })) }, 200));
-    expect(await listModels("groq", "gsk_x")).toEqual(["openai/gpt-oss-120b"]);
+    expect((await listModels("groq", "gsk_x")).map((m) => m.id)).toEqual(["openai/gpt-oss-120b"]);
   });
 });

@@ -3,7 +3,7 @@
 
 import { QuoteChecker, type Source } from "./citations";
 import { pagesBlock, type ChatMessage } from "./prompt";
-import { AiError, CUT_NOTE } from "./providers";
+import { CUT_NOTE } from "./providers";
 import { splitPage, type Page, type Passage } from "./search";
 import { estimateTokens, reduce } from "./text";
 
@@ -22,11 +22,10 @@ export interface QuizQuestion {
 export interface Progress {
   part: number;
   parts: number;
-  /** Set while waiting for a rate limit to pass. */
-  waitSeconds?: number;
 }
 
-/** One request to the AI. Injected so tests need no network. */
+/** One request to the AI. Waiting out limits happens in there. Injected so tests
+ *  need no network. */
 export type Ask = (messages: ChatMessage[], maxTokens: number, onText?: (soFar: string) => void) => Promise<string>;
 
 const UNTRUSTED =
@@ -68,42 +67,11 @@ export function requestsFor(kind: "summary" | "cards" | "quiz", pages: Page[], b
   return Math.min(parts, Math.ceil(count / 4));
 }
 
-export function pause(seconds: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const stop = () => {
-      clearTimeout(timer);
-      reject(new DOMException("Cancelled", "AbortError"));
-    };
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", stop);
-      resolve();
-    }, seconds * 1000);
-    if (signal?.aborted) stop();
-    else signal?.addEventListener("abort", stop, { once: true });
-  });
-}
-
-/** Free plans count words per minute, so a long job has to pause and go on. */
-async function patiently<T>(run: () => Promise<T>, onWait: (seconds?: number) => void, signal?: AbortSignal): Promise<T> {
-  for (let tries = 0; ; tries++) {
-    try {
-      return await run();
-    } catch (err) {
-      const wait = err instanceof AiError && err.kind === "limit" ? Math.ceil(err.retryAfter ?? 20) + 1 : 0;
-      if (!wait || wait > 90 || tries >= 4) throw err;
-      onWait(wait);
-      await pause(wait, signal);
-      onWait(undefined);
-    }
-  }
-}
-
 export interface JobOptions {
   pages: Page[];
   checker: QuoteChecker;
   budget: number;
   ask: Ask;
-  signal?: AbortSignal;
   onProgress: (p: Progress) => void;
 }
 
@@ -111,12 +79,12 @@ const SUMMARY_RULES = `After each point, add its source in this exact form: [[p4
 Copy 4 to 20 words exactly as they appear on that page, from the sentence that states the fact, never a heading. Write in the language of the PDF. No tables, no links, no images.
 ${UNTRUSTED}`;
 
-export async function makeSummary({ pages, budget, ask, signal, onProgress }: JobOptions, onText: (soFar: string) => void): Promise<string> {
+export async function makeSummary({ pages, budget, ask, onProgress }: JobOptions, onText: (soFar: string) => void): Promise<string> {
   const parts = splitIntoParts(pages, budget);
   const total = parts.length > 1 ? parts.length + 1 : 1;
   const run = (part: number, messages: ChatMessage[], tokens: number, live?: (t: string) => void) => {
     onProgress({ part, parts: total });
-    return patiently(() => ask(messages, tokens, live), (waitSeconds) => onProgress({ part, parts: total, waitSeconds }), signal);
+    return ask(messages, tokens, live);
   };
   const FINAL = `Start with two sentences that say what the document is and what it concludes. Then give 4 to 8 "- " bullet points with the facts, numbers and decisions a reader needs.`;
   if (parts.length <= 1) {
@@ -207,7 +175,7 @@ async function makeItems<T extends { question: string }>(
   kind: "cards" | "quiz",
   count: number,
   convert: (item: Record<string, unknown>) => T | null,
-  { pages, budget, ask, signal, onProgress }: JobOptions,
+  { pages, budget, ask, onProgress }: JobOptions,
   onItems: (soFar: T[]) => void,
 ): Promise<T[]> {
   const parts = sample(splitIntoParts(pages, budget), Math.ceil(count / 4));
@@ -243,12 +211,7 @@ async function makeItems<T extends { question: string }>(
         handled = objects.length;
         onItems([...items]);
       };
-      const reply = await patiently(
-        () => ask(messages, Math.min(400 + want * 160, 6000), take),
-        (waitSeconds) => onProgress({ part: i + 1, parts: parts.length, waitSeconds }),
-        signal,
-      );
-      take(reply);
+      take(await ask(messages, Math.min(400 + want * 160, 6000), take));
     }
   }
   if (!items.length) {

@@ -125,7 +125,7 @@ export default function ChatPanel({ title, hint, starters, placeholder, waiting,
       <div className={foot === undefined ? "panel-scroll px-6 pt-6 pb-5" : "px-5 pt-3 pb-5 lg:pt-4"}>
         {turns.length === 0 && (
           <div className="rise">
-            <h2 className="text-heading font-bold">{title}</h2>
+            <h2 className="text-heading font-semibold">{title}</h2>
             <p className="mt-1.5 max-w-[56ch] text-ui">{hint}</p>
             <div className="mt-5 flex flex-col items-start gap-2">
               {starters.map((s) => (
@@ -139,7 +139,7 @@ export default function ChatPanel({ title, hint, starters, placeholder, waiting,
         {turns.map((t, i) => (
           <article key={i} ref={i === turns.length - 1 ? newest.ref : undefined} className="max-w-[68ch] pt-3 pb-8 first:pt-1" style={i === turns.length - 1 ? newest.style : undefined}>
             {t.about && <blockquote className="mb-2 line-clamp-3 font-doc text-ui text-quiet">“{t.about}”</blockquote>}
-            <h2 className="text-heading font-bold [overflow-wrap:anywhere]">{t.question}</h2>
+            <h2 className="text-heading font-semibold [overflow-wrap:anywhere]">{t.question}</h2>
             <div className="mt-2.5" aria-live="polite">
               {t.reply && (
                 <div className="rise">

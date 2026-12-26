@@ -39,7 +39,7 @@ export default function StatusPage() {
         <Logo />
       </a>
       <div className="sheet px-7 py-4">
-        <h1 className="pt-4 text-title font-bold">Library status</h1>
+        <h1 className="pt-4 title">Library status</h1>
         <ul className="mt-3 divide-y divide-line" aria-live="polite">
           <Row name="Server" state={server} />
           <Row name="Database" state={database} />

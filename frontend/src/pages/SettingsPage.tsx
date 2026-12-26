@@ -73,10 +73,10 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="px-1 pt-3 pb-6 text-title font-bold">Settings</h1>
+      <h1 className="px-1 pt-3 pb-6 title">Settings</h1>
       <div className="space-y-3">
         <section className="sheet p-6 sm:p-8">
-          <h2 className="text-heading font-bold">You</h2>
+          <h2 className="text-heading font-semibold">You</h2>
           <p className="mt-1 text-ui text-quiet">{user?.email}</p>
           <form onSubmit={onSaveName} className="mt-5 flex items-end gap-2">
             <div className="flex-1">
@@ -91,7 +91,7 @@ export default function SettingsPage() {
         </section>
 
         <section className="sheet p-6 sm:p-8">
-          <h2 className="text-heading font-bold">Password</h2>
+          <h2 className="text-heading font-semibold">Password</h2>
           <form onSubmit={onChangePassword} className="mt-5 space-y-4">
             <Field label="Current password">
               <PasswordInput value={currentPassword} onChange={setCurrentPassword} autoComplete="current-password" />
@@ -107,7 +107,7 @@ export default function SettingsPage() {
 
         <section className="sheet flex flex-wrap items-center justify-between gap-4 p-6 sm:p-8">
           <div>
-            <h2 className="text-heading font-bold">Sign out</h2>
+            <h2 className="text-heading font-semibold">Sign out</h2>
             <p className="mt-1 text-ui">On this device. Your library stays.</p>
           </div>
           <Button variant="quiet" onClick={signOut}>Sign out</Button>
@@ -115,7 +115,7 @@ export default function SettingsPage() {
 
         <section className="sheet flex flex-wrap items-center justify-between gap-4 p-6 sm:p-8">
           <div>
-            <h2 className="text-heading font-bold">Delete your account</h2>
+            <h2 className="text-heading font-semibold">Delete your account</h2>
             <p className="mt-1 max-w-[44ch] text-ui">Your files, notes, cards and quizzes go with it. You can’t undo this.</p>
           </div>
           <Button variant="danger" onClick={onDeleteAccount} disabled={deleting}>

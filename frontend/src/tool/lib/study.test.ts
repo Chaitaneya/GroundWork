@@ -49,16 +49,6 @@ describe("makeCards", () => {
   it("says so when nothing survives", async () => {
     await expect(makeCards(5, job(async () => "Sorry, I can't."), () => {})).rejects.toThrow(/didn’t match/);
   });
-  it("waits out a rate limit, then carries on", async () => {
-    vi.useFakeTimers();
-    const ask = vi.fn<Ask>().mockRejectedValueOnce(new AiError("limit", "slow down", 5)).mockResolvedValue(card(1));
-    const waits: (number | undefined)[] = [];
-    const done = makeCards(1, { ...job(ask), onProgress: (p) => waits.push(p.waitSeconds) }, () => {});
-    await vi.advanceTimersByTimeAsync(6000);
-    expect(await done).toHaveLength(1);
-    expect(waits).toContain(6);
-    vi.useRealTimers();
-  });
   it("does not retry a rejected key", async () => {
     const ask = vi.fn<Ask>().mockRejectedValue(new AiError("key", "no"));
     await expect(makeCards(1, job(ask), () => {})).rejects.toThrow("no");

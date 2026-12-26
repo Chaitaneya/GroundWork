@@ -35,7 +35,7 @@ function NotFoundPage() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center p-6 text-center">
       <Logo />
-      <h1 className="mt-10 text-title font-bold">
+      <h1 className="mt-10 title">
         This page is <span className="chip-missing !text-[1em]">not in our PDF</span>
       </h1>
       <p className="mt-3 text-body">The address may have changed, or the link has a typo.</p>

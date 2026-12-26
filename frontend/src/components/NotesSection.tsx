@@ -107,7 +107,7 @@ export default function NotesSection({ topicId }: { topicId: number }) {
                 <>
                   <div className="group flex items-center gap-2 pr-3 pl-6">
                     <button type="button" onClick={() => setOpenId(open ? null : n.id)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 py-5 text-left">
-                      <span className="truncate text-heading font-bold text-ink">{n.title}</span>
+                      <span className="truncate text-heading font-semibold text-ink">{n.title}</span>
                       {n.origin === "ai" && <span className="badge">from your files</span>}
                     </button>
                     <Button variant="icon" onClick={() => setEditing({ id: n.id, title: n.title, content: n.content_md })} aria-label={`Edit ${n.title}`} title="Edit">
@@ -137,7 +137,7 @@ export default function NotesSection({ topicId }: { topicId: number }) {
       </ul>
 
       <form onSubmit={onCreate} className="!mt-8 max-w-2xl rounded-box p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
-        <h2 className="mb-3 text-heading font-bold">Write a note</h2>
+        <h2 className="mb-3 text-heading font-semibold">Write a note</h2>
         <div className="space-y-2">
           <input required maxLength={255} placeholder="Title" aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} className="field" />
           <textarea rows={6} placeholder="Markdown works: # heading, **bold**, - list" aria-label="Note" value={content} onChange={(e) => setContent(e.target.value)} className="field font-mono !text-[0.875rem] leading-relaxed" />
