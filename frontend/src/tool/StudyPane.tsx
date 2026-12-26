@@ -3,6 +3,7 @@ import { Reading } from "../brand";
 import AnswerText from "./AnswerText";
 import { Copy } from "./AskPane";
 import Deck from "./Deck";
+import ExportMenu from "./ExportMenu";
 import Quiz from "./Quiz";
 import Waiting from "./Waiting";
 import { ask, type Wait } from "./lib/ask";
@@ -12,7 +13,7 @@ import { FREE_BUDGET, FREE_LIMITS } from "./lib/limits";
 import type { StudyKind } from "./lib/prompt";
 import { AiError, providerById, type Connection } from "./lib/providers";
 import type { Page, PdfIndex } from "./lib/search";
-import { cardsToAnki, makeCards, makeQuiz, makeSummary, requestsFor, splitIntoParts, type Card, type JobOptions, type Progress, type QuizQuestion } from "./lib/study";
+import { makeCards, makeQuiz, makeSummary, requestsFor, splitIntoParts, type Card, type JobOptions, type Progress, type QuizQuestion } from "./lib/study";
 
 const WORDS: Record<StudyKind, { title: string; make: string; again: string }> = {
   summary: { title: "Summarize it", make: "Summarize", again: "Summarize again" },
@@ -121,15 +122,6 @@ export default function StudyPane({ kind, index, silent, checker, pdfName, conne
     }
   }
 
-  function download() {
-    const url = URL.createObjectURL(new Blob([cardsToAnki(cards, pdfName)], { type: "text/plain" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${pdfName.replace(/\.pdf$/i, "")} flashcards.txt`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
   const waiting = progress && (
     <div className="flex items-center gap-3 text-ui text-quiet" aria-live="polite">
       <Reading />
@@ -219,11 +211,7 @@ export default function StudyPane({ kind, index, silent, checker, pdfName, conne
           title="Flashcards"
           onJump={onJump}
           onNext={onNext}
-          actions={
-            <button type="button" onClick={download} className="btn btn-sm btn-quiet">
-              Export to Anki
-            </button>
-          }
+          actions={<ExportMenu cards={cards} pdfName={pdfName} />}
         />
       )}
       {quiz.length > 0 && <Quiz key={run} questions={quiz} title="Quiz" onJump={onJump} onNext={onNext} growing={progress !== null} />}

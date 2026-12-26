@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { QuoteChecker } from "./citations";
 import { AiError } from "./providers";
-import { cardsToAnki, makeCards, makeQuiz, makeSummary, pagesFor, parseObjects, requestsFor, splitIntoParts, toQuizQuestion, type Ask } from "./study";
+import { cardsAsText, makeCards, makeQuiz, makeSummary, pagesFor, parseObjects, requestsFor, splitIntoParts, toQuizQuestion, type Ask } from "./study";
 import { estimateTokens } from "./text";
 
 const pages = Array.from({ length: 12 }, (_, i) => ({
@@ -119,9 +119,8 @@ describe("quiz and export", () => {
   it("reads items out of a cut-off reply", () => {
     expect(parseObjects(`Here you go: [${card(1)}, ${card(2)}, {"question": "How lo`)).toHaveLength(2);
   });
-  it("escapes tabs and tags for Anki", () => {
+  it("keeps each card on one line for Quizlet", () => {
     const source = checker.check(1, "the bridge span is 100 metres");
-    const out = cardsToAnki([{ question: "a\tb", answer: "<b>x</b>", source }], "file.pdf");
-    expect(out.split("\n")[2]).toBe("a b\t&lt;b>x&lt;/b><br><small>file.pdf, page 1</small>");
+    expect(cardsAsText([{ question: "a\tb", answer: "x\ny", source }, { question: "c", answer: "d", source }])).toBe("a b\tx y\nc\td");
   });
 });

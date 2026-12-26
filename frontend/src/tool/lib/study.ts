@@ -230,12 +230,8 @@ export const makeCards = (count: number, job: JobOptions, onItems: (soFar: Card[
 export const makeQuiz = (count: number, job: JobOptions, onItems: (soFar: QuizQuestion[]) => void) =>
   makeItems("quiz", count, (item) => toQuizQuestion(item, job.checker), job, onItems);
 
-/** A tab-separated file Anki imports as it is. */
-export function cardsToAnki(cards: Card[], pdfName: string): string {
-  const cell = (s: string) => s.replace(/[\t\r\n]+/g, " ").replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  return (
-    "#separator:tab\n#html:true\n" +
-    cards.map((c) => `${cell(c.question)}\t${cell(c.answer)}<br><small>${cell(pdfName)}, page ${c.source.page}</small>`).join("\n") +
-    "\n"
-  );
+/** One card per line, with a tab in the middle. Quizlet's import box takes that. */
+export function cardsAsText(cards: Card[]): string {
+  const cell = (s: string) => s.replace(/\s+/g, " ").trim();
+  return cards.map((c) => `${cell(c.question)}\t${cell(c.answer)}`).join("\n");
 }
