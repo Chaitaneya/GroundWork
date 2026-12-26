@@ -71,7 +71,7 @@ export default function StudyPane({ kind, index, checker, pdfName, connection, c
       ask: (messages, maxTokens, onText) =>
         chat(connection, messages, {
           // Models that think before they write need room for both.
-          maxTokens: connection.provider === "groq" ? Math.min(maxTokens, 2500) : maxTokens + 4000,
+          maxTokens: provider.room ?? maxTokens + 4000,
           signal: abort.signal,
           onText,
         }),

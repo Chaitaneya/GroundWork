@@ -1,13 +1,14 @@
 // The only server code the open tool needs. It does three things:
-//   1. POST /api/ask   a free question, answered with our Groq key
+//   1. POST /api/ask   a free question, answered by Gemma on Cloudflare or by Groq
 //   2. /login, /dashboard, ...   the page shell of the study app
 //   3. anything else   a real 404
 // Pages, scripts and the PDF reader are static files and never reach this code.
 
 import { FREE_LIMITS } from "../src/tool/lib/limits";
-import { askMessages } from "../src/tool/lib/prompt";
+import { askMessages, type ChatMessage } from "../src/tool/lib/prompt";
+import { firstToAnswer, Refusal, type Model } from "./answer";
 import { APP_HEADERS, LIBRARY } from "./headers";
-import { readQuestion, visitorId, type Question } from "./question";
+import { readQuestion, type Question } from "./question";
 import type { FreeQuota } from "./quota";
 
 export { FreeQuota } from "./quota";
@@ -15,12 +16,14 @@ export { FreeQuota } from "./quota";
 export interface Env {
   ASSETS: Fetcher;
   QUOTA: DurableObjectNamespace<FreeQuota>;
+  /** Cloudflare's own AI. It needs no key. */
+  AI?: Ai;
+  /** Optional. With it, Groq steps in when Gemma can't answer. */
   GROQ_API_KEY?: string;
   /** Tests point this at a fake Groq. */
   GROQ_URL?: string;
 }
 
-const MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]; // the second one when the first is busy
 const MAX_BODY = 60_000; // characters
 
 const STUDY_APP = new RegExp(`^/(${LIBRARY.join("|")})(/|$)`);
@@ -28,9 +31,69 @@ const STUDY_APP = new RegExp(`^/(${LIBRARY.join("|")})(/|$)`);
 const fail = (code: string, status: number) =>
   Response.json({ code }, { status, headers: { "Cache-Control": "no-store" } });
 
+/** Who can answer a free question, in the order we ask. */
+function modelsFor(env: Env, messages: ChatMessage[]): Model[] {
+  const { answerTokens, thinkingTokens } = FREE_LIMITS;
+  const list: Model[] = [];
+
+  const { AI, GROQ_API_KEY, GROQ_URL = "https://api.groq.com/openai/v1/chat/completions" } = env;
+  const gemma: Model | null = AI
+    ? {
+        name: "Gemma on Cloudflare",
+        patience: 3_000, // it usually starts within half a second
+        ask: async (signal) => {
+          try {
+            return await AI.run(
+              "@cf/google/gemma-4-26b-a4b-it",
+              { messages, stream: true, temperature: 0.2, max_completion_tokens: answerTokens, chat_template_kwargs: { enable_thinking: false } },
+              { signal },
+            );
+          } catch (err) {
+            // Error 3036: the account's free allowance for today is gone.
+            throw new Refusal(String(err), /\b3036\b|daily free allocation/i.test(String(err)));
+          }
+        },
+      }
+    : null;
+  if (gemma) list.push(gemma);
+
+  if (GROQ_API_KEY) {
+    const groq = (model: string, patience: number, settings: object): Model => ({
+      name: `${model} on Groq`,
+      patience,
+      ask: async (signal) => {
+        const reply = await fetch(GROQ_URL, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${GROQ_API_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ model, messages, stream: true, temperature: 0.2, ...settings }),
+          signal,
+        });
+        if (reply.ok && reply.body) return reply.body;
+        // Groq has limits per minute and per day, and its message names the one you hit.
+        const usedUp = reply.status === 429 && /per day/i.test(await reply.text());
+        throw new Refusal(`status ${reply.status}${usedUp ? ", used up for today" : ""}`, usedUp);
+      },
+    });
+    const thinks = { reasoning_effort: "low", max_completion_tokens: answerTokens + thinkingTokens };
+    list.push(
+      groq("qwen/qwen3.8-27b", 4_000, { reasoning_effort: "none", max_completion_tokens: answerTokens }),
+      groq("openai/gpt-oss-120b", 10_000, thinks),
+      groq("openai/gpt-oss-20b", 10_000, thinks),
+    );
+  }
+
+  // Now and then a request to Gemma gets stuck for half a minute, while a new
+  // one starts at once. So Gemma gets a second try at the end.
+  if (gemma) list.push({ ...gemma });
+  // With nobody left to ask, waiting beats giving up.
+  const last = list.at(-1);
+  if (last) last.patience = 20_000;
+  return list;
+}
+
 async function ask(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") return fail("bad_request", 405);
-  if (!env.GROQ_API_KEY) return fail("not_configured", 503);
+  if (!env.AI && !env.GROQ_API_KEY) return fail("not_configured", 503);
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) return fail("bad_request", 403);
 
@@ -45,37 +108,31 @@ async function ask(request: Request, env: Env): Promise<Response> {
   if (!question) return fail("bad_request", 400);
 
   const day = new Date().toISOString().slice(0, 10);
-  // Cloudflare sets this header itself. A visitor can't fake it.
-  const visitor = await visitorId(request.headers.get("cf-connecting-ip") ?? "local", day, env.GROQ_API_KEY);
   const quota = env.QUOTA.get(env.QUOTA.idFromName("free"));
-  const verdict = await quota.take(day, visitor);
+  // Cloudflare sets this header itself. A visitor can't fake it.
+  const { verdict, visitor } = await quota.take(day, request.headers.get("cf-connecting-ip") ?? "local");
   if (verdict !== "ok") return fail(verdict, 429);
 
-  const messages = askMessages(question);
-  for (const model of MODELS) {
-    let reply: Response;
-    try {
-      reply = await fetch(env.GROQ_URL ?? "https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${env.GROQ_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model, messages, stream: true, temperature: 0.2, reasoning_effort: "low", max_completion_tokens: FREE_LIMITS.answerTokens }),
-        signal: request.signal,
-      });
-    } catch (err) {
-      // The visitor left before Groq answered. Groq may have spent the tokens
-      // all the same, so the question stays counted.
-      if (request.signal.aborted) return fail("gone", 499);
-      console.error("groq unreachable", model, String(err));
-      continue;
-    }
-    if (reply.ok && reply.body) {
-      return new Response(reply.body, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store" } });
-    }
-    console.warn("groq said no", model, reply.status);
-    await reply.body?.cancel();
+  const answer = await firstToAnswer(modelsFor(env, askMessages(question)), request.signal);
+  // The visitor left before the first word. The AI may have spent the tokens
+  // all the same, so the question stays counted.
+  if (answer === "gone") return fail("gone", 499);
+  if (typeof answer === "string") {
+    await quota.giveBack(day, visitor);
+    return answer === "used_up" ? fail("day_limit", 429) : fail("busy", 503);
   }
-  await quota.giveBack(day, visitor);
-  return fail("busy", 503);
+
+  // Send what we already read, then the rest as it comes. Cloudflare moves these
+  // bytes itself, so a long answer costs us no computing time.
+  const { readable, writable } = new IdentityTransformStream();
+  const send = async () => {
+    const writer = writable.getWriter();
+    for (const chunk of answer.seen) await writer.write(chunk);
+    writer.releaseLock();
+    await answer.rest.pipeTo(writable);
+  };
+  send().catch(() => {}); // the visitor closed the page
+  return new Response(readable, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store" } });
 }
 
 export default {

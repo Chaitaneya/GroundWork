@@ -10,9 +10,12 @@
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "none"
   },
+  // Gemma, for the free questions. It has no local version, so "wrangler dev" also
+  // uses the account's free allowance.
+  "ai": { "binding": "AI", "remote": true },
   "durable_objects": { "bindings": [{ "name": "QUOTA", "class_name": "FreeQuota" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FreeQuota"] }],
   "observability": { "enabled": true }
-  // The Groq key is a secret. It never goes in this file:
+  // Optional backup: a Groq key. It's a secret, so it never goes in this file:
   //   npx wrangler secret put GROQ_API_KEY
 }

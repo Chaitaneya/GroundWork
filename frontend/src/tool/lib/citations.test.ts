@@ -41,6 +41,19 @@ describe("parseAnswer", () => {
     expect(parseAnswer("It lasts [[p2|a peri", checker)).toEqual([{ type: "text", text: "It lasts " }]);
     expect(parseAnswer("It lasts [", checker)).toEqual([{ type: "text", text: "It lasts " }]);
   });
+  it("shows the words when the sentence can't do without them", () => {
+    const text = (raw: string) => parseAnswer(raw, checker).map((s) => (s.type === "text" ? s.text : `<p${s.source.page}>`)).join("");
+    expect(text("After delivery, [[p2|the warranty is covered]].")).toBe("After delivery, the warranty is covered<p2>.");
+    expect(text("There is a warranty that [[p2|is covered for a period of two years]].")).toBe("There is a warranty that is covered for a period of two years<p2>.");
+    expect(text("The limits: [[p2|two years from delivery]]")).toBe("The limits: two years from delivery<p2>");
+    // Complete sentences, and two sources for one claim, stay as they are.
+    expect(text("It lasts two years [[p2|a period of two years]], [[p1|the agreement]] and [[p2|from delivery]].")).toBe("It lasts two years <p2>, <p1> and <p2>.");
+    expect(text("The deposit, [[p2|~two years from delivery]]")).toBe("The deposit, <p2>");
+  });
+  it("keeps words that a model put in brackets without a page", () => {
+    expect(parseAnswer("They [[cannot say]] if it lasts [[p2|two years]].", checker)[0]).toEqual({ type: "text", text: "They cannot say if it lasts " });
+    expect(parseAnswer("It lasts two years [[p2]].", checker)).toEqual([{ type: "text", text: "It lasts two years." }]);
+  });
   it("accepts the looser forms models write", () => {
     for (const m of ["[[p. 2|two years]]", "[[page 2 | two years]]", "[[2|“two years”]]", "【p2|two years】"]) {
       expect(sources(`x ${m}`)[0]).toMatchObject({ page: 2, found: true });

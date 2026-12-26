@@ -106,7 +106,7 @@ function nearestLine(pages: Page[], claim: string): { page: number; text: string
 export function backUp(answer: string, checker: Pick<QuoteChecker, "check">, shown: Page[]): { answer: string; ours: boolean } {
   if (parseAnswer(answer, checker).some((s) => s.type === "source")) return { answer, ours: false };
   let last = "";
-  const lines = answer.replace(BARE, "").split("\n").map((line) => {
+  const lines = tidy(answer).split("\n").map((line) => {
     if (/^\s*#/.test(line)) return line;
     const [, bullet, rest] = /^(\s*(?:[-*•]|\d+[.)])\s+)?([\s\S]*)$/.exec(line)!;
     const claims = rest.split(/(?<=[.!?])\s+(?=\S)/).map((claim) => {
@@ -184,12 +184,24 @@ export class QuoteChecker {
  *  nothing to verify, so it isn't a source. */
 const BARE = /\s*\[\[\s*(?:(?:p(?:ages?|\.)?\s*)?\d+\s*[,;&–-]?\s*)+\]\]/gi;
 
+/** Words in brackets with no page, like "it is [[not known]]". Models do this
+ *  to part of a sentence now and then. The words belong to the sentence. */
+const PAGELESS = /\[\[([^|[\]]+)\]\]/g;
+
+const tidy = (answer: string) => answer.replace(BARE, "").replace(PAGELESS, "$1");
+
 const MARKER = /\[\[\s*(?:p(?:age|\.)?\s*)?(\d+)\s*\|([\s\S]*?)\]\]/gi;
+
+/** A sentence that needs the words in the brackets, like "At low light, [[p5|light
+ *  is the limit]]". You'd see "At low light, p. 5", so print the words as well.
+ *  Knows English connecting words, and commas and colons in any language. */
+const LEANS = /(?:[,:，：、]|\b(?:which|that|meaning|because|and|or|but|is|are|was|were|the|a|an|of|as|if|when|while|says?|states?))\s*$/i;
+const leans = (before: string) => LEANS.test(before) && /[\p{L}\p{N}]/u.test(before.replace(LEANS, ""));
 
 /** Split an answer into text and sources. Safe to call on a half-streamed
  *  answer: an unfinished marker at the end stays hidden until it closes. */
 export function parseAnswer(raw: string, checker: Pick<QuoteChecker, "check">): Segment[] {
-  let text = raw.replace(/【/g, "[[").replace(/】/g, "]]").replace(BARE, "");
+  let text = tidy(raw.replace(/【/g, "[[").replace(/】/g, "]]"));
   const open = text.lastIndexOf("[[");
   if (open !== -1 && text.indexOf("]]", open) === -1) text = text.slice(0, open);
   else if (text.endsWith("[")) text = text.slice(0, -1);
@@ -197,7 +209,10 @@ export function parseAnswer(raw: string, checker: Pick<QuoteChecker, "check">): 
   const segments: Segment[] = [];
   let last = 0;
   for (const m of text.matchAll(MARKER)) {
-    if (m.index > last) segments.push({ type: "text", text: text.slice(last, m.index) });
+    const before = text.slice(last, m.index);
+    // "~" is a line our own code added after a finished sentence.
+    const words = m[2].startsWith("~") || !leans(before) ? before : `${before.trimEnd()} ${m[2].trim()}`;
+    if (words) segments.push({ type: "text", text: words });
     segments.push({ type: "source", source: checker.check(Number(m[1]), m[2]) });
     last = m.index + m[0].length;
   }

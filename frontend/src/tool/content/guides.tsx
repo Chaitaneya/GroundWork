@@ -128,7 +128,7 @@ export const privacy: PageInfo = {
     { q: "Do you keep my PDF?", a: "No. Your browser opens the file and we never receive it. [[p2|We never receive it]]" },
     {
       q: "Who sees my questions?",
-      a: "On a free question, our server passes it to Groq and doesn’t store it. [[p3|We don’t store the question, the passages or the answer]] On your own key, only the AI company you picked. [[p3|your browser sends them straight to the company you picked]]",
+      a: "On a free question, our server passes it to an AI on Cloudflare or Groq and doesn’t store it. [[p3|We don’t store the question, the passages or the answer]] On your own key, only the AI company you picked. [[p3|your browser sends them straight to the company you picked]]",
     },
     { q: "What’s the one number?", a: "A count of the free questions your network used today. [[p5|we count how many each network uses in a day]]" },
     { q: "Do you use cookies?", a: "The PDF tool sets none, and it runs no ads or trackers. [[p6|The PDF tool sets no cookies, shows no ads and runs no trackers]]" },
@@ -161,7 +161,10 @@ export const privacy: PageInfo = {
         <Title>Your questions</Title>
         <Text className="mt-6">
           <P>
-            For a free question, your browser sends our server the question and the passages that match. The server passes them to Groq and streams the answer back. <L k="nostore">We don’t store the question, the passages or the answer.</L> <A href="https://console.groq.com/docs/your-data">Groq says</A> it doesn’t keep them by default.
+            For a free question, your browser sends our server the question and the passages that match. The server passes them to Gemma, an AI model that runs on Cloudflare, and streams the answer back. If Gemma is slow or used up for the day, they go to Groq. <L k="nostore">We don’t store the question, the passages or the answer.</L>
+          </P>
+          <P>
+            <A href="https://developers.cloudflare.com/workers-ai/platform/data-usage/">Cloudflare says</A> it doesn’t train AI on this text and doesn’t keep it after answering. <A href="https://console.groq.com/docs/your-data">Groq says</A> it doesn’t keep it by default.
           </P>
           <P>
             With your own key, <L k="straight">your browser sends them straight to the company you picked.</L> That company’s privacy policy applies. A short PDF may go to them whole, so the AI can read all of it.
@@ -180,7 +183,7 @@ export const privacy: PageInfo = {
         <Title>The one number</Title>
         <Text className="mt-6">
           <P>
-            To share the free questions fairly, <L k="count">we count how many each network uses in a day.</L> We scramble the network address with a secret before we store the count, and we delete the counts from past days.
+            To share the free questions fairly, <L k="count">we count how many each network uses in a day.</L> We scramble the network address with a secret that changes every day, and we delete the counts and secrets from past days.
           </P>
           <P>
             Cloudflare hosts the site and handles each visit under its own <A href="https://www.cloudflare.com/privacypolicy/">privacy policy</A>.

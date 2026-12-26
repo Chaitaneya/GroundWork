@@ -3,7 +3,7 @@
 
 import { QuoteChecker, type Source } from "./citations";
 import { pagesBlock, type ChatMessage } from "./prompt";
-import { AiError } from "./providers";
+import { AiError, CUT_NOTE } from "./providers";
 import { splitPage, type Page, type Passage } from "./search";
 import { estimateTokens, reduce } from "./text";
 
@@ -127,10 +127,10 @@ export async function makeSummary({ pages, budget, ask, signal, onProgress }: Jo
   }
   const notes: string[] = [];
   for (const [i, part] of parts.entries()) {
-    notes.push(await run(i + 1, [
+    notes.push((await run(i + 1, [
       { role: "system", content: `You take notes on part ${i + 1} of ${parts.length} of a PDF. Write 2 to 4 "- " bullet points with its main facts. Use only the page text.\n${SUMMARY_RULES}` },
       { role: "user", content: pagesBlock(part) },
-    ], 700));
+    ], 700)).replace(CUT_NOTE, ""));
   }
   let joined = notes.join("\n");
   // Notes on a very long PDF can outgrow the plan too. Trim each part evenly.

@@ -16,6 +16,9 @@ export interface Provider {
   /** Page text to send per request, in tokens. Free plans cap this hard, and
    *  on paid keys a smaller number keeps the visitor's bill small. */
   budget: number;
+  /** The most tokens one answer may use, thinking included. Only set where the
+   *  plan counts tokens per minute, so budget and room have to fit together. */
+  room?: number;
   maxTokensField: "max_tokens" | "max_completion_tokens";
   /** Model names to pick first, best first. */
   prefer: RegExp[];
@@ -30,6 +33,7 @@ const PROVIDER_LIST: Provider[] = [
     prefix: "gsk_",
     free: "Free plan, no card. Reads a few pages per question.",
     budget: 4500,
+    room: 2500,
     maxTokensField: "max_completion_tokens",
     prefer: [/gpt-oss-120b/, /gpt-oss-20b/, /qwen/],
   },
@@ -197,30 +201,45 @@ function rank(provider: Provider, model: string): number {
   return i === -1 ? provider.prefer.length : i;
 }
 
+export const CUT_NOTE = "(The answer got too long and stops here.)";
+
+/** A reply that hit its length limit. Without a note, half a list looks whole. */
+function cutShort(text: string): string {
+  if (!text.trim()) {
+    throw new AiError("other", "The AI spent its whole answer on thinking and wrote nothing. Ask for something smaller, or pick another model.");
+  }
+  return `${text.replace(/\[\[(?:(?!\]\])[\s\S])*$/, "").trimEnd()}\n\n${CUT_NOTE}`;
+}
+
 /** Read a server-sent-events reply, handing over the full text so far. */
 export async function readStream(res: Response, onText: (soFar: string) => void): Promise<string> {
   const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   let text = "";
+  let cut = false;
   for (;;) {
-    const { done, value } = await reader.read();
+    const { done, value } = await reader.read().catch((err: Error) => {
+      if (err.name === "AbortError") throw err; // you pressed Stop
+      throw new AiError("network", "The answer broke off halfway. Try again.");
+    });
     if (value) buffer += value;
     const lines = buffer.split("\n");
     buffer = done ? "" : lines.pop()!;
     for (const line of lines) {
       const data = line.startsWith("data:") ? line.slice(5).trim() : "";
       if (!data || data === "[DONE]") continue;
-      let event: { choices?: { delta?: { content?: string | null } }[]; error?: { message?: string } };
+      let event: { choices?: { delta?: { content?: string | null }; finish_reason?: string | null }[]; error?: { message?: string } };
       try {
         event = JSON.parse(data);
       } catch {
         continue;
       }
       if (event.error) throw new AiError("other", `The AI stopped early. It said: ${(event.error.message ?? "").slice(0, 200)}`);
-      const piece = event.choices?.[0]?.delta?.content;
-      if (piece) onText((text += piece));
+      const choice = event.choices?.[0];
+      if (choice?.finish_reason === "length") cut = true;
+      if (choice?.delta?.content) onText((text += choice.delta.content));
     }
-    if (done) return text;
+    if (done) return cut ? cutShort(text) : text;
   }
 }
 
@@ -246,7 +265,8 @@ export async function chat(conn: Connection, messages: ChatMessage[], { maxToken
         // Low, because the job is copying exact words. OpenAI and xAI refuse
         // the setting on some models, so they keep their own default.
         ...(conn.provider === "openai" || conn.provider === "xai" ? {} : { temperature: 0.2 }),
-        ...(conn.provider === "groq" && conn.model.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
+        // Thinking eats into the answer's room, so keep it short where we can.
+        ...(conn.provider !== "groq" ? {} : conn.model.includes("gpt-oss") ? { reasoning_effort: "low" } : conn.model.includes("qwen") ? { reasoning_effort: "none" } : {}),
       }),
     });
   } catch (err) {

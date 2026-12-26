@@ -1,5 +1,5 @@
-// The free questions. The Groq key for these sits in our Cloudflare Worker,
-// so the browser sends the question and the matching passages there.
+// The free questions. Our Cloudflare Worker asks the AI for these, so the
+// browser sends the question and the matching passages there.
 
 import type { Passage } from "./search";
 import { readStream } from "./providers";

@@ -9,6 +9,7 @@ import { FREE_BUDGET, FREE_LIMITS } from "./lib/limits";
 import { askMessages } from "./lib/prompt";
 import { chat, providerById, type Connection } from "./lib/providers";
 import type { PdfIndex } from "./lib/search";
+import { estimateTokens } from "./lib/text";
 import { useNewestOnTop } from "./newest";
 
 interface Turn {
@@ -101,15 +102,17 @@ export default function AskPane({ active, foot, index, checker, connection, free
       let answer: string;
       if (connection) {
         const question = withPassage(typed, passage, 6000);
-        const { budget } = providerById(connection.provider);
-        const { passages, whole } = index.contextFor(question, budget, previous);
-        sent = passages;
+        const { budget, room } = providerById(connection.provider);
         const history = earlier.slice(-2).flatMap((t) => [
           { role: "user" as const, content: t.question },
           { role: "assistant" as const, content: withoutSources(t.answer) },
         ]);
+        // On a small plan, a long question and what we said before take space from the pages.
+        const spoken = estimateTokens([question, ...history.map((m) => m.content)].join("\n"));
+        const { passages, whole } = index.contextFor(question, budget - spoken, previous);
+        sent = passages;
         const messages = askMessages({ question, passages, whole, pageCount, history });
-        answer = await chat(connection, messages, { maxTokens: connection.provider === "groq" ? 1200 : 4000, signal: abort.signal, onText });
+        answer = await chat(connection, messages, { maxTokens: room ?? 4000, signal: abort.signal, onText });
       } else {
         const question = withPassage(typed, passage, FREE_LIMITS.questionChars);
         const { passages, whole } = index.contextFor(question, FREE_BUDGET, previous);
@@ -250,7 +253,7 @@ export default function AskPane({ active, foot, index, checker, connection, free
               {connection
                 ? "AI can misread a page, so read the marked line."
                 : freeLeft > 0
-                  ? `${freeLeft} free ${freeLeft === 1 ? "question" : "questions"} left today. The text that matches goes to Groq through our server.`
+                  ? `${freeLeft} free ${freeLeft === 1 ? "question" : "questions"} left today. The text that matches goes through our server to an AI on Cloudflare or Groq.`
                   : "Today’s free questions are used. Add a key to keep going."}
             </p>
           </form>,

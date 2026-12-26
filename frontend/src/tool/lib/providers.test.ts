@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { chat, detectProvider, listModels, type Connection } from "./providers";
+import { chat, CUT_NOTE, detectProvider, listModels, providerById, type Connection } from "./providers";
 
 const conn: Connection = { provider: "groq", key: "gsk_test", model: "openai/gpt-oss-120b" };
 const stream = (chunks: string[]) =>
@@ -21,6 +21,43 @@ describe("chat", () => {
     const seen: string[] = [];
     expect(await chat(conn, [], { maxTokens: 10, onText: (t) => seen.push(t) })).toBe("Two years");
     expect(seen).toEqual(["Two ", "Two years"]);
+  });
+  it("says when an answer was cut short, and drops the half-written source", async () => {
+    const event = (content: string, finish_reason: string | null = null) => `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason }] })}\n\n`;
+    mock(stream([event("- Rent is 24,500 [[p2|The rent is 24,500]]\n- The deposit "), event("is [[p2|paid a dep"), event("", "length")]));
+    expect(await chat(conn, [], { maxTokens: 10 })).toBe(`- Rent is 24,500 [[p2|The rent is 24,500]]\n- The deposit is\n\n${CUT_NOTE}`);
+    mock(stream([event("Done."), event("", "stop")]));
+    expect(await chat(conn, [], { maxTokens: 10 })).toBe("Done.");
+  });
+  it("explains an answer that broke off, and leaves Stop alone", async () => {
+    const breaks = (err: Error) => {
+      const pieces = ['data: {"choices":[{"delta":{"content":"Half"}}]}\n\n'];
+      return new Response(new ReadableStream({ pull(c) { const p = pieces.pop(); if (p) c.enqueue(new TextEncoder().encode(p)); else c.error(err); } }));
+    };
+    const seen: string[] = [];
+    mock(breaks(new TypeError("network error")));
+    await expect(chat(conn, [], { maxTokens: 10, onText: (t) => seen.push(t) })).rejects.toThrow("The answer broke off halfway. Try again.");
+    expect(seen).toEqual(["Half"]);
+    mock(breaks(new DOMException("Cancelled", "AbortError")));
+    await expect(chat(conn, [], { maxTokens: 10 })).rejects.toMatchObject({ name: "AbortError" });
+  });
+  it("explains a blank answer from a model that only thought", async () => {
+    mock(stream(['data: {"choices":[{"delta":{"reasoning":"The user wants"}}]}\n\n', 'data: {"choices":[{"delta":{},"finish_reason":"length"}]}\n\n']));
+    await expect(chat(conn, [], { maxTokens: 10 })).rejects.toThrow(/spent its whole answer on thinking/);
+  });
+  it("keeps thinking short on Groq, and off where it can be off", async () => {
+    const sent = async (model: string) => {
+      const fn = mock(stream(['data: {"choices":[{"delta":{"content":"ok"}}]}\n\n']));
+      await chat({ ...conn, model }, [], { maxTokens: 2500 });
+      return JSON.parse(fn.mock.calls[0][1].body as string) as Record<string, unknown>;
+    };
+    expect(await sent("openai/gpt-oss-120b")).toMatchObject({ reasoning_effort: "low", max_completion_tokens: 2500 });
+    expect(await sent("qwen/qwen3.8-27b")).toMatchObject({ reasoning_effort: "none" });
+  });
+  it("fits pages, answer and rules into Groq's 8,000 tokens a minute", () => {
+    const { budget, room } = providerById("groq");
+    // Our count of page tokens can be a tenth too low. The rules take about 350.
+    expect(budget * 1.1 + room! + 350).toBeLessThan(8000);
   });
   it("sends the key only to the chosen company", async () => {
     const fn = mock(stream(['data: {"choices":[{"delta":{"content":"ok"}}]}\n\n']));

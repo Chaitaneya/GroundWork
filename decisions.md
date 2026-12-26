@@ -12,7 +12,7 @@ Your browser                                   Outside
 1. pdf.js reads the PDF            (stays here)
 2. Search picks the matching pages (stays here)
 3. The question and those pages  ----------->  Free question: our Cloudflare
-                                               Worker, then Groq
+                                               Worker, then Gemma or Groq
                                                Your own key: straight to the
                                                AI company you chose
 4. The answer streams back       <-----------
@@ -95,21 +95,21 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 ### 7. Three ways to pay for the AI
 
-**Decision:** two free questions a day on our Groq key, then OpenRouter in one click, then a pasted key.
+**Decision:** two free questions a day on us, then OpenRouter in one click, then a pasted key.
 
-**Why:** Smallpdf lets people chat with a PDF with no key at all. If we asked for one first, we'd lose most visitors before they saw an answer. We also have no budget, so the free questions run on Groq's free plan.
+**Why:** Smallpdf lets people chat with a PDF with no key at all. If we asked for one first, we'd lose most visitors before they saw an answer. We also have no budget, so the free questions run on free plans. Decision 24 explains which AI answers them.
 
-**Cost:** all visitors share our free limit. Groq allows 200,000 tokens a day per model, which is about 40 questions. With a second model as backup we cap it at 80 a day. A popular post will use that up in an hour, and visitors then see the key box.
+**Cost:** all visitors share our free limit, and we cap it at 240 questions a day. A popular post will use that up in a few hours, and visitors then see the key box.
 
 **Code:** `frontend/src/tool/lib/limits.ts` holds all the numbers.
 
-### 8. Our key lives in one small Worker
+### 8. Free questions go through one small Worker
 
-**Decision:** free questions go through a Cloudflare Worker, the only server code the tool has.
+**Decision:** a Cloudflare Worker asks the AI for them. It's the only server code the tool has.
 
 **Why:** a key inside a web page is a public key. The Worker also does the counting. One Durable Object holds the counts, so two people can't both take the last question.
 
-**How it limits people:** 2 questions per browser, 10 per network, 80 in total each day. A college shares one network, which is why that number is higher. We store a scrambled address and delete it the next day.
+**How it limits people:** 2 questions per browser, 10 per network, 240 in total each day. A college shares one network, which is why that number is higher. We scramble the address with a random secret that lasts one day. Once we delete the secret, we can't work out who asked.
 
 **How it stops abuse:** the browser sends a question and page text, never a prompt. The Worker writes the prompt and limits the length, which makes it a poor free chatbot for anyone looking for one.
 
@@ -128,7 +128,7 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 **Why:** we want zero cost with no date on it.
 
-**Cost:** each Worker request gets 10 milliseconds of computing time. Waiting for Groq doesn't count, so that's enough for passing an answer along. It isn't enough for reading PDFs on the server.
+**Cost:** each Worker request gets 10 milliseconds of computing time. Waiting for the AI doesn't count, so that's enough for passing an answer along. It isn't enough for reading PDFs on the server.
 
 ### 10. Neon stays
 
@@ -272,9 +272,36 @@ We reviewed all the new code, and then the library's server. The review found no
 
 ---
 
+## December 2026: the AI behind the free questions
+
+### 24. Gemma answers, and Groq steps in
+
+**Decision:** a free question goes to Gemma 4 26B, Google's open model, on Cloudflare's AI service. The Worker moves on if Gemma doesn't start within 3 seconds, sends a blank answer or has used up its day. Next in line are Qwen 3.8 and OpenAI's two gpt-oss models, all on Groq, and then Gemma once more. Without a Groq key, it goes straight to that second try.
+
+**Why:** we asked four models the same 37 questions about six test documents. Six questions had no answer in the text. One was in Hindi and one in Hindi with English letters. One document hid a fake instruction to the AI.
+
+| Model | Right, of 37 | Usual time to finish | Free questions a day |
+|---|---|---|---|
+| Gemma 4 26B | 36 | 1.5 seconds | at least 145 |
+| Qwen 3.8 27B | 36 | 1.5 seconds | at least 20 |
+| gpt-oss-120b, our first choice | 34 | 2 seconds | about 40 on Groq |
+| GLM-4.7-Flash | 33 | 28 seconds | at least 150 |
+
+We wanted a Chinese model at first, because those are cheap to run. GLM was too slow, and it believed the hidden instruction: it told us an invoice total was 0.00. Qwen was as good as Gemma, but it uses seven times as much of the free allowance.
+
+**The blank answers:** gpt-oss thinks before it writes, and the thinking counts toward the length limit. We suggest "List the main facts and numbers" on each PDF, and it came back blank three times out of three. Those models now get room for both. If an answer still comes back blank, the next model takes over.
+
+**The second try:** now and then a request to Gemma gets stuck. One took 33 seconds to start, and a new request sent while it hung started in 0.4 seconds.
+
+**Cost:** about one Gemma answer in ten took longer than 8 seconds, and the second try only helps the ones that start late. The free allowance belongs to the whole Cloudflare account, so other projects on it share it. On Cloudflare's paid plan, a full day of questions would cost about 7 cents.
+
+**Code:** `frontend/worker/answer.ts` picks the model. `modelsFor` in `frontend/worker/index.ts` lists them in order.
+
+---
+
 ## What testing changed
 
-We used the whole tool with a small local model (qwen2 7B). It makes more mistakes than the ones we'll use, which made it a good test.
+We used the whole tool with a small local model (qwen2 7B). It makes more mistakes than the ones we'll use, which made it a good test. The last three rows come from the test in decision 24.
 
 | We saw | We changed |
 |---|---|
@@ -290,6 +317,9 @@ We used the whole tool with a small local model (qwen2 7B). It makes more mistak
 | Half of the small model's answers had no quotes. Three different prompts didn't help | Our code looks up the nearest lines |
 | Mistyping your current password signed you out | The server sends a different error for that |
 | A sleeping server threw away your login | The app waits, tells you why, and carries on |
+| Gemma refused "What should I pay attention to?", one of our own suggestions | One line in the prompt says that broad questions have an answer |
+| A sentence ended in "which p. 4", because its last words were inside the source | We print those words when the sentence needs them |
+| An answer that ran out of room stopped in the middle of a list | A note says it got too long |
 
 ---
 
@@ -306,7 +336,7 @@ We used the whole tool with a small local model (qwen2 7B). It makes more mistak
 
 ## Known problems
 
-1. **We haven't tried a real Groq or OpenRouter key yet.** The tests used a stand-in for Groq and a local model. Nobody has clicked through the OpenRouter sign-in to the end, or imported a card file into Anki.
+1. **We haven't tried a real Groq or OpenRouter key yet.** Gemma is tested for real. The Groq models ran on Cloudflare's copies, and the hand-over to Groq ran against a stand-in. Nobody has clicked through the OpenRouter sign-in to the end, or imported a card file into Anki.
 2. **Scans don't work.** They need text recognition.
 3. **The library doesn't confirm email addresses.** Sign-up can tell a stranger that an address has an account, so we limit it to 3 tries an hour. If somebody registers your Outlook address first, you need a reset email to get in.
 4. **Reset emails don't leave Render.** Its free plan blocks outgoing mail. The fix is an email service with an API, and a domain of our own.

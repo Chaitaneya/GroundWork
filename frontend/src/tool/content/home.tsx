@@ -110,7 +110,7 @@ export const home: PageInfo = {
             <L k="device">Your browser opens the PDF and searches it. We never receive the file.</L>
           </P>
           <P>
-            On a free question, the AI gets the passages that match. <L k="server">They pass through our server to Groq, and we don’t store them.</L>
+            On a free question, the AI gets the passages that match. <L k="server">They pass through our server to an AI on Cloudflare or Groq, and we don’t store them.</L>
           </P>
           <P>
             On your own key, <L k="direct">your browser talks to the AI company and skips our server.</L> A short PDF may go to them whole, so the AI can read all of it. The <A href="/privacy">privacy page</A> lists what we keep.

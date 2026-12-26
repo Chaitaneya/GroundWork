@@ -3,6 +3,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { FREE_LIMITS } from "../src/tool/lib/limits";
+import { visitorId } from "./question";
 
 export type Verdict = "ok" | "visitor_limit" | "day_limit";
 
@@ -10,6 +11,15 @@ export class FreeQuota extends DurableObject {
   constructor(ctx: DurableObjectState, env: unknown) {
     super(ctx, env as never);
     ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS used (day TEXT, who TEXT, n INTEGER, PRIMARY KEY (day, who))");
+    ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS secret (day TEXT PRIMARY KEY, value TEXT)");
+  }
+
+  /** A random secret for the day. Without it, nobody can tell which network a
+   *  stored code stands for. It's deleted with the day's counts. */
+  private secret(day: string): string {
+    const { sql } = this.ctx.storage;
+    sql.exec("INSERT OR IGNORE INTO secret VALUES (?, ?)", day, crypto.randomUUID() + crypto.randomUUID());
+    return sql.exec<{ value: string }>("SELECT value FROM secret WHERE day = ?", day).one().value;
   }
 
   private count(day: string, who: string): number {
@@ -23,13 +33,17 @@ export class FreeQuota extends DurableObject {
     );
   }
 
-  take(day: string, visitor: string): Verdict {
-    if (this.count(day, "all") >= FREE_LIMITS.perDay) return "day_limit";
-    if (this.count(day, visitor) >= FREE_LIMITS.perNetwork) return "visitor_limit";
-    this.ctx.storage.sql.exec("DELETE FROM used WHERE day <> ?", day); // yesterday's visitors are none of our business
+  async take(day: string, address: string): Promise<{ verdict: Verdict; visitor: string }> {
+    const visitor = await visitorId(address, day, this.secret(day));
+    // No waiting from here on, so nobody gets in between the check and the count.
+    if (this.count(day, "all") >= FREE_LIMITS.perDay) return { verdict: "day_limit", visitor };
+    if (this.count(day, visitor) >= FREE_LIMITS.perNetwork) return { verdict: "visitor_limit", visitor };
+    // Yesterday's visitors are none of our business.
+    this.ctx.storage.sql.exec("DELETE FROM used WHERE day <> ?", day);
+    this.ctx.storage.sql.exec("DELETE FROM secret WHERE day <> ?", day);
     this.add(day, "all", 1);
     this.add(day, visitor, 1);
-    return "ok";
+    return { verdict: "ok", visitor };
   }
 
   /** The AI failed, so the question shouldn't count. */
