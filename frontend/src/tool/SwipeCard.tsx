@@ -18,6 +18,7 @@ interface Props {
 }
 
 const THROW = 110; // how far a card has to be heading to count as thrown
+const SLOP = 5; // how far a finger moves before we say which way it's going
 const SPEED = 1500; // px a second when a button throws it
 
 /** Tap to flip. Drag it and it follows; let go and it flies on or comes back. */
@@ -40,6 +41,28 @@ export default function SwipeCard({ ref, front, back, flipped, live, onFlip, onG
     return () => spring.current?.stop();
   }, []);
 
+  // A thumb moves in an arc. An iPhone scrolls with the drift, by a single pixel, and
+  // then takes the finger away from us. So a finger that heads sideways is ours alone.
+  useEffect(() => {
+    const el = box.current!;
+    let [x, y, sideways] = [0, 0, null as boolean | null];
+    const start = (e: TouchEvent) => {
+      [x, y, sideways] = [e.touches[0].clientX, e.touches[0].clientY, null];
+    };
+    const move = (e: TouchEvent) => {
+      const across = Math.abs(e.touches[0].clientX - x);
+      const down = Math.abs(e.touches[0].clientY - y);
+      if (sideways === null && Math.max(across, down) >= SLOP) sideways = across >= down;
+      if (sideways && e.touches.length === 1 && e.cancelable) e.preventDefault();
+    };
+    el.addEventListener("touchstart", start, { passive: true });
+    el.addEventListener("touchmove", move, { passive: false });
+    return () => {
+      el.removeEventListener("touchstart", start);
+      el.removeEventListener("touchmove", move);
+    };
+  }, []);
+
   function leave(right: boolean, velocity = right ? SPEED : -SPEED) {
     if (leaving.current) return;
     leaving.current = true;
@@ -49,6 +72,8 @@ export default function SwipeCard({ ref, front, back, flipped, live, onFlip, onG
     window.setTimeout(() => {
       gone.current(right);
       spring.current?.set(0);
+      // A card you missed comes back, and starts at its first line again.
+      box.current?.querySelectorAll(".flashcard-face").forEach((face) => (face.scrollTop = 0));
       leaving.current = false;
     }, 210);
   }

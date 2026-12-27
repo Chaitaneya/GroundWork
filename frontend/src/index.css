@@ -616,7 +616,7 @@
     view-transition-name: panel;
   }
   .panel-scroll {
-    @apply min-h-0 flex-1 overflow-y-auto overscroll-contain;
+    @apply min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain;
     /* What we scroll to stays clear of the part that is off the screen. */
     scroll-padding-bottom: calc(var(--hidden, 0px) + 1.25rem);
   }
@@ -1053,10 +1053,10 @@
     @apply relative cursor-grab select-none;
   }
   /* Up and down scrolls, sideways is ours. It has to be on every part: a side of the
-     card can scroll, and an iPhone only asks what the finger is on. */
+     card can scroll, and a phone only asks what the finger is on. */
   .flashcard,
   .flashcard * {
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
   }
   .flashcard:active {
     cursor: grabbing;
@@ -1070,7 +1070,7 @@
     transform: rotateY(180deg);
   }
   .flashcard-face {
-    @apply absolute inset-0 flex flex-col justify-center overflow-y-auto rounded-box px-6 py-5;
+    @apply absolute inset-0 flex flex-col overflow-x-hidden overflow-y-auto rounded-box px-6 py-5;
     background: light-dark(#fff, #1d212b);
     box-shadow:
       0 0 0 1px light-dark(color-mix(in srgb, var(--color-shade) 12%, transparent), rgb(255 255 255 / 0.11)),
@@ -1080,6 +1080,13 @@
   }
   .flashcard-face.back {
     transform: rotateY(180deg);
+  }
+  /* In the middle, but a long text starts at the top, where you can reach it. */
+  .flashcard-face > :first-child {
+    margin-top: auto;
+  }
+  .flashcard-face > :last-child {
+    margin-bottom: auto;
   }
   .flashcard-hint {
     @apply pointer-events-none absolute top-4 z-10 rounded-md px-2.5 py-1 text-note font-semibold;

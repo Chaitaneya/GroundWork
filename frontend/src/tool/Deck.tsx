@@ -67,7 +67,7 @@ export default function Deck({ cards, title, onJump, actions, expected, onNext }
       <h2 className="text-heading font-semibold">{title}</h2>
       <div className="flex items-center gap-1">
         {past.length > 0 && (
-          <button type="button" onClick={undo} className="btn-icon" aria-label="Undo" title="Undo">
+          <button type="button" onClick={undo} className="btn-icon -my-0.5" aria-label="Undo" title="Undo">
             <UndoIcon className="h-5 w-5" />
           </button>
         )}
