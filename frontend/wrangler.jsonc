@@ -3,14 +3,17 @@
   "name": "groundwork",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
-  // The free address stays on next to your own domain. The build hides it from search engines.
-  "workers_dev": true,
+  // Without a domain of your own, Cloudflare gives the site a free workers.dev address.
+  // Once SITE_URL has your own, "npm run deploy" switches the free one off.
+  "preview_urls": false,
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    // /pdf-to-quiz serves pdf-to-quiz.html. Anything without a file goes to the Worker.
+    // /pdf-to-quiz serves pdf-to-quiz.html. Anything without a file goes to the Worker,
+    // except in two folders: a script or a font that isn't there is a plain 404.
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "none"
+    "not_found_handling": "none",
+    "run_worker_first": ["/api/*", "!/assets/*", "!/pdfjs/*"]
   },
   // Gemma, for the free questions. It has no local version, so "wrangler dev" also
   // uses the account's free allowance.

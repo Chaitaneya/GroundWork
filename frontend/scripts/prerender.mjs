@@ -5,7 +5,7 @@
 //
 // Without SITE_URL the site works, but has no sitemap and no canonical links.
 
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CONNECT_POLICY, pages, TOOL_HEADERS, UNTOUCHED } from "../node_modules/.tmp/render/render.js";
 import { env, indexNowKey, site } from "./site.mjs";
@@ -117,7 +117,14 @@ if (site) {
   console.warn("SITE_URL is not set: no canonical links and no sitemap. Set it for the live build.");
 }
 
-// Cloudflare also serves the site on its own workers.dev address. Search engines
+// www only sends people to the plain address. See wrangler.www.jsonc.
+if (site) {
+  const www = join(import.meta.dirname, "../dist-www");
+  mkdirSync(www, { recursive: true });
+  writeFileSync(join(www, "_redirects"), `/* ${site}/:splat 301\n`);
+}
+
+// A copy on Cloudflare's free workers.dev address stays out of search engines. They
 // should only know the real one.
 const hidden = site.endsWith(".workers.dev") ? "" : "\nhttps://:version.:subdomain.workers.dev/*\n  X-Robots-Tag: noindex\n";
 const rules = Object.entries(TOOL_HEADERS).map(([k, v]) => `  ${k}: ${v}`).join("\n");

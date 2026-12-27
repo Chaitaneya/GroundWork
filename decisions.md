@@ -128,9 +128,11 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 **Why:** we want zero cost with no date on it.
 
-**Where it runs:** since 27 December 2026 the site lives at [groundworkpdf.app](https://groundworkpdf.app). It started on a free Cloudflare address, which still works, and we tell search engines to skip that one. `npm run deploy` in `frontend/` builds the site and puts it live. The settings for our own copy stay out of Git, or other people's copies would call our server.
+**Where it runs:** since 27 December 2026 the site lives at [groundworkpdf.app](https://groundworkpdf.app). It started on a free Cloudflare address. We switched that one off, because the rules we set for our domain don't cover it. A copy without a domain keeps its free address. `npm run deploy` in `frontend/` builds the site and puts it live. The settings for our own copy stay out of Git, or other people's copies would call our server.
 
 **No log of visits:** Cloudflare can keep a line for each visit, with the visitor's network address. We turned that off. Errors still get logged. Decision 35 says what we count instead.
+
+**What counts toward the 100,000 requests:** the free questions, the daily totals, the library's pages, and addresses that don't exist. Pages, scripts, scripts that aren't there and the `www` redirect are plain files, and those cost nothing.
 
 **Set in Cloudflare, not in the code:** two things you won't find in this repo. A rule under Security stops a network address for ten seconds when it sends a flood, because a flood could use up the day's 100,000 requests. A `_dmarc` record tells mail servers to treat email faked in our name as spam.
 

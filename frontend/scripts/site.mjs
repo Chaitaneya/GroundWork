@@ -1,5 +1,5 @@
 // The site's own address, for the build and for telling search engines.
-// Set SITE_URL in .env.production.local once your domain works.
+// Set SITE_URL in .env.production.local once your domain is on Cloudflare.
 
 import { createHash } from "node:crypto";
 import { join } from "node:path";

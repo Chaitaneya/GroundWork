@@ -53,8 +53,7 @@ npm run deploy
 
 | If you want | Do this |
 |---|---|
-| Your own domain | Add the domain to Cloudflare, then `npm run build && npx wrangler deploy --domain example.com` |
-| Search engines to find it | Put `SITE_URL=https://example.com` in `frontend/.env.production.local` and deploy again |
+| Your own domain, and search engines to find it | Add the domain to Cloudflare, put `SITE_URL=https://example.com` in `frontend/.env.production.local` and run `npm run deploy` again. The free address goes off |
 | A second AI for busy hours | `npx wrangler secret put GROQ_API_KEY`, with a free key from Groq |
 | Other limits for visitors | Change `frontend/src/tool/lib/limits.ts` |
 
