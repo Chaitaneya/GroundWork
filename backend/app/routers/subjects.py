@@ -66,8 +66,11 @@ def get_subject(subject_id: int, user: CurrentUser, db: DbSession):
 @router.patch("/{subject_id}", response_model=SubjectOut)
 def update_subject(subject_id: int, body: SubjectUpdate, user: CurrentUser, db: DbSession):
     subject = get_owned_subject(db, user.id, subject_id)
-    # exclude_unset: only fields the client actually sent — that's PATCH.
-    for field, value in body.model_dump(exclude_unset=True).items():
+    clash = select(Subject.id).where(Subject.user_id == user.id, Subject.name == body.name, Subject.id != subject.id)
+    if body.name and db.scalar(clash):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already have a subject with this name")
+    # exclude_none: only the fields the client sent. That's PATCH.
+    for field, value in body.model_dump(exclude_none=True).items():
         setattr(subject, field, value)
     db.commit()
     return subject

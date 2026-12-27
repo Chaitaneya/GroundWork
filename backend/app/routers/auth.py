@@ -2,15 +2,18 @@ import hashlib
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
+from limits import parse
 from sqlalchemy import delete, func, select
 
 from ..config import settings
 from ..deps import CurrentUser, DbSession
 from ..email import send_email
+from ..guard import clean_text
 from ..models import PasswordResetToken, User
 from ..ratelimit import client_ip, limiter
 from ..schemas import (
@@ -30,6 +33,16 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
 
 RESET_TOKEN_TTL_MINUTES = 30
+
+
+MAX_PASSWORD = 128  # as in the sign-up form
+# So nobody can fill someone else's inbox from many networks.
+ONE_MAILBOX = parse("5/hour")
+
+
+@lru_cache
+def _nobodys_password() -> str:
+    return hash_password(secrets.token_hex())
 
 
 def find_user(db: DbSession, email: str) -> User | None:
@@ -72,12 +85,13 @@ def register(request: Request, body: RegisterRequest, db: DbSession):
 @limiter.limit("10/minute", key_func=client_ip)
 def login(request: Request, form: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession):
     # OAuth2 password form calls the field "username"; ours is the email.
-    user = find_user(db, form.username)
+    user = find_user(db, clean_text(form.username))
     # Same error whether the email is unknown or the password is wrong —
-    # never reveal which emails have accounts.
-    if user is None or user.password_hash is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
-    if not verify_password(form.password, user.password_hash):
+    # never reveal which emails have accounts. The time it takes would tell too:
+    # checking a password is slow on purpose. So we check one either way.
+    known = user.password_hash if user else None
+    right = verify_password(form.password[:MAX_PASSWORD], known or _nobodys_password())
+    if user is None or known is None or not right:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
     return Token(access_token=create_access_token(user.id, user.password_hash))
 
@@ -215,7 +229,7 @@ def forgot_password(
     # signs in, is never revealed. The mail goes out after the reply, or the
     # wait would give it away.
     user = find_user(db, body.email)
-    if user is None:
+    if user is None or not limiter.limiter.hit(ONE_MAILBOX, "reset", user.email):
         return
     if user.password_hash is None:
         background_tasks.add_task(

@@ -71,7 +71,10 @@ def get_topic(topic_id: int, user: CurrentUser, db: DbSession):
 @router.patch("/topics/{topic_id}", response_model=TopicOut)
 def update_topic(topic_id: int, body: TopicUpdate, user: CurrentUser, db: DbSession):
     topic = get_owned_topic(db, user.id, topic_id)
-    for field, value in body.model_dump(exclude_unset=True).items():
+    clash = select(Topic.id).where(Topic.subject_id == topic.subject_id, Topic.name == body.name, Topic.id != topic.id)
+    if body.name and db.scalar(clash):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This subject already has that topic")
+    for field, value in body.model_dump(exclude_none=True).items():
         setattr(topic, field, value)
     db.commit()
     return topic

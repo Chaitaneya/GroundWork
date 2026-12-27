@@ -5,25 +5,21 @@ unit-testable without infrastructure. The YouTube helpers are the only
 functions that touch the network (to fetch a transcript and a title).
 """
 
-import io
 import json
 import re
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 
-from pypdf import PdfReader
-
 from .config import settings
+from .guard import clean_text
+from .pdfreader import Unreadable, read_apart
 
 # All in "tokens", estimated as chars/4. These are starting values — tune
 # them later by looking at real chunks.
 TARGET_TOKENS = 650
 OVERLAP_TOKENS = 100
 MIN_CHUNK_TOKENS = 20
-
-# A long textbook has about 1,500 pages.
-MAX_PAGES = 2000
 
 # A line must appear on at least this fraction of pages to count as a
 # repeating header/footer.
@@ -145,35 +141,30 @@ def ingest_youtube(url: str) -> tuple[str, list["PreparedChunk"]]:
     return vid, chunks
 
 
+def read_text(data: bytes) -> str:
+    """The words in a .txt or .md file. Windows has saved those in three ways."""
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return data.decode("utf-16", errors="replace")
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("cp1252", errors="replace")
+
+
 def extract_pdf_pages(data: bytes) -> list[tuple[int, str]]:
     """Return [(page_number, raw_text), ...] for a PDF file."""
     try:
-        reader = PdfReader(io.BytesIO(data))
-    except Exception as exc:
-        raise ExtractionError("This file didn’t open as a PDF. It may be damaged, or have a password.") from exc
-
-    try:
-        count = len(reader.pages)
-    except Exception as exc:  # pypdf only notices a password here
-        raise ExtractionError("This file didn’t open as a PDF. It may be damaged, or have a password.") from exc
-    if count > MAX_PAGES:
-        raise ExtractionError(
-            f"This PDF has {count:,} pages, and the library takes up to {MAX_PAGES:,}. "
-            "Split it and upload the chapters you need."
-        )
-
-    pages = [(i + 1, page.extract_text() or "") for i, page in enumerate(reader.pages)]
-    if not pages:
-        raise ExtractionError("This PDF has no pages.")
+        texts = [clean_text(text) for text in read_apart(data)]
+    except Unreadable as exc:
+        raise ExtractionError(str(exc)) from exc
 
     # Scanned PDFs are page images — no text layer to extract.
-    total_chars = sum(len(text) for _, text in pages)
-    if total_chars < 20 * len(pages):
+    if sum(map(len, texts)) < 20 * len(texts):
         raise ExtractionError(
             "This PDF is a scan, so it has pictures of pages and no text to read. "
             "Scans aren’t supported yet."
         )
-    return pages
+    return list(enumerate(texts, start=1))
 
 
 def clean_pages(pages: list[tuple[int, str]]) -> list[tuple[int, str]]:
@@ -281,8 +272,7 @@ def ingest_file(filename: str, data: bytes) -> tuple[int, list[PreparedChunk]]:
     if lower.endswith(".pdf"):
         pages = extract_pdf_pages(data)
     elif lower.endswith((".txt", ".md")):
-        text = data.decode("utf-8", errors="replace")
-        pages = [(1, text)]  # plain text has no pages; call it all page 1
+        pages = [(1, clean_text(read_text(data)))]  # plain text has no pages; call it all page 1
     else:
         raise ExtractionError("Upload a PDF, TXT or MD file.")
 

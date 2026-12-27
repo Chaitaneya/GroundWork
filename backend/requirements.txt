@@ -12,10 +12,10 @@ alembic==1.18.5
 psycopg[binary]==3.3.4
 pydantic-settings==2.14.2
 pwdlib[argon2]==0.3.0
-pyjwt==2.13.0
+pyjwt==2.15.1
 email-validator==2.3.0
 python-multipart==0.0.32
-pypdf==6.14.2
+pypdf==7.4.2
 google-genai==2.11.0
 pgvector==0.5.0
 youtube-transcript-api==1.2.4

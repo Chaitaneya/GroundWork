@@ -63,7 +63,7 @@ def update_flashcard(
     flashcard_id: int, body: FlashcardUpdate, user: CurrentUser, db: DbSession
 ):
     card = get_owned_flashcard(db, user.id, flashcard_id)
-    for field, value in body.model_dump(exclude_unset=True).items():
+    for field, value in body.model_dump(exclude_none=True).items():
         setattr(card, field, value)
     db.commit()
     return card

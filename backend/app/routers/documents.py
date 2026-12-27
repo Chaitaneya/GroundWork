@@ -1,14 +1,18 @@
 import logging
+from concurrent.futures import ThreadPoolExecutor
+from os.path import splitext
 from urllib.parse import quote
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response, UploadFile, status
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from .. import ai
 from ..config import settings
 from ..db import SessionLocal, get_engine
 from ..deps import CurrentUser, DbSession
-from ..ingestion import ExtractionError, ingest_file, ingest_youtube, youtube_id, youtube_title
+from ..guard import MAX_UPLOAD_BYTES, clean_text
+from ..ingestion import ExtractionError, ingest_file, ingest_youtube, read_text, youtube_id, youtube_title
 from ..models import Document, DocumentChunk, Subject, Topic
 from ..ratelimit import limiter
 from ..schemas import (
@@ -19,13 +23,17 @@ from ..schemas import (
     DocumentOut,
     YouTubeRequest,
 )
-from ..stuck import give_up_on_old
+from ..stuck import READING, give_up_on_old, started_after
 from .topics import get_owned_topic
 
 router = APIRouter(prefix="/api", tags=["documents"])
 logger = logging.getLogger(__name__)
 
-MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MB
+# One file at a time, away from the threads that answer visitors. The line holds
+# only numbers: the files wait in the database, not in memory.
+READER = ThreadPoolExecutor(max_workers=1, thread_name_prefix="reader")
+MAX_WAITING = 20  # per account, so nobody can fill the line
+
 ALLOWED_EXTENSIONS = (".pdf", ".txt", ".md")
 
 
@@ -42,19 +50,27 @@ def get_owned_document(db: DbSession, user_id: int, document_id: int) -> Documen
     return document
 
 
-def process_document(document_id: int, filename: str, data: bytes) -> None:
+def _fail(db: Session, document_id: int, why: str) -> None:
+    db.rollback()  # it may have broken halfway, and half a file must not stay
+    document = db.get(Document, document_id)
+    if document is not None:
+        document.status, document.error = "failed", why[:500]
+        db.commit()
+
+
+def process_document(document_id: int) -> None:
     """Runs in the background AFTER the upload response is sent.
 
-    Background tasks outlive the request, so they can't reuse the request's
-    DB session — this opens its own. Whatever happens, the document ends up
-    'ready' or 'failed', never stuck in 'processing'.
+    It outlives the request, so it can't reuse the request's DB session — this
+    opens its own. Whatever happens, the document ends up 'ready' or 'failed',
+    never stuck in 'processing'.
     """
     with SessionLocal(bind=get_engine()) as db:
         document = db.get(Document, document_id)
         if document is None:  # deleted while we were queued
             return
         try:
-            page_count, chunks = ingest_file(filename, data)
+            page_count, chunks = ingest_file(document.original_filename, document.file_data)
             document.page_count = page_count
             for chunk in chunks:
                 db.add(
@@ -67,14 +83,12 @@ def process_document(document_id: int, filename: str, data: bytes) -> None:
                 )
             document.status = "ready"
             document.error = None
+            db.commit()
         except ExtractionError as exc:
-            document.status = "failed"
-            document.error = str(exc)[:500]
-        except Exception as exc:  # unexpected bug — still don't strand the doc
-            document.status = "failed"
+            _fail(db, document_id, str(exc))
+        except Exception:  # unexpected bug — still don't strand the doc
             logger.exception("Processing document %s failed", document_id)
-            document.error = "Something went wrong while we read this. Delete it and try again."
-        db.commit()
+            _fail(db, document_id, "Something went wrong while we read this. Delete it and try again.")
 
 
 def process_youtube(document_id: int, url: str) -> None:
@@ -107,14 +121,12 @@ def process_youtube(document_id: int, url: str) -> None:
                 document.title = title
             document.status = "ready"
             document.error = None
+            db.commit()
         except ExtractionError as exc:
-            document.status = "failed"
-            document.error = str(exc)[:500]
-        except Exception as exc:  # unexpected bug — still don't strand the doc
-            document.status = "failed"
+            _fail(db, document_id, str(exc))
+        except Exception:  # unexpected bug — still don't strand the doc
             logger.exception("Processing document %s failed", document_id)
-            document.error = "Something went wrong while we read this. Delete it and try again."
-        db.commit()
+            _fail(db, document_id, "Something went wrong while we read this. Delete it and try again.")
 
 
 @router.post(
@@ -167,12 +179,14 @@ def upload_document(
     request: Request,
     topic_id: int,
     file: UploadFile,
-    background_tasks: BackgroundTasks,
     user: CurrentUser,
     db: DbSession,
 ):
     get_owned_topic(db, user.id, topic_id)
-    filename = file.filename or "upload"
+    # Some programs send the whole path. We only want the name.
+    filename = clean_text(file.filename or "").replace("\\", "/").rsplit("/", 1)[-1] or "upload"
+    stem, ending = splitext(filename)
+    filename = stem[: 255 - len(ending)] + ending  # a cut at the end would lose the .pdf
     if not filename.lower().endswith(ALLOWED_EXTENSIONS):
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST, "Only .pdf, .txt, and .md files are supported"
@@ -185,6 +199,20 @@ def upload_document(
         )
     if not data:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "File is empty")
+    if not filename.lower().endswith(".pdf"):
+        data = clean_text(read_text(data)).encode()  # so the page shows what the AI reads
+
+    waiting = db.scalar(
+        select(func.count(Document.id))
+        .join(Topic)
+        .join(Subject)
+        .where(Subject.user_id == user.id, Document.status == "processing", Document.created_at > started_after(READING))
+    )
+    if waiting >= MAX_WAITING:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            f"We’re still reading {waiting} of your files. Add this one when they’re done.",
+        )
 
     # Files live in the database, and one account shouldn't be able to fill it.
     used = db.scalar(
@@ -202,8 +230,8 @@ def upload_document(
 
     document = Document(
         topic_id=topic_id,
-        title=filename.rsplit(".", 1)[0][:255],
-        original_filename=filename[:255],
+        title=splitext(filename)[0].strip() or filename,
+        original_filename=filename,
         status="processing",
         file_data=data,  # kept for the in-app viewer
         source_type="pdf" if filename.lower().endswith(".pdf") else "text",
@@ -211,9 +239,9 @@ def upload_document(
     db.add(document)
     db.commit()
 
-    # Respond now; parse/chunk after the response goes out. The client
-    # watches document.status to know when it's done.
-    background_tasks.add_task(process_document, document.id, filename, data)
+    # Respond now, read it when its turn comes. The client watches
+    # document.status to know when it's done.
+    READER.submit(process_document, document.id)
     return document
 
 

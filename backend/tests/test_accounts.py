@@ -255,7 +255,8 @@ def test_an_account_has_room_for_so_much(client, topic, monkeypatch):
     assert "1 MB" in second.json()["detail"]
 
 
-def test_writing_the_address_differently_does_not_buy_more_uploads(client, topic):
+def test_writing_the_address_differently_does_not_buy_more_uploads(client, topic, monkeypatch):
+    monkeypatch.setattr(documents, "MAX_WAITING", 1000)
     headers, topic_id = topic
     codes = [upload(client, (headers, str(topic_id).zfill(1 + i % 20)), size=5).status_code for i in range(62)]
     assert codes == [201] * 60 + [429] * 2
@@ -276,13 +277,13 @@ def test_other_people_cannot_open_your_file(client, topic):
 def test_a_pdf_can_be_too_long(monkeypatch):
     from pypdf import PdfWriter
 
-    from app import ingestion
+    from app import pdfreader
 
-    monkeypatch.setattr(ingestion, "MAX_PAGES", 2)
+    monkeypatch.setattr(pdfreader, "MAX_PAGES", 2)
     writer = PdfWriter()
     for _ in range(3):
         writer.add_blank_page(72, 72)
     out = io.BytesIO()
     writer.write(out)
-    with pytest.raises(ingestion.ExtractionError, match="3 pages"):
-        ingestion.extract_pdf_pages(out.getvalue())
+    with pytest.raises(pdfreader.Unreadable, match="3 pages"):
+        pdfreader.read(out.getvalue())

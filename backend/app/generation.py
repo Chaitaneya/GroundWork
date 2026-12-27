@@ -156,10 +156,12 @@ def run_generation_job(
             # Both already read as a sentence aimed at the user, so they go
             # through verbatim — the type-name prefix below is for genuinely
             # unexpected failures, where knowing the class is worth the noise.
+            db.rollback()
             job.status = "failed"
             job.error = str(exc)[:1000]
         except Exception:  # network, SDK errors
-            logger.exception("Generation job %s failed", job.id)
+            logger.exception("Generation job %s failed", job_id)
+            db.rollback()  # or the next commit fails too, and the job never ends
             job.status = "failed"
             job.error = "Something went wrong while the AI was writing. Try again."
         job.finished_at = datetime.now(timezone.utc)

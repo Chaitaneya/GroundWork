@@ -43,7 +43,7 @@ def create_note(topic_id: int, body: NoteCreate, user: CurrentUser, db: DbSessio
 @router.patch("/notes/{note_id}", response_model=NoteOut)
 def update_note(note_id: int, body: NoteUpdate, user: CurrentUser, db: DbSession):
     note = get_owned_note(db, user.id, note_id)
-    for field, value in body.model_dump(exclude_unset=True).items():
+    for field, value in body.model_dump(exclude_none=True).items():
         setattr(note, field, value)
     db.commit()
     return note

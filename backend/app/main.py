@@ -10,6 +10,7 @@ from sqlalchemy import text
 from .config import settings
 from .crash import CrashReply
 from .db import get_engine, warm_pool
+from .guard import Limits, install, sane_ids
 from .ratelimit import limiter, overall_limit
 from .routers import (
     analytics,
@@ -40,10 +41,11 @@ app = FastAPI(
     docs_url="/docs" if settings.enable_docs else None,
     redoc_url="/redoc" if settings.enable_docs else None,
     openapi_url="/openapi.json" if settings.enable_docs else None,
-    dependencies=[Depends(overall_limit)],
+    dependencies=[Depends(overall_limit), Depends(sane_ids)],
 )
 
 app.state.limiter = limiter
+install(app)
 
 
 @app.exception_handler(RateLimitExceeded)
@@ -79,8 +81,9 @@ _dev_localhost_origins = (
     None if os.getenv("CORS_ORIGINS") else r"http://(localhost|127\.0\.0\.1):\d+"
 )
 
-# Added first, so it ends up inside the CORS layer.
+# Added first, so they end up inside the CORS layer.
 app.add_middleware(CrashReply)
+app.add_middleware(Limits)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,

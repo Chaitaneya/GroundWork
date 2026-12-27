@@ -10,8 +10,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from .guard import Body
 
-class RegisterRequest(BaseModel):
+
+class RegisterRequest(Body):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     display_name: str = Field(min_length=1, max_length=100)
@@ -32,34 +34,34 @@ class Token(BaseModel):
     token_type: str = "bearer"
 
 
-class ProfileUpdate(BaseModel):
+class ProfileUpdate(Body):
     display_name: str = Field(min_length=1, max_length=100)
 
 
-class ChangePasswordRequest(BaseModel):
+class ChangePasswordRequest(Body):
     current_password: str = ""  # empty when the account has none yet
     new_password: str = Field(min_length=8, max_length=128)
 
 
-class GoogleLoginRequest(BaseModel):
+class GoogleLoginRequest(Body):
     credential: str  # the ID token Google Identity Services hands back
 
 
-class ForgotPasswordRequest(BaseModel):
+class ForgotPasswordRequest(Body):
     email: EmailStr
 
 
-class ResetPasswordRequest(BaseModel):
+class ResetPasswordRequest(Body):
     token: str = Field(min_length=1, max_length=512)
     new_password: str = Field(min_length=8, max_length=128)
 
 
-class SubjectCreate(BaseModel):
+class SubjectCreate(Body):
     name: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=2000)
 
 
-class SubjectUpdate(BaseModel):
+class SubjectUpdate(Body):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=2000)
 
@@ -74,12 +76,12 @@ class SubjectOut(BaseModel):
     topic_count: int = 0
 
 
-class TopicCreate(BaseModel):
+class TopicCreate(Body):
     name: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=2000)
 
 
-class TopicUpdate(BaseModel):
+class TopicUpdate(Body):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=2000)
 
@@ -111,7 +113,7 @@ class DocumentOut(BaseModel):
     source_url: str | None = None
 
 
-class YouTubeRequest(BaseModel):
+class YouTubeRequest(Body):
     url: str = Field(min_length=5, max_length=500)
 
 
@@ -130,12 +132,12 @@ class ChunkOut(BaseModel):
 # ---------- notes ----------
 
 
-class NoteCreate(BaseModel):
+class NoteCreate(Body):
     title: str = Field(min_length=1, max_length=255)
     content_md: str = Field(default="", max_length=50_000)
 
 
-class NoteUpdate(BaseModel):
+class NoteUpdate(Body):
     title: str | None = Field(default=None, min_length=1, max_length=255)
     content_md: str | None = Field(default=None, max_length=50_000)
 
@@ -155,12 +157,12 @@ class NoteOut(BaseModel):
 # ---------- flashcards & reviews ----------
 
 
-class FlashcardCreate(BaseModel):
+class FlashcardCreate(Body):
     front: str = Field(min_length=1, max_length=5000)
     back: str = Field(min_length=1, max_length=5000)
 
 
-class FlashcardUpdate(BaseModel):
+class FlashcardUpdate(Body):
     front: str | None = Field(default=None, min_length=1, max_length=5000)
     back: str | None = Field(default=None, min_length=1, max_length=5000)
     suspended: bool | None = None
@@ -184,7 +186,7 @@ class FlashcardOut(BaseModel):
     created_at: datetime
 
 
-class ReviewRequest(BaseModel):
+class ReviewRequest(Body):
     rating: int = Field(ge=1, le=4)  # 1=Again 2=Hard 3=Good 4=Easy
 
 
@@ -196,7 +198,7 @@ class QueueCard(FlashcardOut):
 # ---------- quizzes ----------
 
 
-class OptionCreate(BaseModel):
+class OptionCreate(Body):
     option_text: str = Field(min_length=1, max_length=1000)
     is_correct: bool = False
 
@@ -209,7 +211,7 @@ class OptionOut(BaseModel):
     is_correct: bool
 
 
-class QuestionCreate(BaseModel):
+class QuestionCreate(Body):
     qtype: Literal["mcq", "true_false", "short_answer"]
     prompt: str = Field(min_length=1, max_length=5000)
     options: list[OptionCreate] = []
@@ -230,7 +232,7 @@ class QuestionOut(BaseModel):
     options: list[OptionOut] = []
 
 
-class QuizCreate(BaseModel):
+class QuizCreate(Body):
     title: str = Field(min_length=1, max_length=255)
 
 
@@ -249,13 +251,13 @@ class QuizDetail(QuizOut):
     questions: list[QuestionOut] = []
 
 
-class AnswerSubmit(BaseModel):
+class AnswerSubmit(Body):
     question_id: int
     # option id (as string) for mcq/true_false, free text for short_answer
     given_answer: str = Field(max_length=1000)
 
 
-class AttemptSubmit(BaseModel):
+class AttemptSubmit(Body):
     answers: list[AnswerSubmit]
 
 
@@ -284,7 +286,7 @@ class AttemptOut(BaseModel):
 # ---------- AI generation ----------
 
 
-class GenerateRequest(BaseModel):
+class GenerateRequest(Body):
     kind: Literal["notes", "flashcards", "quiz"]
     count: int = Field(default=10, ge=1, le=20)
     difficulty: Literal["intro", "standard", "exam"] = "standard"  # quizzes only
@@ -293,12 +295,12 @@ class GenerateRequest(BaseModel):
 # ---------- document chat ----------
 
 
-class ChatTurn(BaseModel):
+class ChatTurn(Body):
     role: Literal["user", "assistant"]
     content: str = Field(max_length=4000)
 
 
-class ChatRequest(BaseModel):
+class ChatRequest(Body):
     question: str = Field(min_length=1, max_length=2000)
     history: list[ChatTurn] = []
 
