@@ -32,7 +32,7 @@ export default function SignIn({ open, onClose, connection, onChange, reason }: 
   useEffect(() => {
     if (open && !box.current?.open) {
       box.current?.showModal();
-      box.current?.querySelector<HTMLElement>("[data-first]")?.focus();
+      box.current?.focus(); // or the browser rings the first button
       setError("");
     }
     if (!open) {
@@ -94,7 +94,7 @@ export default function SignIn({ open, onClose, connection, onChange, reason }: 
   );
 
   return (
-    <dialog ref={box} onClose={onClose} {...useBackdrop(onClose)} aria-labelledby="signin-title" className="dialog">
+    <dialog ref={box} tabIndex={-1} onClose={onClose} {...useBackdrop(onClose)} aria-labelledby="signin-title" className="dialog">
       <div className="p-6">
         <div className="flex items-start justify-between gap-4">
           <h2 id="signin-title" className="title !text-[1.5rem]">
@@ -131,7 +131,7 @@ export default function SignIn({ open, onClose, connection, onChange, reason }: 
             {Boolean(connection.backups?.length) && <p className="mt-2 text-note text-quiet">If it’s full, another free model answers.</p>}
             {problem}
             <div className="mt-6 flex gap-2">
-              <button type="button" onClick={onClose} data-first className="btn btn-primary flex-1">
+              <button type="button" onClick={onClose} className="btn btn-primary flex-1">
                 Done
               </button>
               <button
@@ -151,7 +151,7 @@ export default function SignIn({ open, onClose, connection, onChange, reason }: 
         ) : (
           <>
             <p className="mt-1 text-ui">{reason ?? "Free, and you get 50 AI questions a day."}</p>
-            <button type="button" data-first onClick={() => void run("openrouter")} disabled={busy !== ""} className="btn btn-primary btn-lg mt-5 w-full">
+            <button type="button" onClick={() => void run("openrouter")} disabled={busy !== ""} className="btn btn-primary btn-lg mt-5 w-full">
               {busy === "openrouter" ? "Finish in the other window" : "Continue with OpenRouter"}
             </button>
 

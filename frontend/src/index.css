@@ -875,6 +875,9 @@
     opacity: 1;
     transform: none;
   }
+  .dialog:focus-visible {
+    outline: none;
+  }
   .dialog::backdrop {
     background: rgb(12 14 20 / 0.45);
     opacity: 0;

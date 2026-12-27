@@ -65,7 +65,10 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (isOpen && !dialog.open) dialog.showModal();
+    if (isOpen && !dialog.open) {
+      dialog.showModal();
+      dialog.focus(); // or the browser rings the close button
+    }
     if (!isOpen && dialog.open) dialog.close();
   }, [isOpen]);
 
@@ -209,6 +212,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
       {children}
       <dialog
         ref={dialogRef}
+        tabIndex={-1}
         aria-labelledby="add-title"
         onClose={close}
         {...useBackdrop(close)}
