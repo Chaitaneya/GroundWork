@@ -193,7 +193,7 @@ export default function StudyPane({ kind, index, silent, checker, pdfName, conne
   );
 
   return (
-    <div className="px-4 pt-3 pb-8 beside:px-5 beside:pt-4">
+    <div className="px-(--gutter) pt-3 pb-8 beside:pt-4">
       {!hasResult && !progress && (
         <div className="rise mb-4">
           <h2 className="text-heading font-semibold">{WORDS[kind].title}</h2>

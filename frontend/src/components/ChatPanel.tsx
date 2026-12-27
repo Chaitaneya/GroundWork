@@ -79,7 +79,7 @@ export default function ChatPanel({ title, hint, starters, placeholder, waiting,
 
   const composer = (
     <form
-      className={foot === undefined ? "px-6 pb-5" : "px-4 pb-3 beside:px-5 beside:pt-2 beside:pb-4"}
+      className={foot === undefined ? "px-6 pb-5" : "px-(--gutter) pb-3 beside:pt-2 beside:pb-4"}
       onSubmit={(e) => {
         e.preventDefault();
         void ask(draft);
@@ -120,7 +120,7 @@ export default function ChatPanel({ title, hint, starters, placeholder, waiting,
 
   return (
     <>
-      <div className={foot === undefined ? "panel-scroll px-6 pt-6 pb-5" : "px-4 pt-3 pb-5 beside:px-5 beside:pt-4"}>
+      <div className={foot === undefined ? "panel-scroll px-6 pt-6 pb-5" : "px-(--gutter) pt-3 pb-5 beside:pt-4"}>
         {turns.length === 0 && (
           <div className="rise">
             <h2 className="text-heading font-semibold">{title}</h2>

@@ -3,13 +3,15 @@ import { TOOLS, type Mode, type PageInfo } from "./pages";
 
 export const MODES = TOOLS.map((t) => t.mode);
 const at = (mode: Mode) => MODES.indexOf(mode);
+/** Where four words don't fit next to each other. See .segment in index.css. */
+const SHORT: Partial<Record<Mode, string>> = { cards: "Cards" };
 
 /** Before a PDF is open. Each tab has its own address, and switches in place. */
 export function PageTabs({ mode, onPick }: { mode: Mode; onPick: (page: PageInfo, e: MouseEvent) => void }) {
   return (
     <nav aria-label="Tools" className="segments" style={{ "--n": TOOLS.length, "--i": at(mode) } as CSSProperties}>
       {TOOLS.map((t) => (
-        <a key={t.mode} href={t.path} onClick={(e) => onPick(t, e)} aria-current={t.mode === mode ? "page" : undefined} className="segment">
+        <a key={t.mode} href={t.path} onClick={(e) => onPick(t, e)} aria-current={t.mode === mode ? "page" : undefined} data-short={SHORT[t.mode]} className="segment">
           {t.tab}
         </a>
       ))}
@@ -45,6 +47,7 @@ export function ToolTabs({ mode, onChange }: { mode: Mode; onChange: (m: Mode) =
           aria-controls={`panel-${t.mode}`}
           tabIndex={mode === t.mode ? 0 : -1}
           onClick={() => onChange(t.mode)}
+          data-short={SHORT[t.mode]}
           className="segment"
         >
           {t.tab}

@@ -297,10 +297,10 @@ export default function Site({ info, article }: { info: PageInfo; article?: Reac
       {workspace}
       <div className="start">
         <header className="topbar bare">
-          <a href="/" aria-label="GroundWork, home" className="flex">
-            <Logo narrow={member || Boolean(connection)} />
+          <a href="/" aria-label="GroundWork, home" className="flex min-w-8 shrink">
+            <Logo />
           </a>
-          <div className="relative ml-auto flex items-center gap-2">
+          <div className="relative ml-auto flex shrink-0 items-center gap-2">
             {member && (
               <a href="/dashboard" className="btn btn-sm btn-quiet">
                 My library

@@ -111,7 +111,7 @@ function Layout() {
         </Suspense>
       </main>
 
-      <nav aria-label="Library" className="material fixed inset-x-4 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-30 mx-auto flex max-w-md items-center gap-1 rounded-2xl p-1.5 md:hidden">
+      <nav aria-label="Library" className="material dock fixed inset-x-4 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-30 mx-auto flex max-w-md items-center gap-1 rounded-2xl p-1.5 md:hidden">
         {TABS.map(({ to, label, Icon }, i) => (
           <Link
             key={to}

@@ -166,7 +166,7 @@ export default function Panel({ ref, label, under = "PDF", tabs, foot, children 
 
   return (
     <aside ref={box} className="panel" data-stop="peek" aria-label={label}>
-      <div ref={head} className="panel-head shrink-0 px-4 pb-2 beside:px-5 beside:pt-3 beside:pb-2">
+      <div ref={head} className="panel-head shrink-0 px-(--gutter) pb-2 beside:pt-3">
         <div className="relative flex h-9 justify-center beside:hidden">
           <button type="button" onClick={() => control.current?.toggle()} className="flex h-6 w-24 items-center justify-center" aria-label="Show more or less">
             <span className="h-[5px] w-9 rounded-full bg-quiet/40" />

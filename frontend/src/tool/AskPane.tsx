@@ -179,7 +179,7 @@ export default function AskPane({ active, foot, index, silent, checker, connecti
   }
 
   return (
-    <div className="px-4 pt-3 pb-5 beside:px-5 beside:pt-4">
+    <div className="px-(--gutter) pt-3 pb-5 beside:pt-4">
       {turns.length === 0 && (
         <div className="rise">
           <h2 className="text-heading font-semibold">Ask anything about it</h2>
@@ -244,7 +244,7 @@ export default function AskPane({ active, foot, index, silent, checker, connecti
         active &&
         createPortal(
           <form
-            className="px-4 pb-3 beside:px-5 beside:pt-2 beside:pb-4"
+            className="px-(--gutter) pb-3 beside:pt-2 beside:pb-4"
             onSubmit={(e) => {
               e.preventDefault();
               void ask(draft);
