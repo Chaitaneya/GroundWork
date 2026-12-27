@@ -391,17 +391,17 @@ def valid_citations(source_chunk_ids, allowed_ids) -> bool:
     return bool(source_chunk_ids) and set(source_chunk_ids) <= allowed_ids
 ```
 
-**`with_fallback()`** distinguishes two failure modes that look similar and
-aren't:
-- `429 / RESOURCE_EXHAUSTED` — *your key* is out of quota. A second key helps.
-- `503 / UNAVAILABLE` — *Gemini* is oversubscribed. Every key queues for the
-  same model, so a second key makes an identical request and fails identically.
+**`ask_google()`** finds somebody who answers, and tells failures apart that look
+similar and aren't:
+- `429` — *your key* is out of quota. The second key helps.
+- `503`, a timeout, a missing model or half an answer — *Gemini's* trouble. Every
+  key queues for the same model, so it goes to the backup model instead.
+- anything else is our own mistake, and it isn't repeated.
 
-These used to share one branch, which meant a busy model burned both keys and
-still failed. Now 503 backs off and retries the same client; only quota errors
-swap keys. Exhausted retries raise `AIOverloadedError`, which endpoints turn
-into a 503 with a message explaining that retrying usually works — rather than
-a 500 saying "Something went wrong."
+Each try has a time limit, because Google's library waits forever by default. A
+busy Google gets three short rounds, a slow one gets one. After that it raises
+`AIOverloadedError`, which endpoints turn into a 503 with a message that says what
+to do. Decision 37 in `decisions.md`.
 
 `locator()` formats a chunk's position for whatever it came from: `page 7` for
 files, `timestamp 6:12` for video. Without it, the model gets told a video
@@ -445,7 +445,7 @@ as "not enough data yet." Absence of signal is rendered as absence.
 #### `app/marking.py` (40 lines)
 Decides whether a typed quiz answer is the right one. It ignores capitals,
 punctuation and opening words, and takes a list in any order. Typos stay wrong,
-because one letter can change the meaning. Decision 38 in `decisions.md`.
+because one letter can change the meaning. Decision 39 in `decisions.md`.
 
 #### `app/stuck.py` (40 lines)
 Background work lives inside the web server, so a restart cuts it off and its row
@@ -522,7 +522,7 @@ biology, page 7". The browser builds the Anki deck from that. The older CSV expo
 is still here for the first version of the site. It writes `<br>`, not `\n`,
 because Anki renders fields as HTML and a bare newline would collapse.
 
-### Tests (`backend/tests/`, 93 passing)
+### Tests (`backend/tests/`, 100 passing)
 
 Two kinds. **Pure functions**, and **requests** against the real app on an
 in-memory SQLite database. None of them needs the network, a real database or a
@@ -539,7 +539,7 @@ key:
 | `test_stuck.py` | work a restart cut off, and days that start at your midnight |
 | `test_live_faults.py` | Google's real package against a stand-in server, and crash replies |
 | `test_email.py` | what Resend receives |
-| `test_ai_retry.py` | the 429-vs-503 split, retry-then-give-up, recovery |
+| `test_ai_retry.py` | slow, busy, missing and broken replies, through Google's real library |
 
 This is the payoff for keeping `sm2.py`, `ingestion.py`, and the validation
 logic free of I/O: the most important logic in the app is testable in

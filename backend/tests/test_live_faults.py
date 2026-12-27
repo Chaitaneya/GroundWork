@@ -36,7 +36,7 @@ def google(monkeypatch):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", f"http://127.0.0.1:{server.server_port}")
     monkeypatch.setattr(settings, "gemini_api_key", "pretend")
-    monkeypatch.setattr(ai, "_client", None)
+    monkeypatch.setattr(ai, "_clients", {})
     yield calls
     server.shutdown()
 

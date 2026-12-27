@@ -74,7 +74,7 @@ Every generation call is logged in `generation_jobs`: model, prompt version, ite
 | Database | PostgreSQL via Neon + pgvector | pgvector cosine similarity for RAG retrieval |
 | Auth | JWT + Argon2 (pwdlib) | Standard, no external auth dependency |
 | PDF parsing | pypdf | Text extraction with page-level tracking |
-| AI | Google Gemini (`gemini-flash-latest` + `gemini-embedding-001`) | Structured JSON output, 768-dim embeddings |
+| AI | Google Gemini (`gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as backup, and `gemini-embedding-001`) | Structured JSON output, 768-dim embeddings |
 | Config | pydantic-settings | Type-safe env vars, same interface locally and in production |
 
 **Frontend**
@@ -219,7 +219,7 @@ in — check there first if something looks wrong. Interactive API docs are at
 |---|---|
 | "Continue with Google" | Create an OAuth client at [console.cloud.google.com](https://console.cloud.google.com/apis/credentials), add `http://localhost:5173` as an authorized JS origin, set `GOOGLE_CLIENT_ID` in both `backend/.env` and `frontend/.env` (as `VITE_GOOGLE_CLIENT_ID`) |
 | Password-reset emails | Set `SMTP_USER` / `SMTP_PASSWORD` in `backend/.env`. For Gmail, that's a [Google App Password](https://myaccount.google.com/apppasswords), not your account password. Leave them empty and the reset link is printed to the server log instead — the flow still works end to end |
-| Run the tests | `cd backend && .venv/bin/python -m pytest -q` (93 tests) and `cd frontend && npm run test` |
+| Run the tests | `cd backend && .venv/bin/python -m pytest -q` (100 tests) and `cd frontend && npm run test` |
 
 ---
 
@@ -233,6 +233,7 @@ in — check there first if something looks wrong. Interactive API docs are at
 | `SECRET_KEY` | Yes | Signs JWTs — generate a fresh one, never reuse the example |
 | `GEMINI_API_KEY` | No | Enables AI features; they disable themselves cleanly if absent |
 | `GEMINI_API_KEY_FALLBACK` | No | Second key, used automatically when the first hits its quota |
+| `GEMINI_MODEL` / `GEMINI_MODEL_BACKUP` | No | Which model answers, and which one steps in when it's slow, busy or gone |
 | `GOOGLE_CLIENT_ID` | No | Enables "Continue with Google"; the button hides without it |
 | `RESEND_API_KEY` / `MAIL_FROM` | No | Password-reset email through [Resend](https://resend.com). Works on Render. Needs a domain you confirmed there, and an address on it, such as `GroundWork <hello@example.com>` |
 | `SMTP_USER` / `SMTP_PASSWORD` | No | The same through your own Gmail, without a domain. Render blocks this. With neither, the link is logged instead of sent |

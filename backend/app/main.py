@@ -103,7 +103,8 @@ def _warm_db_pool() -> None:
         logging.getLogger(__name__).warning("Could not warm the DB pool at startup: %s", exc)
 
 
-@app.get("/api/health")
+# HEAD too: that's how some uptime monitors ask.
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 def health():
     return {"status": "ok", "app": "groundwork"}
 

@@ -45,9 +45,12 @@ class Settings(BaseSettings):
     # Optional second key: used automatically when the primary hits
     # rate limits / quota (429, 503, RESOURCE_EXHAUSTED).
     gemini_api_key_fallback: str = ""
-    # "-latest" alias: tracks the current flash model so retired model names
-    # (like gemini-2.5-flash, which broke us once) can't strand the app.
-    gemini_model: str = "gemini-flash-latest"
+    # Exact names. "gemini-flash-latest" moves to a newer model by itself, and in
+    # December 2026 that was one that thinks first: questions hung for minutes.
+    # The backup steps in when the first is slow, busy or gone. Both are free. On
+    # 27 December, 10 cards took them 4 and 2 seconds, and gemini-3.6-flash 62.
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_model_backup: str = "gemini-3.1-flash-lite"
     embedding_model: str = "gemini-embedding-001"
     embedding_dim: int = 768  # changing this means re-embedding every chunk
 

@@ -481,7 +481,7 @@ We wanted a Chinese model at first, because those are cheap to run. GLM was too 
 
 ## December 2026: the library, used like a student would
 
-We went through the library with real files, from sign-up to the last quiz question. These four choices came out of it. The smaller fixes are in the table below.
+We went through the library with real files, from sign-up to the last quiz question. These five choices came out of it. The smaller fixes are in the table below.
 
 ### 36. The server installs exact versions
 
@@ -498,7 +498,29 @@ We went through the library with real files, from sign-up to the last quiz quest
 
 **Code:** `backend/requirements.txt`, `app/crash.py` and `tests/test_live_faults.py`
 
-### 37. A password next to Google
+### 37. A named model, a time limit and a backup
+
+**What happened:** with the address fixed, questions in the library still hung. We used `gemini-flash-latest`, a name that Google moves to a newer model by itself. It had moved to one that thinks before it answers, and on a free key it didn't answer at all. Google's package waits forever by default, so our server and the student waited too.
+
+**Decision:** we name two exact models. The first gets 15 seconds for a question and 45 for cards, notes or a quiz. If it's slow, busy, gone, or sends half an answer, the second one takes over.
+
+**How we picked them:** we gave the same 4-page file to each, on a free key.
+
+| Model | Answer | 10 cards |
+|---|---|---|
+| Gemini 3.5 Flash-Lite, our first choice | 4.4 s | 4.0 s |
+| Gemini 3.1 Flash-Lite, the backup | 1.5 s | 2.3 s |
+| Gemini 3.6 Flash | none in 20 s | 62 s |
+
+All 30 cards named a real page.
+
+**Details that matter:** a quota belongs to a key, so there the second key helps. A busy model is Google's trouble, and the second key would wait in the same line. So then we change the model instead.
+
+**Cost:** when Google retires both, someone has to pick new names. The log says which model answered and how long it took.
+
+**Code:** `ask_google` in `backend/app/ai.py`
+
+### 38. A password next to Google
 
 **Decision:** if you sign in with Google, you can add a password in Settings. From then on both work.
 
@@ -510,7 +532,7 @@ We went through the library with real files, from sign-up to the last quiz quest
 
 **Code:** `backend/app/routers/auth.py`
 
-### 38. Your own words can be right
+### 39. Your own words can be right
 
 **The fault:** the library compared typed quiz answers letter by letter. "Gliadin and glutenin" was wrong, because the AI had written "Glutenin and gliadin".
 
@@ -528,7 +550,7 @@ We went through the library with real files, from sign-up to the last quiz quest
 
 **Code:** `backend/app/marking.py` and `frontend/src/pages/QuizPage.tsx`
 
-### 39. A restart doesn't lock a topic
+### 40. A restart doesn't lock a topic
 
 **The fault:** the server reads files and writes cards in the background. If it restarts halfway, that work is gone, but the database still said "running". The topic then refused to make cards, for good.
 
