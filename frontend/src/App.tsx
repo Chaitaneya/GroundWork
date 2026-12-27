@@ -105,19 +105,19 @@ function Layout() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[80rem] px-3 pt-4 pb-32 sm:px-5 sm:pt-6 md:pb-16">
+      <main className="mx-auto max-w-[80rem] px-4 pt-4 pb-32 sm:px-5 sm:pt-6 md:pb-16">
         <Suspense fallback={<Waiting />}>
           <Outlet />
         </Suspense>
       </main>
 
-      <nav aria-label="Library" className="material fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-30 mx-auto flex max-w-md items-center gap-1 rounded-2xl p-1.5 md:hidden">
+      <nav aria-label="Library" className="material fixed inset-x-4 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-30 mx-auto flex max-w-md items-center gap-1 rounded-2xl p-1.5 md:hidden">
         {TABS.map(({ to, label, Icon }, i) => (
           <Link
             key={to}
             to={to}
             aria-current={i === at ? "page" : undefined}
-            className="flex h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.6875rem] font-semibold text-quiet transition-[background-color,color,transform] duration-200 active:scale-95 aria-[current]:bg-well aria-[current]:text-ink"
+            className="flex h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.75rem] font-semibold text-quiet transition-[background-color,color,transform] duration-200 active:scale-95 aria-[current]:bg-well aria-[current]:text-ink"
           >
             <Icon className="h-5 w-5" />
             {label}

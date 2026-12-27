@@ -18,7 +18,7 @@ def get_owned_subject(db: DbSession, user_id: int, subject_id: int) -> Subject:
         select(Subject).where(Subject.id == subject_id, Subject.user_id == user_id)
     )
     if subject is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Subject not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This subject is gone, or it belongs to another account.")
     return subject
 
 
@@ -51,7 +51,7 @@ def create_subject(body: SubjectCreate, user: CurrentUser, db: DbSession):
         select(Subject).where(Subject.user_id == user.id, Subject.name == body.name)
     )
     if duplicate:
-        raise HTTPException(status.HTTP_409_CONFLICT, "You already have a subject with this name")
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already have a subject with this name.")
     subject = Subject(user_id=user.id, name=body.name, description=body.description)
     db.add(subject)
     db.commit()
@@ -68,7 +68,7 @@ def update_subject(subject_id: int, body: SubjectUpdate, user: CurrentUser, db: 
     subject = get_owned_subject(db, user.id, subject_id)
     clash = select(Subject.id).where(Subject.user_id == user.id, Subject.name == body.name, Subject.id != subject.id)
     if body.name and db.scalar(clash):
-        raise HTTPException(status.HTTP_409_CONFLICT, "You already have a subject with this name")
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already have a subject with this name.")
     # exclude_none: only the fields the client sent. That's PATCH.
     for field, value in body.model_dump(exclude_none=True).items():
         setattr(subject, field, value)

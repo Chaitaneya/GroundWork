@@ -13,6 +13,7 @@ import Skeleton from "../components/Skeleton";
 import { useToast } from "../components/Toast";
 import { openAt } from "../find";
 import { locatorLabel } from "../format";
+import { useTitle } from "../title";
 
 const TABS = [
   { id: "files", label: "Files" },
@@ -161,6 +162,7 @@ export default function TopicPage() {
   const open = (next: Tab) => setParams(next === "files" ? {} : { tab: next }, { replace: true, state: from });
 
   const [topic, setTopic] = useState<Topic | null>(from?.topic ?? null);
+  useTitle(topic?.name);
   const [subject, setSubject] = useState<string | null>(from?.subject ?? null);
   const [documents, setDocuments] = useState<Document[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -201,7 +203,7 @@ export default function TopicPage() {
 
   return (
     <div>
-      <div className="px-1 pt-2 pb-6">
+      <div className="pt-2 pb-6">
         {/* The same lines while loading, so nothing moves when the words arrive. */}
         <Link to={topic ? `/subjects/${topic.subject_id}` : "/subjects"} className="inline-flex items-center gap-1.5 text-ui font-medium text-quiet transition-colors hover:text-ink">
           <ArrowLeftIcon className="h-4 w-4" />
@@ -235,7 +237,7 @@ export default function TopicPage() {
           </button>
         ))}
       </div>
-      {error && <p role="alert" className="mb-3 px-1 text-ui text-bad">{error}</p>}
+      {error && <p role="alert" className="mb-3 text-ui text-bad">{error}</p>}
 
       {TABS.map((t) => (
         <div key={t.id} role="tabpanel" id={`topic-panel-${t.id}`} aria-labelledby={`topic-${t.id}`} hidden={t.id !== tab}>
@@ -258,9 +260,9 @@ export default function TopicPage() {
                 </ul>
               )}
               {documents?.length === 0 && (
-                <p className="max-w-[56ch] px-1 py-3 text-lead">Add what you have to read. Cards, notes and quizzes come out of these files.</p>
+                <p className="max-w-[56ch] py-3 text-lead">Add what you have to read. Cards, notes and quizzes come out of these files.</p>
               )}
-              <AddFiles topicId={id} onAdded={refresh} />
+              {(documents || error) && <AddFiles topicId={id} onAdded={refresh} />}
             </div>
           )}
           {t.id === "notes" && seen.current.has("notes") && <NotesSection topicId={id} />}
@@ -271,7 +273,7 @@ export default function TopicPage() {
               <ChatPanel
                 title="Ask all your files at once."
                 hint="Answers draw on everything in this topic, and link to the passages they came from."
-                starters={["What are the main ideas across these files?", "Where do my sources disagree?"]}
+                starters={["What are the main ideas?", "Where do they disagree?"]}
                 placeholder="Ask about this topic"
                 waiting="Searching your files"
                 onSend={(question, history) => chatWithTopic(id, question, history)}

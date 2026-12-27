@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { fetchDbCheck, fetchHealth } from "../api";
 import { Logo, Reading } from "../brand";
+import { useTitle } from "../title";
 
 type State = { ok: boolean; note: string } | null;
 
@@ -21,6 +22,7 @@ function Row({ name, state }: { name: string; state: State }) {
 }
 
 export default function StatusPage() {
+  useTitle("Library status");
   const [server, setServer] = useState<State>(null);
   const [database, setDatabase] = useState<State>(null);
   useEffect(() => {
@@ -35,7 +37,7 @@ export default function StatusPage() {
   }, []);
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-3 pb-24">
-      <a href="/" aria-label="GroundWork, home" className="mb-6 w-fit px-1">
+      <a href="/" aria-label="GroundWork, home" className="mb-6 w-fit">
         <Logo />
       </a>
       <div className="sheet px-7 py-4">

@@ -9,6 +9,7 @@ over that when it's done.
 
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .models import Document, GenerationJob
@@ -19,6 +20,20 @@ READING = timedelta(minutes=20)  # a long textbook on Render's free machine
 
 def started_after(limit: timedelta) -> datetime:
     return datetime.now(timezone.utc) - limit
+
+
+def still_reading(db: Session, topic_id: int) -> bool:
+    """Is one of this topic's files waiting for its turn, or being read right now?"""
+    waiting = select(Document.id).where(
+        Document.topic_id == topic_id, Document.status == "processing", Document.created_at > started_after(READING)
+    )
+    return db.scalar(waiting.limit(1)) is not None
+
+
+def nothing_to_read(db: Session, topic_id: int) -> str:
+    if still_reading(db, topic_id):
+        return "We’re still reading your file. Try again in a moment."
+    return "This topic has nothing to read yet. Add a file first."
 
 
 def give_up_on_old(db: Session, rows: list[Document] | list[GenerationJob]) -> None:

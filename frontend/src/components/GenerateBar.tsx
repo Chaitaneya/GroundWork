@@ -78,7 +78,7 @@ export default function GenerateBar({
     try {
       setJob(await startGeneration(topicId, kind, 10, difficulty));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not reach the server");
+      setError(err instanceof ApiError ? err.message : "The server didn’t answer. Check your connection and try again.");
     }
   }
 
@@ -86,7 +86,7 @@ export default function GenerateBar({
   const stage = stages[Math.min(Math.floor(elapsed / STAGE_SECONDS), stages.length - 1)];
 
   return (
-    <div className="card p-5">
+    <div className="card p-6">
       {active ? (
         <div className="flex min-h-11 items-center gap-4" role="status">
           <Reading />

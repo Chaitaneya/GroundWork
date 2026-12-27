@@ -6,6 +6,7 @@ Pipeline per job: backfill embeddings → retrieve top-k chunks → prompt Gemin
 """
 
 import logging
+import time
 from datetime import datetime, timezone
 
 from sqlalchemy import select
@@ -26,10 +27,12 @@ from .models import (
     Quiz,
     Topic,
 )
+from .stuck import nothing_to_read, still_reading
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_COUNT = 10
+FILE_WAIT = 45  # seconds
 
 
 def _valid_question_shape(q: ai.GenQuestion) -> bool:
@@ -56,12 +59,16 @@ def run_generation_job(
 
         try:
             topic = db.get(Topic, job.topic_id)
+            # You may press the button right after the upload.
+            for _ in range(FILE_WAIT):
+                if not still_reading(db, topic.id):
+                    break
+                db.rollback()  # look again with fresh eyes
+                time.sleep(1)
             ai.ensure_chunk_embeddings(db, topic.id)
             chunks = ai.retrieve_chunks(db, topic)
             if not chunks:
-                raise ai.AIConfigError(
-                    "This topic has no files yet. Add one first."
-                )
+                raise ai.AIConfigError(nothing_to_read(db, topic.id))
             allowed_ids = {c.id for c in chunks}
             context = ai.build_context(chunks)
 

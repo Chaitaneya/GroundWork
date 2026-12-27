@@ -23,6 +23,7 @@ import { ArrowLeftIcon, CheckIcon, XIcon } from "../components/icons";
 import SourcesView from "../components/SourcesView";
 import { useToast } from "../components/Toast";
 import { shuffleAnswers } from "../tool/lib/shuffle";
+import { useTitle } from "../title";
 
 // Right answers show in two places: while you edit, and after you hand in.
 type Mode = "overview" | "edit" | "take" | "result";
@@ -146,7 +147,7 @@ function Take({ quiz, onDone, onQuit }: { quiz: QuizDetail; onDone: (answers: Re
 
   return (
     <div className="mx-auto max-w-2xl pt-2 sm:pt-6">
-      <div className="flex items-center gap-3 px-1">
+      <div className="flex items-center gap-3">
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
           <div className="h-full origin-left rounded-full bg-brand transition-transform duration-500 ease-spring" style={{ transform: `scaleX(${(quiz.questions.length - blank) / quiz.questions.length})` }} />
         </div>
@@ -170,7 +171,7 @@ function Take({ quiz, onDone, onQuit }: { quiz: QuizDetail; onDone: (answers: Re
           {q.qtype === "short_answer" ? (
             <input autoFocus placeholder="Your answer" aria-label="Your answer" value={answers[q.id] ?? ""} onChange={(e) => answer(e.target.value)} className="field mt-6" />
           ) : (
-            <div className="mt-6 grid gap-2" role="radiogroup" aria-label="Answers">
+            <div className="mt-6 grid grid-cols-1 gap-2" role="radiogroup" aria-label="Answers">
               {options.get(q.id)?.map((o) => {
                 const picked = answers[q.id] === String(o.id);
                 return (
@@ -195,6 +196,7 @@ export default function QuizPage() {
   const id = Number(useParams().quizId);
   const toast = useToast();
   const [quiz, setQuiz] = useState<QuizDetail | null>(null);
+  useTitle(quiz?.title);
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [mode, setMode] = useState<Mode>("overview");
   const [answers, setAnswers] = useState<Record<number, string>>({});
@@ -234,7 +236,7 @@ export default function QuizPage() {
   }
   if (!quiz) {
     return (
-      <div className="flex min-h-[60dvh] items-center justify-center" role="status" aria-label="Loading">
+      <div key="loading" className="flex min-h-[60dvh] items-center justify-center" role="status" aria-label="Loading">
         <Reading />
       </div>
     );
@@ -315,7 +317,7 @@ export default function QuizPage() {
   if (mode === "edit") {
     return (
       <div className="mx-auto max-w-2xl">
-        <div className="flex flex-wrap items-end justify-between gap-3 px-1 pt-2 pb-6">
+        <div className="flex flex-wrap items-end justify-between gap-3 pt-2 pb-6">
           <div>
             <h1 className="title">{quiz.title}</h1>
             <p className="mt-1 text-ui text-quiet">The right answers show while you edit.</p>
@@ -361,7 +363,7 @@ export default function QuizPage() {
             </li>
           ))}
         </ol>
-        {error && <p role="alert" className="mt-3 px-1 text-ui text-bad">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-ui text-bad">{error}</p>}
         <div className="mt-8">
           <QuestionForm quizId={id} onAdded={reload} />
         </div>
@@ -371,7 +373,7 @@ export default function QuizPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <div className="px-1 pt-2 pb-4">{back}</div>
+      <div className="pt-2 pb-4">{back}</div>
       {count === 0 ? (
         <EmptyState title={quiz.title} message="This quiz has no questions yet." action={<Button onClick={() => setMode("edit")}>Add questions</Button>} />
       ) : (

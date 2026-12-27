@@ -14,8 +14,8 @@ import { openPdf, type OpenPdf } from "../tool/lib/pdf";
 import type { Range } from "../tool/lib/text";
 
 const WORDS = {
-  pdf: { title: "Ask this file.", hint: "Answers come from this file alone, with a link to each passage. You can also select text and ask about that.", box: "Ask about this file", waiting: "Reading the pages that match", starters: ["What is this file about?", "Explain the hardest idea here in simple words.", "What could an exam ask about this?"] },
-  text: { title: "Ask this file.", hint: "Answers come from this file alone, with a link to each passage.", box: "Ask about this file", waiting: "Reading the parts that match", starters: ["What is this file about?", "Explain the hardest idea here in simple words."] },
+  pdf: { title: "Ask this file.", hint: "Answers come from this file alone, with a link to each passage. You can also select text and ask about that.", box: "Ask about this file", waiting: "Reading the pages that match", starters: ["What is this file about?", "Explain the hardest part simply.", "What could an exam ask about this?"] },
+  text: { title: "Ask this file.", hint: "Answers come from this file alone, with a link to each passage.", box: "Ask about this file", waiting: "Reading the parts that match", starters: ["What is this file about?", "Explain the hardest part simply."] },
   youtube: { title: "Ask this video.", hint: "Answers come from what was said in it. Tap a time to play that moment.", box: "Ask about this video", waiting: "Reading the transcript", starters: ["Summarize this lecture.", "What does the speaker say to remember?"] },
 };
 

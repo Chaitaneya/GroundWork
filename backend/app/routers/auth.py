@@ -70,7 +70,7 @@ def register(request: Request, body: RegisterRequest, db: DbSession):
     # answer sent by email), which is a feature, not a patch. Worth doing if
     # this ever stores anything sensitive.
     if find_user(db, body.email):
-        raise HTTPException(status.HTTP_409_CONFLICT, "Email is already registered")
+        raise HTTPException(status.HTTP_409_CONFLICT, "This email has an account already. Sign in, or reset its password.")
     user = User(
         email=body.email.lower(),
         password_hash=hash_password(body.password),
@@ -92,7 +92,7 @@ def login(request: Request, form: Annotated[OAuth2PasswordRequestForm, Depends()
     known = user.password_hash if user else None
     right = verify_password(form.password[:MAX_PASSWORD], known or _nobodys_password())
     if user is None or known is None or not right:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "That email and password don’t match. Check both, or reset the password.")
     return Token(access_token=create_access_token(user.id, user.password_hash))
 
 
@@ -124,11 +124,11 @@ def google_login(
             body.credential, g_requests.Request(), settings.google_client_id
         )
     except Exception:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Google sign-in failed")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Google couldn’t confirm that it’s you. Try again, or use your email and password.")
 
     email = info.get("email")
     if not email or info.get("email_verified") is not True:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Google sign-in failed")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Google couldn’t confirm that it’s you. Try again, or use your email and password.")
 
     user = find_user(db, email)
     if user is None:
@@ -272,7 +272,7 @@ def reset_password(request: Request, body: ResetPasswordRequest, db: DbSession):
     token_hash = hashlib.sha256(body.token.encode()).hexdigest()
     row = db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash))
     if row is None or row.expires_at < datetime.now(timezone.utc):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This reset link is invalid or has expired.")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This link was used already, or it’s too old. Ask for a new one.")
     user = db.get(User, row.user_id)
     user.password_hash = hash_password(body.new_password)
     # Invalidate every outstanding token for this user, not just the one

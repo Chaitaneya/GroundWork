@@ -46,7 +46,7 @@ export default function NotesSection({ topicId }: { topicId: number }) {
       setContent("");
       toast.success("Note added");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not reach the server");
+      setError(err instanceof ApiError ? err.message : "The server didn’t answer. Check your connection and try again.");
     }
   }
 
@@ -62,7 +62,7 @@ export default function NotesSection({ topicId }: { topicId: number }) {
       invalidate("dashboard");
       setEditing(null);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Could not save this note");
+      toast.error(err instanceof ApiError ? err.message : "This note didn’t save. Try again.");
     }
   }
 
@@ -76,7 +76,7 @@ export default function NotesSection({ topicId }: { topicId: number }) {
       toast.success("Note deleted");
     } catch (err) {
       setNotes((prev) => (removed ? [...(prev ?? []), removed] : prev));
-      toast.error(err instanceof ApiError ? err.message : "Could not delete this note");
+      toast.error(err instanceof ApiError ? err.message : "This note didn’t get deleted. Try again.");
     }
   }
 
@@ -107,7 +107,7 @@ export default function NotesSection({ topicId }: { topicId: number }) {
                 <>
                   <div className="group flex items-center gap-2 pr-3 pl-6">
                     <button type="button" onClick={() => setOpenId(open ? null : n.id)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 py-5 text-left">
-                      <span className="truncate text-heading font-semibold text-ink">{n.title}</span>
+                      <span className={`min-w-0 text-heading font-semibold text-ink ${open ? "" : "truncate"}`}>{n.title}</span>
                       {n.origin === "ai" && <span className="badge max-sm:hidden">from your files</span>}
                     </button>
                     <Button variant="icon" onClick={() => setEditing({ id: n.id, title: n.title, content: n.content_md })} aria-label={`Edit ${n.title}`} title="Edit">
@@ -136,15 +136,17 @@ export default function NotesSection({ topicId }: { topicId: number }) {
         })}
       </ul>
 
-      <form onSubmit={onCreate} className="!mt-8 max-w-2xl rounded-box p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
-        <h2 className="mb-3 text-heading font-semibold">Write a note</h2>
-        <div className="space-y-2">
-          <input required maxLength={255} placeholder="Title" aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} className="field" />
-          <textarea rows={6} placeholder="Markdown works: # heading, **bold**, - list" aria-label="Note" value={content} onChange={(e) => setContent(e.target.value)} className="field font-mono !text-[0.875rem] leading-relaxed" />
-        </div>
-        {error && <p role="alert" className="mt-2 text-ui text-bad">{error}</p>}
-        <Button type="submit" className="btn-sm mt-3">Add note</Button>
-      </form>
+      {(notes || error) && (
+        <form onSubmit={onCreate} className="!mt-8 max-w-2xl rounded-box p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
+          <h2 className="mb-3 text-heading font-semibold">Write a note</h2>
+          <div className="space-y-2">
+            <input required maxLength={255} placeholder="Title" aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} className="field" />
+            <textarea rows={6} placeholder="Markdown works: # heading, **bold**, - list" aria-label="Note" value={content} onChange={(e) => setContent(e.target.value)} className="field font-mono !text-[0.875rem] leading-relaxed" />
+          </div>
+          {error && <p role="alert" className="mt-2 text-ui text-bad">{error}</p>}
+          <Button type="submit" className="btn-sm mt-3">Add note</Button>
+        </form>
+      )}
     </div>
   );
 }

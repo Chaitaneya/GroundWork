@@ -92,7 +92,7 @@ class Limits:
 
         upload = scope["path"].endswith("/documents")
         most = MAX_UPLOAD_BYTES + MB if upload else 2 * MB
-        why = "File is larger than 25 MB" if upload else "That’s more text than we can take at once."
+        why = "This file is larger than 25 MB." if upload else "That’s more text than we can take at once."
         got = 0
 
         async def counted() -> Message:

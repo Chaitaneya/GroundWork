@@ -4,8 +4,10 @@ import { ApiError, forgotPassword } from "../api";
 import AuthShell from "../components/AuthShell";
 import Button from "../components/Button";
 import Field from "../components/Field";
+import { useTitle } from "../title";
 
 export default function ForgotPasswordPage() {
+  useTitle("Reset your password");
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

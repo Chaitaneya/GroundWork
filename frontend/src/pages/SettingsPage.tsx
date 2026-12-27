@@ -6,8 +6,10 @@ import Button from "../components/Button";
 import Field from "../components/Field";
 import PasswordInput from "../components/PasswordInput";
 import { useToast } from "../components/Toast";
+import { useTitle } from "../title";
 
 export default function SettingsPage() {
+  useTitle("Settings");
   const { user, refreshUser, signOut } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
@@ -77,7 +79,7 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="px-1 pt-3 pb-6 title">Settings</h1>
+      <h1 className="pt-3 pb-6 title">Settings</h1>
       <div className="space-y-3">
         <section className="sheet p-6 sm:p-8">
           <h2 className="text-heading font-semibold">You</h2>

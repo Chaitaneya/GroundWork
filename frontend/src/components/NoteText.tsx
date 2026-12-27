@@ -1,4 +1,5 @@
 import ReactMarkdown, { type Components } from "react-markdown";
+import remarkGfm, { type Options } from "remark-gfm";
 
 const outside = { target: "_blank", rel: "noreferrer" };
 const LINKS: Components = {
@@ -12,7 +13,15 @@ const LINKS: Components = {
       {alt || "Image"}
     </a>
   ),
+  // A wide table scrolls by itself, not with the page.
+  table: ({ children }) => (
+    <div className="tablebox" role="region" aria-label="Table" tabIndex={0}>
+      <table>{children}</table>
+    </div>
+  ),
 };
+// Tables are an extension of Markdown. "~60 to ~70" stays a range: only ~~two~~ cross out.
+const TABLES: [typeof remarkGfm, Options] = [remarkGfm, { singleTilde: false }];
 
 /** A note, from Markdown. Opening one never loads anything from another site.
  *  A hostile file could make the AI write an image whose address carries your
@@ -20,7 +29,7 @@ const LINKS: Components = {
  *  as a link you can choose to open. */
 export default function NoteText({ children, fromAi }: { children: string; fromAi: boolean }) {
   return (
-    <ReactMarkdown disallowedElements={fromAi ? ["img", "a"] : []} unwrapDisallowed components={LINKS}>
+    <ReactMarkdown remarkPlugins={[TABLES]} disallowedElements={fromAi ? ["img", "a"] : []} unwrapDisallowed components={LINKS}>
       {children}
     </ReactMarkdown>
   );

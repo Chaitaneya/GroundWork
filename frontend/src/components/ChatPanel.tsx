@@ -79,7 +79,7 @@ export default function ChatPanel({ title, hint, starters, placeholder, waiting,
 
   const composer = (
     <form
-      className="px-3 pb-3 beside:px-4 beside:pt-2 beside:pb-4"
+      className={foot === undefined ? "px-6 pb-5" : "px-4 pb-3 beside:px-5 beside:pt-2 beside:pb-4"}
       onSubmit={(e) => {
         e.preventDefault();
         void ask(draft);
@@ -87,7 +87,7 @@ export default function ChatPanel({ title, hint, starters, placeholder, waiting,
     >
       {about && (
         <div className="rise mb-2 flex items-start gap-2 rounded-box bg-well py-2 pr-1.5 pl-3.5">
-          <p className="line-clamp-2 min-w-0 flex-1 py-1 font-doc text-note text-soft">“{about}”</p>
+          <p className="hang line-clamp-2 min-w-0 flex-1 py-1 font-doc text-note text-soft">“{about}”</p>
           <button type="button" onClick={() => onAbout?.(null)} className="btn-icon !h-8 !w-8" aria-label="Don’t ask about this passage">
             <XIcon />
           </button>
@@ -114,13 +114,13 @@ export default function ChatPanel({ title, hint, starters, placeholder, waiting,
           <ArrowUpIcon />
         </button>
       </div>
-      <p className="mt-2 px-1 text-[0.75rem] leading-snug text-quiet">AI can misread a page, so check it against the source.</p>
+      <p className="mt-2 text-note leading-snug text-quiet">AI can misread a page, so check it against the source.</p>
     </form>
   );
 
   return (
     <>
-      <div className={foot === undefined ? "panel-scroll px-6 pt-6 pb-5" : "px-5 pt-3 pb-5 beside:pt-4"}>
+      <div className={foot === undefined ? "panel-scroll px-6 pt-6 pb-5" : "px-4 pt-3 pb-5 beside:px-5 beside:pt-4"}>
         {turns.length === 0 && (
           <div className="rise">
             <h2 className="text-heading font-semibold">{title}</h2>
@@ -136,7 +136,7 @@ export default function ChatPanel({ title, hint, starters, placeholder, waiting,
         )}
         {turns.map((t, i) => (
           <article key={i} ref={i === turns.length - 1 ? newest.ref : undefined} className="max-w-[68ch] pt-3 pb-8 first:pt-1" style={i === turns.length - 1 ? newest.style : undefined}>
-            {t.about && <blockquote className="mb-2 line-clamp-3 font-doc text-ui text-quiet">“{t.about}”</blockquote>}
+            {t.about && <blockquote className="hang mb-2 line-clamp-3 font-doc text-ui text-quiet">“{t.about}”</blockquote>}
             <h2 className="text-heading font-semibold [overflow-wrap:anywhere]">{t.question}</h2>
             <div className="mt-2.5" aria-live="polite">
               {t.reply && (

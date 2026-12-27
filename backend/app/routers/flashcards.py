@@ -31,7 +31,7 @@ def get_owned_flashcard(db: DbSession, user_id: int, flashcard_id: int) -> Flash
         .where(Flashcard.id == flashcard_id, Subject.user_id == user_id)
     )
     if card is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Flashcard not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This card is gone, or it belongs to another account.")
     return card
 
 

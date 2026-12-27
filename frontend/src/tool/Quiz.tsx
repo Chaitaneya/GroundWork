@@ -115,7 +115,7 @@ export default function Quiz({ questions, title, onJump, expected, onNext }: Pro
       {bar}
       <div key={id} className="rise mt-6">
         <p className="text-[1.1875rem] leading-snug font-semibold tracking-[-0.016em] text-balance text-ink">{q.question}</p>
-        <div className="mt-4 grid gap-2">
+        <div className="mt-4 grid grid-cols-1 gap-2">
           {q.options.map((option, i) => {
             const isRight = i === q.correct;
             const state = !done ? "" : isRight ? "right" : i === picked ? "wrong" : "rest";

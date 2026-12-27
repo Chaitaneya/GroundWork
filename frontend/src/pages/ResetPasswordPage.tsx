@@ -6,6 +6,7 @@ import Button from "../components/Button";
 import Field from "../components/Field";
 import PasswordInput from "../components/PasswordInput";
 import { useToast } from "../components/Toast";
+import { useTitle } from "../title";
 
 const signIn = (
   <Link to="/login" className="link">
@@ -14,6 +15,7 @@ const signIn = (
 );
 
 export default function ResetPasswordPage() {
+  useTitle("A new password");
   const [token] = useState(() => new URLSearchParams(location.hash.slice(1)).get("token") ?? "");
   const navigate = useNavigate();
   const toast = useToast();

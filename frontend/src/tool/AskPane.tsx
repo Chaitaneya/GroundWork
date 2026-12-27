@@ -179,7 +179,7 @@ export default function AskPane({ active, foot, index, silent, checker, connecti
   }
 
   return (
-    <div className="px-5 pt-3 pb-5 beside:pt-4">
+    <div className="px-4 pt-3 pb-5 beside:px-5 beside:pt-4">
       {turns.length === 0 && (
         <div className="rise">
           <h2 className="text-heading font-semibold">Ask anything about it</h2>
@@ -201,7 +201,7 @@ export default function AskPane({ active, foot, index, silent, checker, connecti
         const isLast = i === turns.length - 1;
         return (
           <article key={i} ref={isLast ? newest.ref : undefined} className="pt-3 pb-8 first:pt-1" style={isLast ? newest.style : undefined}>
-            {t.about && <blockquote className="mb-2 line-clamp-3 font-doc text-ui text-quiet">“{t.about}”</blockquote>}
+            {t.about && <blockquote className="hang mb-2 line-clamp-3 font-doc text-ui text-quiet">“{t.about}”</blockquote>}
             <h2 className="text-heading font-semibold [overflow-wrap:anywhere]">{t.question}</h2>
             <div className="mt-2.5" aria-live="polite" aria-busy={isLast && busy}>
               {t.answer && <AnswerText raw={t.answer} checker={checker} onJump={onJump} current={current} />}
@@ -244,7 +244,7 @@ export default function AskPane({ active, foot, index, silent, checker, connecti
         active &&
         createPortal(
           <form
-            className="px-3 pb-3 beside:px-4 beside:pt-2 beside:pb-4"
+            className="px-4 pb-3 beside:px-5 beside:pt-2 beside:pb-4"
             onSubmit={(e) => {
               e.preventDefault();
               void ask(draft);
@@ -252,7 +252,7 @@ export default function AskPane({ active, foot, index, silent, checker, connecti
           >
             {about && (
               <div className="rise mb-2 flex items-start gap-2 rounded-box bg-well py-2 pr-1.5 pl-3.5">
-                <p className="line-clamp-2 min-w-0 flex-1 py-1 font-doc text-note text-soft">“{about}”</p>
+                <p className="hang line-clamp-2 min-w-0 flex-1 py-1 font-doc text-note text-soft">“{about}”</p>
                 <button type="button" onClick={() => onAbout(null)} className="btn-icon !h-8 !w-8" aria-label="Don’t ask about this passage">
                   <XIcon />
                 </button>
@@ -285,7 +285,7 @@ export default function AskPane({ active, foot, index, silent, checker, connecti
                 </button>
               )}
             </div>
-            <p className="mt-2 px-1 text-[0.75rem] leading-snug text-quiet">
+            <p className="mt-2 text-note leading-snug text-quiet">
               {connection ? (
                 today ? `${today.left} of ${today.of} free questions left today` : "AI makes mistakes. Check the marked line."
               ) : (

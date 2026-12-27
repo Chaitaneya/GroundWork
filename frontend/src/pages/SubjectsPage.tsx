@@ -14,6 +14,7 @@ import {
   updateSubject,
   type Subject,
 } from "../api";
+import { useTitle } from "../title";
 
 interface Draft {
   id: number;
@@ -22,6 +23,7 @@ interface Draft {
 }
 
 export default function SubjectsPage() {
+  useTitle("Subjects");
   const toast = useToast();
   const quickAdd = useQuickAdd();
   const [subjects, setSubjects] = useState<Subject[] | null>(null);
@@ -45,7 +47,7 @@ export default function SubjectsPage() {
       setDescription("");
       toast.success(`Added ${subject.name}`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not reach the server");
+      setError(err instanceof ApiError ? err.message : "The server didn’t answer. Check your connection and try again.");
     }
   }
 
@@ -59,7 +61,7 @@ export default function SubjectsPage() {
       toast.success("Subject deleted");
     } catch (err) {
       setSubjects((prev) => (removed ? [...(prev ?? []), removed] : prev));
-      toast.error(err instanceof ApiError ? err.message : "Could not delete this subject");
+      toast.error(err instanceof ApiError ? err.message : "This subject didn’t get deleted. Try again.");
     }
   }
 
@@ -81,15 +83,15 @@ export default function SubjectsPage() {
       invalidate("subjects");
       setDraft(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not reach the server");
+      setError(err instanceof ApiError ? err.message : "The server didn’t answer. Check your connection and try again.");
     }
   }
 
   return (
     <div>
-      <h1 className="px-1 pt-3 pb-6 title">Your subjects</h1>
-      {error && <p role="alert" className="mb-3 px-1 text-ui text-bad">{error}</p>}
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <h1 className="pt-3 pb-6 title">Your subjects</h1>
+      {error && <p role="alert" className="mb-3 text-ui text-bad">{error}</p>}
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {subjects === null &&
           !error &&
           [0, 1, 2].map((i) => (
@@ -142,7 +144,7 @@ export default function SubjectsPage() {
         )}
       </ul>
       {subjects !== null && subjects.length === 0 && (
-        <p className="mt-6 px-1 text-ui">
+        <p className="mt-6 text-ui">
           Or{" "}
           <button type="button" onClick={() => quickAdd.open()} className="link">
             add a file

@@ -53,7 +53,7 @@ export default function FlashcardsSection({ topicId, topicName }: { topicId: num
       setBack("");
       toast.success("Flashcard added");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not reach the server");
+      setError(err instanceof ApiError ? err.message : "The server didn’t answer. Check your connection and try again.");
     }
   }
 
@@ -69,7 +69,7 @@ export default function FlashcardsSection({ topicId, topicName }: { topicId: num
       invalidate("dashboard");
       setEditing(null);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Could not save this flashcard");
+      toast.error(err instanceof ApiError ? err.message : "This card didn’t save. Try again.");
     }
   }
 
@@ -83,7 +83,7 @@ export default function FlashcardsSection({ topicId, topicName }: { topicId: num
       toast.success("Flashcard deleted");
     } catch (err) {
       setCards((prev) => (removed ? [...(prev ?? []), removed] : prev));
-      toast.error(err instanceof ApiError ? err.message : "Could not delete this flashcard");
+      toast.error(err instanceof ApiError ? err.message : "This card didn’t get deleted. Try again.");
     }
   }
 
@@ -91,7 +91,7 @@ export default function FlashcardsSection({ topicId, topicName }: { topicId: num
     <div className="space-y-3">
       <GenerateBar topicId={topicId} kind="flashcards" onDone={() => { void load(); invalidate("dashboard"); }} />
       {cards === null && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {[0, 1].map((i) => (
             <div key={i} className="card p-6">
               <Skeleton className="h-4 w-4/5" />
@@ -103,7 +103,7 @@ export default function FlashcardsSection({ topicId, topicName }: { topicId: num
       {cards?.length === 0 && <EmptyState title="No cards yet" message="Make them from your files, or write your own below. They show up in Review when they’re due." />}
       {cards && cards.length > 0 && (
         <>
-          <div className="flex items-center justify-between gap-3 px-1 pt-4">
+          <div className="flex items-center justify-between gap-3 pt-4">
             <h2 className="text-heading font-semibold">
               {cards.length} {cards.length === 1 ? "card" : "cards"}
             </h2>
@@ -113,7 +113,7 @@ export default function FlashcardsSection({ topicId, topicName }: { topicId: num
               name={topicName || "Flashcards"}
             />
           </div>
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {cards.map((c) => (
               <li key={c.id} className="card group relative flex flex-col p-6">
                 {editing?.id === c.id ? (
@@ -152,15 +152,17 @@ export default function FlashcardsSection({ topicId, topicName }: { topicId: num
         </>
       )}
 
-      <form onSubmit={onCreate} className="!mt-8 max-w-xl rounded-box p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
-        <h2 className="mb-3 text-heading font-semibold">Write a card</h2>
-        <div className="space-y-2">
-          <textarea required rows={2} maxLength={5000} placeholder="Question" aria-label="Question" value={front} onChange={(e) => setFront(e.target.value)} className="field" />
-          <textarea required rows={2} maxLength={5000} placeholder="Answer" aria-label="Answer" value={back} onChange={(e) => setBack(e.target.value)} className="field" />
-        </div>
-        {error && <p role="alert" className="mt-2 text-ui text-bad">{error}</p>}
-        <Button type="submit" className="btn-sm mt-3">Add card</Button>
-      </form>
+      {(cards || error) && (
+        <form onSubmit={onCreate} className="!mt-8 max-w-xl rounded-box p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
+          <h2 className="mb-3 text-heading font-semibold">Write a card</h2>
+          <div className="space-y-2">
+            <textarea required rows={2} maxLength={5000} placeholder="Question" aria-label="Question" value={front} onChange={(e) => setFront(e.target.value)} className="field" />
+            <textarea required rows={2} maxLength={5000} placeholder="Answer" aria-label="Answer" value={back} onChange={(e) => setBack(e.target.value)} className="field" />
+          </div>
+          {error && <p role="alert" className="mt-2 text-ui text-bad">{error}</p>}
+          <Button type="submit" className="btn-sm mt-3">Add card</Button>
+        </form>
+      )}
     </div>
   );
 }

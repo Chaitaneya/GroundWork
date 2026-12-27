@@ -83,9 +83,11 @@
   --radius-box: 0.75rem;
   --radius-sheet: 1rem;
 
-  --shadow-sheet: 0 0 0 1px var(--color-line), 0 1px 2px rgb(18 20 26 / 0.04);
-  --shadow-page: 0 0 0 1px rgb(18 20 26 / 0.08), 0 1px 3px rgb(18 20 26 / 0.07), 0 12px 28px -16px rgb(18 20 26 / 0.22);
-  --shadow-float: 0 0 0 1px var(--color-line), 0 4px 10px rgb(18 20 26 / 0.08), 0 24px 56px -16px rgb(18 20 26 / 0.32);
+  /* Shadows are ink, not black: a shadow on paper takes the colour around it. */
+  --color-shade: light-dark(#1c2a6b, #020308);
+  --shadow-sheet: 0 0 0 1px var(--color-line), 0 1px 2px color-mix(in srgb, var(--color-shade) 5%, transparent);
+  --shadow-page: 0 0 0 1px color-mix(in srgb, var(--color-shade) 9%, transparent), 0 1px 3px color-mix(in srgb, var(--color-shade) 8%, transparent), 0 12px 28px -16px color-mix(in srgb, var(--color-shade) 30%, transparent);
+  --shadow-float: 0 0 0 1px var(--color-line), 0 4px 10px color-mix(in srgb, var(--color-shade) 9%, transparent), 0 24px 56px -16px color-mix(in srgb, var(--color-shade) 42%, transparent);
 
   /* Springs, sampled. They settle like an object, not like a timer. */
   --ease-spring: linear(0, 0.06, 0.186, 0.329, 0.466, 0.584, 0.682, 0.76, 0.821, 0.868, 0.903, 0.929, 0.949, 0.963, 0.973, 0.981, 0.986, 0.99, 0.993, 0.995, 0.997, 0.998, 1);
@@ -115,11 +117,18 @@
     @apply bg-desk font-sans text-body text-soft antialiased;
     font-synthesis-weight: none;
     overflow-x: clip;
+    overflow-wrap: break-word;
+    /* A quote mark hangs outside the edge, so the words line up. */
+    hanging-punctuation: first;
   }
   /* Pulling down reloads a page on a phone, and an open PDF would be gone. */
   html:has(.workspace),
   html:has(.workspace) body {
     overscroll-behavior: none;
+  }
+  /* On Windows a scrollbar takes room. Keep that room, or the page jumps sideways. */
+  html:has(.topbar.library) {
+    scrollbar-gutter: stable;
   }
   /* An iPhone paints this colour behind the clock and the address bar. */
   body:has(.start, .workspace) {
@@ -171,6 +180,20 @@
   textarea,
   select {
     color: var(--color-ink);
+    accent-color: var(--color-brand);
+    caret-color: var(--color-pen);
+  }
+  /* Chrome paints saved logins pale blue, and olive in the dark. */
+  input:autofill {
+    -webkit-text-fill-color: var(--color-ink);
+    box-shadow: inset 0 0 0 100px var(--color-sheet);
+    transition: background-color 0s 100000s;
+  }
+  /* A zero in a key or in code can't pass for the letter O. */
+  code,
+  pre,
+  .font-mono {
+    font-variant-numeric: slashed-zero;
   }
   ::placeholder {
     color: var(--color-quiet);
@@ -192,6 +215,16 @@
     text-wrap: balance;
   }
 
+  /* Text that starts with a quote mark. Safari hangs it by itself. */
+  @supports not (hanging-punctuation: first) {
+    .hang {
+      /* As wide as the mark is in Literata. */
+      margin-left: -0.526em;
+      padding-left: 0.526em;
+      text-indent: -0.526em;
+    }
+  }
+
   /* ---------- surfaces ---------- */
   .sheet {
     @apply rounded-sheet bg-sheet;
@@ -206,7 +239,7 @@
     transition: box-shadow 160ms ease-out;
   }
   .card-interactive:hover {
-    box-shadow: 0 0 0 1.5px var(--color-pen), 0 10px 24px -14px rgb(18 20 26 / 0.3);
+    box-shadow: 0 0 0 1.5px var(--color-pen), 0 10px 24px -14px color-mix(in srgb, var(--color-shade) 38%, transparent);
   }
   .badge {
     @apply inline-flex h-6 items-center rounded-md bg-well px-2 text-[0.75rem] font-semibold whitespace-nowrap text-soft;
@@ -236,8 +269,8 @@
     @apply absolute inset-0 rounded-lg;
     background: light-dark(#ffffff, #1d212b);
     box-shadow:
-      0 0 0 1px light-dark(rgb(18 20 26 / 0.11), rgb(255 255 255 / 0.12)),
-      0 1px 3px rgb(18 20 26 / 0.05);
+      0 0 0 1px light-dark(color-mix(in srgb, var(--color-shade) 14%, transparent), rgb(255 255 255 / 0.12)),
+      0 1px 3px color-mix(in srgb, var(--color-shade) 6%, transparent);
     transition:
       transform var(--spring),
       box-shadow 240ms ease-out;
@@ -252,7 +285,7 @@
       content: "";
       @apply absolute top-0 right-0 size-12 rounded-bl-md;
       background: linear-gradient(225deg, transparent 50%, light-dark(#eceff6, #2c3240) 50.5%, light-dark(#f8f9fc, #252a36));
-      filter: drop-shadow(-1px 1.5px 1.5px rgb(18 20 26 / 0.12));
+      filter: drop-shadow(-1px 1.5px 1.5px color-mix(in srgb, var(--color-shade) 15%, transparent));
     }
   }
   .paper:nth-child(1) {
@@ -264,9 +297,9 @@
   .paper:nth-child(3) {
     @apply flex flex-col items-center justify-center gap-4 px-6 text-center;
     box-shadow:
-      0 0 0 1px light-dark(rgb(18 20 26 / 0.11), rgb(255 255 255 / 0.12)),
-      0 2px 4px rgb(18 20 26 / 0.05),
-      0 20px 40px -26px rgb(18 20 26 / 0.4);
+      0 0 0 1px light-dark(color-mix(in srgb, var(--color-shade) 14%, transparent), rgb(255 255 255 / 0.12)),
+      0 2px 4px color-mix(in srgb, var(--color-shade) 6%, transparent),
+      0 20px 40px -26px color-mix(in srgb, var(--color-shade) 50%, transparent);
   }
   @media (hover: hover) {
     .pile:hover .paper:nth-child(1) {
@@ -286,7 +319,7 @@
     transform: translateY(-10px);
     box-shadow:
       0 0 0 2.5px var(--color-brand),
-      0 34px 60px -26px rgb(18 20 26 / 0.45);
+      0 34px 60px -26px color-mix(in srgb, var(--color-shade) 56%, transparent);
   }
   .pile:hover .btn-primary {
     background: var(--color-brand-deep);
@@ -417,7 +450,7 @@
   .article .small {
     @apply text-note text-quiet;
   }
-  .article .table {
+  .article .tablebox {
     overflow-x: auto;
   }
   .article table {
@@ -500,6 +533,18 @@
   .note pre code {
     padding: 0;
   }
+  .note .tablebox {
+    @apply overflow-x-auto;
+  }
+  .note table {
+    @apply w-full border-collapse text-left font-sans text-ui leading-snug;
+  }
+  .note :is(th, td) {
+    @apply min-w-24 border-b border-line py-2.5 pr-4 align-top;
+  }
+  .note th {
+    @apply text-note font-medium text-quiet;
+  }
   .note a {
     text-decoration: underline;
     text-underline-offset: 0.18em;
@@ -548,10 +593,12 @@
     /* What we scroll to stays clear of the part that is off the screen. */
     scroll-padding-bottom: calc(var(--hidden, 0px) + 1.25rem);
   }
-  /* Text fades out under the tabs and above the question box. */
+  /* Text fades out under the tabs and above the question box. A straight fade has
+     an edge you can see, so this one eases out. */
   .panel-head,
   .panel-foot {
     @apply relative z-1;
+    --fade: var(--color-sheet), color-mix(in srgb, var(--color-sheet) 74%, transparent) 19%, color-mix(in srgb, var(--color-sheet) 38%, transparent) 47%, color-mix(in srgb, var(--color-sheet) 13%, transparent) 73%, transparent;
   }
   .panel-head::after,
   .panel-foot::before {
@@ -560,11 +607,11 @@
   }
   .panel-head::after {
     @apply top-full h-3;
-    background: linear-gradient(var(--color-sheet), transparent);
+    background: linear-gradient(var(--fade));
   }
   .panel-foot::before {
     @apply bottom-full h-6;
-    background: linear-gradient(transparent, var(--color-sheet));
+    background: linear-gradient(to top, var(--fade));
   }
   @media (min-width: 1024px), (min-width: 640px) and (max-height: 500px) {
     .panel {
@@ -637,7 +684,7 @@
     @apply bg-sheet text-ink;
     box-shadow:
       inset 0 0 0 1px var(--color-line),
-      0 1px 2px rgb(18 20 26 / 0.04);
+      0 1px 2px color-mix(in srgb, var(--color-shade) 5%, transparent);
   }
   .btn-quiet:hover:not(:disabled) {
     @apply bg-well;
@@ -688,7 +735,8 @@
     border-color: color-mix(in srgb, var(--color-quiet) 45%, var(--color-line));
   }
   .field:focus {
-    @apply border-pen outline-none;
+    @apply border-pen;
+    outline: 2px solid transparent; /* Windows' high contrast shows this one */
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-pen) 18%, transparent);
   }
   .field:disabled {
@@ -715,7 +763,7 @@
     @apply absolute inset-y-1 left-1 rounded-lg;
     background: light-dark(#fff, #39404f);
     width: calc((100% - 0.5rem) / var(--n));
-    box-shadow: 0 0 0 0.5px rgb(18 20 26 / 0.08), 0 1px 3px rgb(18 20 26 / 0.14);
+    box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--color-shade) 10%, transparent), 0 1px 3px color-mix(in srgb, var(--color-shade) 18%, transparent);
     transform: translateX(calc(100% * var(--i)));
     transition: transform var(--quick);
   }
@@ -757,7 +805,7 @@
     opacity: 0;
     transform: translateY(12px) scale(0.98);
     transition:
-      opacity 180ms ease-out,
+      opacity 220ms ease-out,
       transform var(--quick),
       overlay 330ms allow-discrete,
       display 330ms allow-discrete;
@@ -770,7 +818,7 @@
     background: rgb(12 14 20 / 0.45);
     opacity: 0;
     transition:
-      opacity 240ms ease-out,
+      opacity 220ms ease-out,
       overlay 330ms allow-discrete,
       display 330ms allow-discrete;
   }
@@ -911,7 +959,7 @@
     @apply bg-brand;
   }
   .divider:focus-visible {
-    outline: none;
+    outline: 2px solid transparent;
   }
 
   /* Where you type. */
@@ -923,6 +971,7 @@
   }
   .composer:focus-within {
     @apply border-pen;
+    outline: 2px solid transparent;
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-pen) 18%, transparent);
   }
   .composer textarea {
@@ -950,8 +999,8 @@
     @apply absolute inset-0 flex flex-col justify-center overflow-y-auto rounded-box px-6 py-5;
     background: light-dark(#fff, #1d212b);
     box-shadow:
-      0 0 0 1px light-dark(rgb(18 20 26 / 0.1), rgb(255 255 255 / 0.11)),
-      0 10px 24px -16px rgb(18 20 26 / 0.3);
+      0 0 0 1px light-dark(color-mix(in srgb, var(--color-shade) 12%, transparent), rgb(255 255 255 / 0.11)),
+      0 10px 24px -16px color-mix(in srgb, var(--color-shade) 38%, transparent);
     -webkit-backface-visibility: hidden;
     backface-visibility: hidden;
   }

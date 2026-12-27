@@ -17,7 +17,7 @@ def get_owned_note(db: DbSession, user_id: int, note_id: int) -> Note:
         .where(Note.id == note_id, Subject.user_id == user_id)
     )
     if note is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Note not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This note is gone, or it belongs to another account.")
     return note
 
 

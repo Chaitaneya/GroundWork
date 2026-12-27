@@ -20,7 +20,7 @@ export default function AuthShell({
           <Logo />
         </a>
       </header>
-      <main className="flex flex-1 items-center justify-center px-3 pt-8 pb-16">
+      <main className="flex flex-1 items-center justify-center px-4 pt-8 pb-16">
         <div className="w-full max-w-[27rem]">
           <div className="sheet rise p-6 sm:p-9">
             <h1 className="title !text-[1.875rem]">{title}</h1>

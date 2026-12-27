@@ -21,7 +21,7 @@ const Go = ({ to, children }: { to: string; children: ReactNode }) => (
 function Table({ rows, label }: { rows: ReactNode[][]; label: string }) {
   const [head, ...body] = rows;
   return (
-    <div className="table" role="region" aria-label={label} tabIndex={0}>
+    <div className="tablebox" role="region" aria-label={label} tabIndex={0}>
       <table>
         <thead>
           <tr>

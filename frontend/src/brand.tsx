@@ -15,11 +15,12 @@ export function Icon({ size = 30, className }: { size?: number; className?: stri
   );
 }
 
-export function Logo({ className = "" }: { className?: string }) {
+/** `narrow`: only the mark on a small phone, where the bar holds more buttons. */
+export function Logo({ className = "", narrow }: { className?: string; narrow?: boolean }) {
   return (
     <span className={`inline-flex items-center gap-2 ${className}`}>
       <Icon size={31} />
-      <span className="text-[1.25rem] leading-none font-bold tracking-[-0.035em] text-ink">GroundWork</span>
+      <span className={`${narrow ? "max-[419px]:hidden" : ""} text-[1.25rem] leading-none font-bold tracking-[-0.035em] text-ink`}>GroundWork</span>
     </span>
   );
 }

@@ -31,7 +31,7 @@ def get_owned_quiz(db: DbSession, user_id: int, quiz_id: int) -> Quiz:
         .where(Quiz.id == quiz_id, Subject.user_id == user_id)
     )
     if quiz is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Quiz not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This quiz is gone, or it belongs to another account.")
     return quiz
 
 
@@ -39,19 +39,19 @@ def validate_question(body: QuestionCreate) -> None:
     """The shape rules Pydantic can't express: per-type requirements."""
     if body.qtype in ("mcq", "true_false"):
         if len(body.options) < 2:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Need at least 2 options")
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Add two options or more.")
         if sum(o.is_correct for o in body.options) != 1:
             raise HTTPException(
-                status.HTTP_400_BAD_REQUEST, "Exactly one option must be marked correct"
+                status.HTTP_400_BAD_REQUEST, "Mark one option as the right one."
             )
         if body.qtype == "true_false" and len(body.options) != 2:
             raise HTTPException(
-                status.HTTP_400_BAD_REQUEST, "True/false questions need exactly 2 options"
+                status.HTTP_400_BAD_REQUEST, "A true or false question has two options."
             )
     else:  # short_answer
         if not body.answer_text or not body.answer_text.strip():
             raise HTTPException(
-                status.HTTP_400_BAD_REQUEST, "Short-answer questions need an answer_text"
+                status.HTTP_400_BAD_REQUEST, "Add the right answer."
             )
 
 
@@ -151,7 +151,7 @@ def delete_question(question_id: int, user: CurrentUser, db: DbSession):
         .where(Question.id == question_id, Subject.user_id == user.id)
     )
     if question is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Question not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This question is gone, or it belongs to another account.")
     db.delete(question)
     db.commit()
 
@@ -178,7 +178,7 @@ def submit_attempt(quiz_id: int, body: AttemptSubmit, user: CurrentUser, db: DbS
         .where(Question.quiz_id == quiz_id)
     ).all()
     if not questions:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This quiz has no questions")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This quiz has no questions yet. Add one first.")
 
     by_id = {q.id: q for q in questions}
     given = {a.question_id: a.given_answer for a in body.answers}
@@ -234,7 +234,7 @@ def accept_answer(attempt_id: int, question_id: int, user: CurrentUser, db: DbSe
         )
     )
     if answer is None or not answer.given_answer.strip():
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Answer not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This answer is gone, or it belongs to another account.")
     answer.is_correct = True
     db.flush()
     marks = db.scalars(select(AttemptAnswer.is_correct).where(AttemptAnswer.attempt_id == attempt_id)).all()

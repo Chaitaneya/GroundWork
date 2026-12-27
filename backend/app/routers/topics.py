@@ -25,7 +25,7 @@ def get_owned_topic(db: DbSession, user_id: int, topic_id: int) -> Topic:
         .where(Topic.id == topic_id, Subject.user_id == user_id)
     )
     if topic is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Topic not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This topic is gone, or it belongs to another account.")
     return topic
 
 
@@ -48,7 +48,7 @@ def create_topic(subject_id: int, body: TopicCreate, user: CurrentUser, db: DbSe
         select(Topic).where(Topic.subject_id == subject_id, Topic.name == body.name)
     )
     if duplicate:
-        raise HTTPException(status.HTTP_409_CONFLICT, "This subject already has that topic")
+        raise HTTPException(status.HTTP_409_CONFLICT, "This subject already has a topic with this name.")
     next_position = db.scalar(
         select(func.count()).select_from(Topic).where(Topic.subject_id == subject_id)
     )
@@ -73,7 +73,7 @@ def update_topic(topic_id: int, body: TopicUpdate, user: CurrentUser, db: DbSess
     topic = get_owned_topic(db, user.id, topic_id)
     clash = select(Topic.id).where(Topic.subject_id == topic.subject_id, Topic.name == body.name, Topic.id != topic.id)
     if body.name and db.scalar(clash):
-        raise HTTPException(status.HTTP_409_CONFLICT, "This subject already has that topic")
+        raise HTTPException(status.HTTP_409_CONFLICT, "This subject already has a topic with this name.")
     for field, value in body.model_dump(exclude_none=True).items():
         setattr(topic, field, value)
     db.commit()

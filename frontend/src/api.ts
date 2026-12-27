@@ -4,7 +4,7 @@
 // 127.0.0.1 rather than localhost, deliberately: localhost resolves to BOTH
 // ::1 and 127.0.0.1, and uvicorn binds IPv4 only by default. Chrome tries
 // ::1 first, finds nothing listening, and hangs until ERR_CONNECTION_TIMED_OUT
-// — which the UI reports as "Could not reach the server" even though the
+// — which the UI reports as "The server didn’t answer. Check your connection and try again." even though the
 // backend is up and healthy. Whether it happens at all depends on which
 // family the browser picks, so the bug comes and goes. Pinning IPv4 makes it
 // deterministic. Override with VITE_API_URL for anything non-local.

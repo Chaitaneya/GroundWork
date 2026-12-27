@@ -23,7 +23,7 @@ from ..schemas import (
     DocumentOut,
     YouTubeRequest,
 )
-from ..stuck import READING, give_up_on_old, started_after
+from ..stuck import READING, give_up_on_old, nothing_to_read, started_after
 from .topics import get_owned_topic
 
 router = APIRouter(prefix="/api", tags=["documents"])
@@ -46,7 +46,7 @@ def get_owned_document(db: DbSession, user_id: int, document_id: int) -> Documen
         .where(Document.id == document_id, Subject.user_id == user_id)
     )
     if document is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This file is gone, or it belongs to another account.")
     return document
 
 
@@ -189,16 +189,16 @@ def upload_document(
     filename = stem[: 255 - len(ending)] + ending  # a cut at the end would lose the .pdf
     if not filename.lower().endswith(ALLOWED_EXTENSIONS):
         raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "Only .pdf, .txt, and .md files are supported"
+            status.HTTP_400_BAD_REQUEST, "The library takes PDF, TXT and MD files."
         )
 
     data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(
-            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "File is larger than 25 MB"
+            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "This file is larger than 25 MB."
         )
     if not data:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "File is empty")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This file is empty.")
     if not filename.lower().endswith(".pdf"):
         data = clean_text(read_text(data)).encode()  # so the page shows what the AI reads
 
@@ -319,7 +319,7 @@ def chat_with_document(
     the question, answer strictly from them, return the cited passages."""
     document = get_owned_document(db, user.id, document_id)
     if document.status != "ready":
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Document is not processed yet")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "We’re still reading this file. Ask again in a moment.")
 
     try:
         ai.ensure_chunk_embeddings(db, document.topic_id)
@@ -336,7 +336,7 @@ def chat_with_document(
             ).all()
         )
         if not chunks:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "No indexed text in this document")
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "We found no words in this file, so there’s nothing to ask about.")
         reply = ai.answer_about_document(
             body.question, [(t.role, t.content) for t in body.history], chunks
         )
@@ -382,9 +382,7 @@ def chat_with_topic(request: Request, topic_id: int, body: ChatRequest, user: Cu
             ).all()
         )
         if not chunks:
-            raise HTTPException(
-                status.HTTP_400_BAD_REQUEST, "No indexed text in this topic yet"
-            )
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, nothing_to_read(db, topic_id))
         reply = ai.answer_about_document(
             body.question, [(t.role, t.content) for t in body.history], chunks
         )

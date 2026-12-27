@@ -15,7 +15,12 @@ describe("readText", () => {
   it("stops at the limit, also when nobody says how long it is", async () => {
     expect(await readText(post("x".repeat(101)), 100)).toBeNull();
     let sent = 0;
-    const endless = new ReadableStream<Uint8Array>({ pull: (c) => c.enqueue(new Uint8Array(1000).fill(120 + 0 * sent++)) });
+    const endless = new ReadableStream<Uint8Array>({
+      pull(c) {
+        sent++;
+        c.enqueue(new Uint8Array(1000).fill(120));
+      },
+    });
     expect(await readText(post(endless), 10_000)).toBeNull();
     expect(sent).toBeLessThan(20);
   });

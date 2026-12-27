@@ -7,6 +7,7 @@ import { useToast } from "../components/Toast";
 import { openAt } from "../find";
 import { locatorLabel } from "../format";
 import SwipeCard, { Pile, type SwipeHandle } from "../tool/SwipeCard";
+import { useTitle } from "../title";
 
 type Rating = 1 | 2 | 3 | 4;
 const RATINGS: { value: Rating; label: string; means: string }[] = [
@@ -41,6 +42,7 @@ function CardSource({ card }: { card: QueueCard }) {
 }
 
 export default function ReviewPage() {
+  useTitle("Review");
   const toast = useToast();
   const [queue, setQueue] = useState<QueueCard[] | null>(null);
   const [error, setError] = useState("");
@@ -120,13 +122,13 @@ export default function ReviewPage() {
 
   return (
     <div className="mx-auto flex max-w-xl flex-col pt-2 sm:pt-6">
-      <div className="flex items-center gap-3 px-1">
+      <div className="flex items-center gap-3">
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
           <div className="h-full origin-left rounded-full bg-brand transition-transform duration-500 ease-spring" style={{ transform: `scaleX(${done / (done + queue.length)})` }} />
         </div>
         <p className="text-note font-medium text-quiet">{queue.length} left</p>
       </div>
-      <h1 className="mt-5 px-1 text-ui font-medium text-quiet">
+      <h1 className="mt-5 text-ui font-medium text-quiet">
         {card.topic_name}, {card.subject_name}
       </h1>
 
@@ -163,7 +165,7 @@ export default function ReviewPage() {
           {RATINGS.map((r) => (
             <button key={r.value} type="button" onClick={() => rate(r.value)} className={`btn !h-16 flex-col !gap-0 !px-1 ${r.value === 3 ? "btn-primary" : "btn-quiet"} !rounded-box`}>
               {r.label}
-              <span className={`text-[0.6875rem] font-medium ${r.value === 3 ? "opacity-70" : "text-quiet"}`}>{r.means}</span>
+              <span className={`text-[0.75rem] font-medium ${r.value === 3 ? "opacity-70" : "text-quiet"}`}>{r.means}</span>
             </button>
           ))}
         </div>

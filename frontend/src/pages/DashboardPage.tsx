@@ -7,6 +7,7 @@ import Button from "../components/Button";
 import { PlusIcon } from "../components/icons";
 import { useQuickAdd } from "../components/QuickAdd";
 import Skeleton from "../components/Skeleton";
+import { useTitle } from "../title";
 
 function DashboardSkeleton() {
   return (
@@ -51,6 +52,7 @@ function SlippingTopic({ t }: { t: TopicStat }) {
 const weekday = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en", { weekday: "short" });
 
 export default function DashboardPage() {
+  useTitle("Home");
   const quickAdd = useQuickAdd();
   const { user } = useAuth();
   const [data, setData] = useState<Dashboard | null>(null);

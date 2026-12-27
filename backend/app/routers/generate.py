@@ -102,7 +102,7 @@ def question_sources(question_id: int, user: CurrentUser, db: DbSession):
         .where(Question.id == question_id, Subject.user_id == user.id)
     )
     if owned is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Question not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This question is gone, or it belongs to another account.")
     return db.scalars(
         select(DocumentChunk)
         .join(QuestionSource, QuestionSource.chunk_id == DocumentChunk.id)

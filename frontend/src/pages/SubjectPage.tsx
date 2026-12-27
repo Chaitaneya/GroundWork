@@ -17,6 +17,7 @@ import {
   type Subject,
   type Topic,
 } from "../api";
+import { useTitle } from "../title";
 
 interface Draft {
   id: number;
@@ -33,6 +34,7 @@ export default function SubjectPage() {
   // The list you came from already knew the name. Show it at once.
   const from = useLocation().state as { subject?: Subject } | null;
   const [subject, setSubject] = useState<Subject | null>(from?.subject ?? null);
+  useTitle(subject?.name);
   const [topics, setTopics] = useState<Topic[] | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -64,7 +66,7 @@ export default function SubjectPage() {
       setDescription("");
       toast.success(`Added ${topic.name}`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not reach the server");
+      setError(err instanceof ApiError ? err.message : "The server didn’t answer. Check your connection and try again.");
     }
   }
 
@@ -80,7 +82,7 @@ export default function SubjectPage() {
       toast.success("Topic deleted");
     } catch (err) {
       setTopics((prev) => (removed ? [...(prev ?? []), removed] : prev));
-      toast.error(err instanceof ApiError ? err.message : "Could not delete this topic");
+      toast.error(err instanceof ApiError ? err.message : "This topic didn’t get deleted. Try again.");
     }
   }
 
@@ -99,7 +101,7 @@ export default function SubjectPage() {
       invalidate("dashboard");
       setDraft(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not reach the server");
+      setError(err instanceof ApiError ? err.message : "The server didn’t answer. Check your connection and try again.");
     }
   }
 
@@ -117,7 +119,7 @@ export default function SubjectPage() {
 
   return (
     <div>
-      <div className="px-1 pt-2 pb-7">
+      <div className="pt-2 pb-7">
         <Link to="/subjects" className="inline-flex items-center gap-1.5 text-ui font-medium text-quiet transition-colors hover:text-ink">
           <ArrowLeftIcon className="h-4 w-4" />
           All subjects
@@ -184,15 +186,17 @@ export default function SubjectPage() {
           )}
         </section>
 
-        <form onSubmit={onCreate} className="rounded-box p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
-          <h2 className="mb-3 text-heading font-semibold">Add a topic</h2>
-          <div className="space-y-2">
-            <input required maxLength={200} placeholder="Process scheduling" aria-label="Topic name" value={name} onChange={(e) => setName(e.target.value)} className="field" />
-            <input maxLength={2000} placeholder="What it covers (optional)" aria-label="Description" value={description} onChange={(e) => setDescription(e.target.value)} className="field" />
-          </div>
-          {error && <p role="alert" className="mt-2 text-ui text-bad">{error}</p>}
-          <Button type="submit" className="btn-sm mt-3">Add topic</Button>
-        </form>
+        {(topics || error) && (
+          <form onSubmit={onCreate} className="rounded-box p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
+            <h2 className="mb-3 text-heading font-semibold">Add a topic</h2>
+            <div className="space-y-2">
+              <input required maxLength={200} placeholder="Process scheduling" aria-label="Topic name" value={name} onChange={(e) => setName(e.target.value)} className="field" />
+              <input maxLength={2000} placeholder="What it covers (optional)" aria-label="Description" value={description} onChange={(e) => setDescription(e.target.value)} className="field" />
+            </div>
+            {error && <p role="alert" className="mt-2 text-ui text-bad">{error}</p>}
+            <Button type="submit" className="btn-sm mt-3">Add topic</Button>
+          </form>
+        )}
       </div>
     </div>
   );

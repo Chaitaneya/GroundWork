@@ -7,8 +7,10 @@ import Button from "../components/Button";
 import Field from "../components/Field";
 import GoogleSignInButton from "../components/GoogleSignInButton";
 import PasswordInput from "../components/PasswordInput";
+import { useTitle } from "../title";
 
 export default function RegisterPage() {
+  useTitle("Create an account");
   const { signIn } = useAuth();
   const navigate = useNavigate();
   const [displayName, setDisplayName] = useState("");

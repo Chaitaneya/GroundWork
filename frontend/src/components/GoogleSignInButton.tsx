@@ -23,27 +23,33 @@ export default function GoogleSignInButton() {
   return (
     <div className="mt-5 border-t border-line pt-5">
       <div ref={box} className="flex min-h-11 justify-center [color-scheme:light]">
+        {/* Google decides how it looks inside. We only give it our corners. */}
         {width > 0 && (
-          <GoogleOAuthProvider clientId={CLIENT_ID}>
-            <GoogleLogin
-              theme={matchMedia("(prefers-color-scheme: dark)").matches ? "filled_black" : "outline"}
-              shape="rectangular"
-              size="large"
-              text="continue_with"
-              width={width}
-              onSuccess={async ({ credential }) => {
-                if (!credential) return failed();
-                try {
-                  await signInWithGoogle(credential);
-                  navigate("/dashboard");
-                } catch (err) {
-                  if (err instanceof ApiError) toast.error(err.message);
-                  else failed();
-                }
-              }}
-              onError={failed}
-            />
-          </GoogleOAuthProvider>
+          <div
+            className="relative h-10 overflow-hidden rounded-[0.625rem] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_1px_var(--color-line)] focus-within:outline-[2.5px] focus-within:outline-offset-2 focus-within:outline-pen"
+            style={{ width }}
+          >
+            <GoogleOAuthProvider clientId={CLIENT_ID}>
+              <GoogleLogin
+                theme={matchMedia("(prefers-color-scheme: dark)").matches ? "filled_black" : "outline"}
+                shape="rectangular"
+                size="large"
+                text="continue_with"
+                width={width}
+                onSuccess={async ({ credential }) => {
+                  if (!credential) return failed();
+                  try {
+                    await signInWithGoogle(credential);
+                    navigate("/dashboard");
+                  } catch (err) {
+                    if (err instanceof ApiError) toast.error(err.message);
+                    else failed();
+                  }
+                }}
+                onError={failed}
+              />
+            </GoogleOAuthProvider>
+          </div>
         )}
       </div>
     </div>

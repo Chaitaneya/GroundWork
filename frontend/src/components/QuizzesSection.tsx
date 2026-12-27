@@ -33,7 +33,7 @@ export default function QuizzesSection({ topicId }: { topicId: number }) {
       setTitle("");
       toast.success(`Created ${quiz.title}`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not reach the server");
+      setError(err instanceof ApiError ? err.message : "The server didn’t answer. Check your connection and try again.");
     }
   }
 
@@ -47,7 +47,7 @@ export default function QuizzesSection({ topicId }: { topicId: number }) {
       toast.success("Quiz deleted");
     } catch (err) {
       setQuizzes((prev) => (removed ? [...(prev ?? []), removed] : prev));
-      toast.error(err instanceof ApiError ? err.message : "Could not delete this quiz");
+      toast.error(err instanceof ApiError ? err.message : "This quiz didn’t get deleted. Try again.");
     }
   }
 
@@ -60,7 +60,7 @@ export default function QuizzesSection({ topicId }: { topicId: number }) {
         </div>
       )}
       {quizzes?.length === 0 && <EmptyState title="No quizzes yet" message="Make one from your files, or start an empty one below and add your own questions." />}
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {(quizzes ?? []).map((q) => (
           <li key={q.id} className="card card-interactive group relative p-6">
             <Link to={`/quizzes/${q.id}`} className="block after:absolute after:inset-0 after:rounded-box">
@@ -76,14 +76,16 @@ export default function QuizzesSection({ topicId }: { topicId: number }) {
         ))}
       </ul>
 
-      <form onSubmit={onCreate} className="!mt-8 max-w-xl rounded-box p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
-        <h2 className="mb-3 text-heading font-semibold">Start an empty quiz</h2>
-        <div className="flex gap-2">
-          <input required maxLength={255} placeholder="Normalization basics" aria-label="Quiz title" value={title} onChange={(e) => setTitle(e.target.value)} className="field flex-1" />
-          <Button type="submit">Create</Button>
-        </div>
-        {error && <p role="alert" className="mt-2 text-ui text-bad">{error}</p>}
-      </form>
+      {(quizzes || error) && (
+        <form onSubmit={onCreate} className="!mt-8 max-w-xl rounded-box p-6 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
+          <h2 className="mb-3 text-heading font-semibold">Start an empty quiz</h2>
+          <div className="flex gap-2">
+            <input required maxLength={255} placeholder="Normalization basics" aria-label="Quiz title" value={title} onChange={(e) => setTitle(e.target.value)} className="field flex-1" />
+            <Button type="submit">Create</Button>
+          </div>
+          {error && <p role="alert" className="mt-2 text-ui text-bad">{error}</p>}
+        </form>
+      )}
     </div>
   );
 }

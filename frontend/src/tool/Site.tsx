@@ -298,7 +298,7 @@ export default function Site({ info, article }: { info: PageInfo; article?: Reac
       <div className="start">
         <header className="topbar bare">
           <a href="/" aria-label="GroundWork, home" className="flex">
-            <Logo />
+            <Logo narrow={member || Boolean(connection)} />
           </a>
           <div className="relative ml-auto flex items-center gap-2">
             {member && (
@@ -315,7 +315,7 @@ export default function Site({ info, article }: { info: PageInfo; article?: Reac
         </header>
 
         {article ? (
-          <main className="mx-auto w-full max-w-[42rem] flex-1 px-5 pt-7 pb-16 sm:pt-12">
+          <main className="mx-auto w-full max-w-[42rem] flex-1 px-4 pt-7 sm:px-5 pb-16 sm:pt-12">
             {page.checked && (
               <a href="/guides" className="mb-2 -ml-2 inline-flex h-9 items-center gap-1 rounded-lg px-2 text-ui font-medium text-quiet hover:text-ink">
                 <ArrowLeftIcon className="h-4 w-4" />
@@ -329,7 +329,7 @@ export default function Site({ info, article }: { info: PageInfo; article?: Reac
             {page.paperLast && paper}
           </main>
         ) : (
-          <main className="flex flex-1 flex-col items-center justify-center px-5 pt-[clamp(1.75rem,4.6svh,3.5rem)] pb-3 text-center short:pt-1">
+          <main className="flex flex-1 flex-col items-center justify-center px-4 sm:px-5 pt-[clamp(1.75rem,4.6svh,3.5rem)] pb-3 text-center short:pt-1">
             <div key={page.path} className={page === info ? undefined : "rise"}>
               <h1 className="headline">{page.heading}</h1>
               <p className="mt-3 text-lead text-balance text-quiet short:mt-1">{page.line}</p>
@@ -350,7 +350,7 @@ export default function Site({ info, article }: { info: PageInfo; article?: Reac
           </main>
         )}
 
-        <footer className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 px-5 pt-3 pb-4 text-center text-note text-quiet sm:justify-between sm:px-6">
+        <footer className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 px-4 pt-3 sm:px-5 pb-4 text-center text-note text-quiet sm:justify-between sm:px-6">
           <p>Your file stays on your device. The AI reads its text.</p>
           <nav aria-label="More" className="flex gap-5 font-medium">
             <a href="/guides" className="hover:text-ink">

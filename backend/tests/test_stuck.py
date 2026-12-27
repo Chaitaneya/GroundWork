@@ -71,3 +71,38 @@ def test_a_late_review_counts_for_today_in_india():
     week = count_by_day(reviews, now)
     assert [day for day, _ in week] == [date(2026, 12, d) for d in range(21, 28)]
     assert week[-2:] == [(date(2026, 12, 26), 1), (date(2026, 12, 27), 1)]
+
+
+def test_the_ai_waits_for_a_file_you_just_added(topic, monkeypatch):
+    from app import ai, generation
+
+    client, db, topic_id = topic
+    document = Document(topic_id=topic_id, title="Cells", original_filename="cells.txt", status="processing", created_at=ago(seconds=2))
+    job = GenerationJob(topic_id=topic_id, kind="notes")
+    db.add_all([document, job])
+    db.commit()
+
+    def a_second_later(_):
+        document.status = "ready"
+        db.add(DocumentChunk(document_id=document.id, chunk_index=0, page_number=1, content="Cells divide."))
+        db.commit()
+
+    monkeypatch.setattr(generation, "SessionLocal", lambda bind: Session(db.get_bind(), expire_on_commit=False))
+    monkeypatch.setattr(generation, "get_engine", lambda: None)
+    monkeypatch.setattr(generation.time, "sleep", a_second_later)
+    monkeypatch.setattr(ai, "ensure_chunk_embeddings", lambda *a: 0)
+    monkeypatch.setattr(ai, "retrieve_chunks", lambda s, t: s.query(DocumentChunk).all())
+    monkeypatch.setattr(ai, "generate_structured", lambda *a, **k: [])
+    generation.run_generation_job(job.id)
+    db.refresh(job)
+    assert (job.status, job.error) == ("done", None)
+
+
+def test_an_empty_topic_says_so(topic):
+    from app.stuck import nothing_to_read
+
+    _, db, topic_id = topic
+    assert "Add a file first" in nothing_to_read(db, topic_id)
+    db.add(Document(topic_id=topic_id, title="Cells", original_filename="cells.txt", status="processing", created_at=ago(seconds=2)))
+    db.commit()
+    assert "still reading" in nothing_to_read(db, topic_id)
