@@ -132,6 +132,8 @@ There are two apps in this repo. The **open tool** is the public page above. The
 
 **No log of visits:** Cloudflare can keep a line for each visit, with the visitor's network address. We turned that off. Errors still get logged. Decision 35 says what we count instead.
 
+**Set in Cloudflare, not in the code:** two things you won't find in this repo. A rule under Security stops a network address for ten seconds when it sends a flood, because a flood could use up the day's 100,000 requests. A `_dmarc` record tells mail servers to treat email faked in our name as spam.
+
 **Cost:** each Worker request gets 10 milliseconds of computing time. Waiting for the AI doesn't count, so that's enough for passing an answer along. It isn't enough for reading PDFs on the server.
 
 ### 10. Neon stays

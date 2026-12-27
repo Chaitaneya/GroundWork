@@ -48,6 +48,8 @@ export async function askFree(input: FreeRequest, onText: (soFar: string) => voi
   // Hosts without the Worker answer with a web page or a 404.
   if (!res.ok || !res.headers.get("content-type")?.includes("text/event-stream")) {
     const body = (await res.json().catch(() => ({}))) as { code?: string };
+    // No word from our Worker: Cloudflare stopped a flood before it got there.
+    if (res.status === 429 && !body.code) throw new Error("Too many requests from your network at once. Wait ten seconds and try again.");
     if (body.code === "visitor_limit") setFreeLeft(0);
     if (body.code === "bad_request") throw new Error(input.kind === "ask" ? "That question didn’t go through. Try a shorter one." : "Those pages didn’t go through. Try fewer.");
     throw new FreeUnavailable(
