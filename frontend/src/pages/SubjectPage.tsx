@@ -71,8 +71,8 @@ export default function SubjectPage() {
   }
 
   async function onDelete(topicId: number) {
-    if (!confirm("Delete this topic with its files, cards and quizzes? You can’t undo this.")) return;
     const removed = topics?.find((t) => t.id === topicId) ?? null;
+    if (!confirm(`Delete “${removed?.name}” with its files, cards and quizzes? You can’t undo this.`)) return;
     setTopics((prev) => (prev ?? []).filter((t) => t.id !== topicId));
     try {
       await deleteTopic(topicId);
@@ -96,7 +96,7 @@ export default function SubjectPage() {
         description: draft.description.trim(),
       });
       setTopics((prev) => (prev ?? []).map((t) => (t.id === updated.id ? updated : t)));
-      invalidate(`topics:${id}`);
+      invalidate("topic"); // the list, and the page with its name on top
       invalidate("subjects");
       invalidate("dashboard");
       setDraft(null);

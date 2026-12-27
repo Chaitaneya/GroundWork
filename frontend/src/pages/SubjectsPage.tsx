@@ -52,12 +52,13 @@ export default function SubjectsPage() {
   }
 
   async function onDelete(id: number) {
-    if (!confirm("Delete this subject and everything in it? You can’t undo this.")) return;
     const removed = subjects?.find((s) => s.id === id) ?? null;
+    if (!confirm(`Delete “${removed?.name}” and everything in it? You can’t undo this.`)) return;
     setSubjects((prev) => (prev ?? []).filter((s) => s.id !== id));
     try {
       await deleteSubject(id);
       invalidate("subjects");
+      invalidate("dashboard");
       toast.success("Subject deleted");
     } catch (err) {
       setSubjects((prev) => (removed ? [...(prev ?? []), removed] : prev));
@@ -80,7 +81,8 @@ export default function SubjectsPage() {
           s.id === updated.id ? { ...updated, topic_count: s.topic_count } : s,
         ),
       );
-      invalidate("subjects");
+      invalidate("subject"); // the list, and the page with its name on top
+      invalidate("dashboard");
       setDraft(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "The server didn’t answer. Check your connection and try again.");

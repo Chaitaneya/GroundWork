@@ -668,6 +668,9 @@ We used the whole tool with a small local model (qwen2 7B). It makes more mistak
 | In a PDF table, the numbers of two columns stuck together | The newer PDF package keeps them apart |
 | Text files saved on Windows came out garbled, or stayed on "Reading it now" | The library knows the three ways Windows saves them |
 | Making cards right after an upload said that the topic had no files | It waits up to 45 seconds for the file |
+| You signed out while a page was loading. Its answer stayed behind, and the next person to sign in within 30 seconds could see it | Signing out forgets answers on their way too |
+| Signing out in one tab left the others open | All tabs sign out together |
+| Before deleting a subject, the page asked about "this subject" | It names what will be gone |
 
 ---
 

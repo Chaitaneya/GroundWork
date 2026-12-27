@@ -67,8 +67,8 @@ export default function NotesSection({ topicId }: { topicId: number }) {
   }
 
   async function onDelete(id: number) {
-    if (!confirm("Delete this note?")) return;
     const removed = notes?.find((n) => n.id === id) ?? null;
+    if (!confirm(`Delete “${removed?.title}”? You can’t undo this.`)) return;
     setNotes((prev) => (prev ?? []).filter((n) => n.id !== id));
     try {
       await deleteNote(id);

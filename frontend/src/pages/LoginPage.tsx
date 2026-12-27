@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { ApiError } from "../api";
 import { SlowNote, useAuth } from "../auth";
 import AuthShell from "../components/AuthShell";
@@ -12,7 +12,6 @@ import { useTitle } from "../title";
 export default function LoginPage() {
   useTitle("Sign in");
   const { signIn } = useAuth();
-  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -24,7 +23,6 @@ export default function LoginPage() {
     setBusy(true);
     try {
       await signIn(email, password);
-      navigate("/dashboard");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "The server didn’t answer. It may be waking up, so try again in a minute.");
     } finally {

@@ -38,8 +38,8 @@ export default function QuizzesSection({ topicId }: { topicId: number }) {
   }
 
   async function onDelete(id: number) {
-    if (!confirm("Delete this quiz with its questions and scores? You can’t undo this.")) return;
     const removed = quizzes?.find((q) => q.id === id) ?? null;
+    if (!confirm(`Delete “${removed?.title}” with its questions and scores? You can’t undo this.`)) return;
     setQuizzes((prev) => (prev ?? []).filter((q) => q.id !== id));
     try {
       await deleteQuiz(id);

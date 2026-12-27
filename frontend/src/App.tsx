@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, type CSSProperties } from "react";
 import { BrowserRouter, Link, NavLink, Outlet, Route, Routes, useLocation } from "react-router-dom";
-import { AuthProvider, RequireAuth, useAuth } from "./auth";
+import { AuthProvider, GuestsOnly, RequireAuth, useAuth } from "./auth";
 import { Logo, Reading } from "./brand";
 import { BookIcon, FileIcon, GearIcon, HomeIcon, LogOutIcon, PlusIcon, ZapIcon } from "./components/icons";
 import { QuickAddProvider, useQuickAdd } from "./components/QuickAdd";
@@ -139,8 +139,8 @@ export default function App() {
           <Suspense fallback={<Waiting />}>
             <Routes>
               <Route path="/" element={<ToTool />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/login" element={<GuestsOnly><LoginPage /></GuestsOnly>} />
+              <Route path="/register" element={<GuestsOnly><RegisterPage /></GuestsOnly>} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/status" element={<StatusPage />} />

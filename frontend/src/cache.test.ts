@@ -62,6 +62,17 @@ describe("invalidate", () => {
     expect(fetcher).toHaveBeenCalledTimes(4);
   });
 
+  it("doesn't keep an answer that was on its way when you signed out", async () => {
+    let arrive = (_: string) => {};
+    const slow = getCached("dashboard", () => new Promise<string>((done) => (arrive = done)));
+    invalidate("");
+    const next = getCached("dashboard", () => Promise.resolve("Ben's cards"));
+    arrive("Ana's cards");
+    expect(await slow).toBe("Ana's cards");
+    expect(await next).toBe("Ben's cards");
+    expect(await getCached("dashboard", () => Promise.resolve("asked again"))).toBe("Ben's cards");
+  });
+
   it("clears everything on an empty-string prefix (sign-out)", async () => {
     const fetcher = vi.fn().mockResolvedValue("v");
     await getCached("dashboard", fetcher);

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { ApiError, registerUser } from "../api";
 import { SlowNote, useAuth } from "../auth";
 import AuthShell from "../components/AuthShell";
@@ -12,7 +12,6 @@ import { useTitle } from "../title";
 export default function RegisterPage() {
   useTitle("Create an account");
   const { signIn } = useAuth();
-  const navigate = useNavigate();
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -26,7 +25,6 @@ export default function RegisterPage() {
     try {
       await registerUser(email, password, displayName);
       await signIn(email, password);
-      navigate("/dashboard");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "The server didn’t answer. It may be waking up, so try again in a minute.");
     } finally {

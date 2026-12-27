@@ -191,7 +191,7 @@ export default function TopicPage() {
   seen.current.add(tab);
 
   async function onDelete(doc: Document) {
-    if (!confirm(`Delete ${doc.title}? You can’t undo this.`)) return;
+    if (!confirm(`Delete “${doc.title}”? You can’t undo this.`)) return;
     try {
       await deleteDocument(doc.id);
       await refresh();

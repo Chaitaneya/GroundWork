@@ -27,24 +27,26 @@ export async function getCached<T>(
   // Reserved synchronously, before any await, so a synchronous double-call
   // (e.g. React StrictMode's dev-only double-invoke) sees the slot already
   // taken instead of both calls racing past the miss-check.
-  const promise = fetcher()
+  const promise: Promise<T> = fetcher()
     .then((value) => {
-      store.set(key, { value, timestamp: Date.now() });
-      inFlight.delete(key);
+      // Cleared while it was on its way: it's out of date, or it belongs to the
+      // person who just signed out.
+      if (inFlight.get(key) === promise) store.set(key, { value, timestamp: Date.now() });
       return value;
     })
-    .catch((err) => {
-      inFlight.delete(key); // don't cache failures, but don't wedge the key either
-      throw err;
+    .finally(() => {
+      if (inFlight.get(key) === promise) inFlight.delete(key);
     });
   inFlight.set(key, promise);
   return promise;
 }
 
-/** Deletes every cache entry whose key starts with `keyPrefix`. Pass "" to
- *  clear everything (e.g. on sign-out). */
+/** Deletes every cache entry whose key starts with `keyPrefix`, and forgets the
+ *  answers still on their way. Pass "" to clear everything (e.g. on sign-out). */
 export function invalidate(keyPrefix: string): void {
-  for (const key of store.keys()) {
-    if (key.startsWith(keyPrefix)) store.delete(key);
+  for (const map of [store, inFlight]) {
+    for (const key of map.keys()) {
+      if (key.startsWith(keyPrefix)) map.delete(key);
+    }
   }
 }

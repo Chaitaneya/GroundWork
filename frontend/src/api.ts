@@ -26,6 +26,19 @@ export function hasToken(): boolean {
   return token !== null;
 }
 
+/** Calls you when another tab signed in or out, also if this one was asleep. */
+export function watchToken(changed: () => void): () => void {
+  const look = () => {
+    const saved = device.getItem(TOKEN_KEY);
+    if (saved === token) return;
+    token = saved;
+    changed();
+  };
+  const moments = ["storage", "pageshow", "focus"];
+  moments.forEach((m) => addEventListener(m, look));
+  return () => moments.forEach((m) => removeEventListener(m, look));
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {

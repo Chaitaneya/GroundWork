@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, resetPassword } from "../api";
+import { useAuth } from "../auth";
 import AuthShell from "../components/AuthShell";
 import Button from "../components/Button";
 import Field from "../components/Field";
@@ -18,6 +19,7 @@ export default function ResetPasswordPage() {
   useTitle("A new password");
   const [token] = useState(() => new URLSearchParams(location.hash.slice(1)).get("token") ?? "");
   const navigate = useNavigate();
+  const { signOut } = useAuth();
   const toast = useToast();
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,6 +35,7 @@ export default function ResetPasswordPage() {
     setBusy(true);
     try {
       await resetPassword(token, password);
+      signOut(); // the change ended every sign-in, also the one here
       toast.success("Password changed. Sign in with the new one.");
       navigate("/login");
     } catch (err) {

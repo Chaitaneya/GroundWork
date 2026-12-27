@@ -1,6 +1,5 @@
 import { GoogleLogin, GoogleOAuthProvider } from "@react-oauth/google";
 import { useLayoutEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { ApiError } from "../api";
 import { useAuth } from "../auth";
 import { useToast } from "./Toast";
@@ -11,7 +10,6 @@ const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
  *  so nobody meets a button that can't work. */
 export default function GoogleSignInButton() {
   const { signInWithGoogle } = useAuth();
-  const navigate = useNavigate();
   const toast = useToast();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -40,7 +38,6 @@ export default function GoogleSignInButton() {
                   if (!credential) return failed();
                   try {
                     await signInWithGoogle(credential);
-                    navigate("/dashboard");
                   } catch (err) {
                     if (err instanceof ApiError) toast.error(err.message);
                     else failed();

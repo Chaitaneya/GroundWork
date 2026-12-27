@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -14,6 +15,7 @@ import {
   login as apiLogin,
   loginWithGoogle,
   setToken,
+  watchToken,
   type User,
 } from "./api";
 import { invalidate } from "./cache";
@@ -30,6 +32,12 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+/** Clears what this tab remembers, so the next person on this computer can't see it. */
+function forget() {
+  clearFind(); // a passage from a document may be waiting there
+  invalidate("");
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -65,6 +73,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Signing out in one tab signs out the others. On a shared computer the next
+  // person would find the tab you forgot.
+  const id = useRef<number>(undefined);
+  id.current = user?.id;
+  useEffect(
+    () =>
+      watchToken(() => {
+        forget();
+        if (!hasToken()) return setUser(null);
+        fetchMe().then(
+          // Somebody else signed in. Start over, so nothing of yours stays on the screen.
+          (me) => (id.current && id.current !== me.id ? window.location.reload() : setUser(me)),
+          () => hasToken() || setUser(null),
+        );
+      }),
+    [],
+  );
+
   async function signIn(email: string, password: string) {
     await apiLogin(email, password);
     setUser(await fetchMe());
@@ -78,8 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   function signOut() {
     setToken(null);
     setUser(null);
-    clearFind(); // a passage from a document may be waiting there
-    invalidate(""); // prevent one user's cached data leaking to the next on a shared browser
+    forget();
   }
 
   async function refreshUser() {
@@ -110,18 +135,25 @@ export function useAuth(): AuthContextValue {
   return ctx;
 }
 
+/** Shows until we know who you are. */
+function Checking() {
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 p-6" role="status" aria-label="Loading">
+      <Reading />
+      <SlowNote />
+    </div>
+  );
+}
+
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { user, initializing } = useAuth();
-  if (initializing) {
-    return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-6 p-6" role="status" aria-label="Loading">
-        <Reading />
-        <SlowNote />
-      </div>
-    );
-  }
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
-  return <>{children}</>;
+  if (initializing) return <Checking />;
+  return user ? <>{children}</> : <Navigate to="/login" replace />;
+}
+
+/** The two pages for getting in. Once you're in, they lead to your library. */
+export function GuestsOnly({ children }: { children: ReactNode }) {
+  const { user, initializing } = useAuth();
+  if (initializing) return <Checking />;
+  return user ? <Navigate to="/dashboard" replace /> : <>{children}</>;
 }
