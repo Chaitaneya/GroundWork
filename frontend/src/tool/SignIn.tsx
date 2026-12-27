@@ -100,7 +100,7 @@ export default function SignIn({ open, onClose, connection, onChange, reason }: 
           <h2 id="signin-title" className="title !text-[1.5rem]">
             {connection ? providerById(connection.provider).name : "Sign in"}
           </h2>
-          <button type="button" onClick={onClose} className="btn-icon -mt-1.5 -mr-2" aria-label="Close">
+          <button type="button" onClick={onClose} className="btn-icon -mt-1.5 -mr-3.5" aria-label="Close">
             <XIcon className="h-5 w-5" />
           </button>
         </div>

@@ -121,7 +121,7 @@ export default function SubjectPage() {
     <div>
       <div className="pt-2 pb-7">
         <Link to="/subjects" className="inline-flex items-center gap-1.5 text-ui font-medium text-quiet transition-colors hover:text-ink">
-          <ArrowLeftIcon className="h-4 w-4" />
+          <ArrowLeftIcon className="-ml-0.5 h-4 w-4" />
           All subjects
         </Link>
         <h1 className="mt-3 title">{subject?.name ?? <Skeleton inline className="h-[0.7em] w-64 max-w-full" />}</h1>
@@ -170,7 +170,7 @@ export default function SubjectPage() {
                         <span className="block font-semibold text-ink">{t.name}</span>
                         {t.description && <span className="block truncate text-ui text-quiet">{t.description}</span>}
                       </Link>
-                      <div className="relative flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+                      <div className="relative -mr-4 flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
                         <Button variant="icon" onClick={() => setDraft({ id: t.id, name: t.name, description: t.description })} aria-label={`Edit ${t.name}`} title="Edit">
                           <PencilIcon className="h-4 w-4" />
                         </Button>

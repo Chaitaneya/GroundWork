@@ -105,7 +105,7 @@ export default function NotesSection({ topicId }: { topicId: number }) {
                 </form>
               ) : (
                 <>
-                  <div className="group flex items-center gap-2 pr-3 pl-6">
+                  <div className="group flex items-center gap-2 pr-2 pl-6">
                     <button type="button" onClick={() => setOpenId(open ? null : n.id)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 py-5 text-left">
                       <span className={`min-w-0 text-heading font-semibold text-ink ${open ? "" : "truncate"}`}>{n.title}</span>
                       {n.origin === "ai" && <span className="badge max-sm:hidden">from your files</span>}

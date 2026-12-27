@@ -93,7 +93,7 @@ export default function Workspace({ pdf, startMode, connection, onConnection, on
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <header className="topbar">
-        <button type="button" onClick={onBack} className="-ml-2 flex h-11 shrink-0 items-center gap-2 rounded-lg px-2 text-ink hover:bg-well" aria-label="Back to the start page">
+        <button type="button" onClick={onBack} className="-ml-3 flex h-11 shrink-0 items-center gap-2 rounded-lg px-2 text-ink hover:bg-well" aria-label="Back to the start page">
           <ArrowLeftIcon className="h-5 w-5" />
           <Icon className="max-sm:hidden" />
         </button>

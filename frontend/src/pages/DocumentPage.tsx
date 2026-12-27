@@ -132,7 +132,7 @@ export default function DocumentPage() {
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <header className="topbar">
-        <Link to={doc ? `/topics/${doc.topic_id}` : "/subjects"} className="-ml-2 flex h-11 shrink-0 items-center gap-2 rounded-lg px-2 text-ink hover:bg-well" aria-label="Back to the topic" title="Back to the topic">
+        <Link to={doc ? `/topics/${doc.topic_id}` : "/subjects"} className="-ml-3 flex h-11 shrink-0 items-center gap-2 rounded-lg px-2 text-ink hover:bg-well" aria-label="Back to the topic" title="Back to the topic">
           <ArrowLeftIcon className="h-5 w-5" />
           <Icon className="max-sm:hidden" />
         </Link>

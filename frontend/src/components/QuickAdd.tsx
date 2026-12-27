@@ -223,7 +223,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
             <h2 id="add-title" className="title !text-[1.625rem]">
               What are you learning from?
             </h2>
-            <button type="button" onClick={close} className="btn-icon -mt-1.5 -mr-2" aria-label="Close">
+            <button type="button" onClick={close} className="btn-icon -mt-1.5 -mr-3.5" aria-label="Close">
               <XIcon className="h-5 w-5" />
             </button>
           </div>

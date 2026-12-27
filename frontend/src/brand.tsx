@@ -20,7 +20,7 @@ export function Icon({ size = 30, className }: { size?: number; className?: stri
 export function Logo({ className = "" }: { className?: string }) {
   return (
     <span className={`flex h-[31px] min-w-0 flex-wrap content-start items-center gap-x-2 overflow-hidden ${className}`}>
-      <Icon size={31} />
+      <Icon size={31} className="-ml-1" />
       <span className="text-[1.25rem] leading-none font-bold tracking-[-0.035em] text-ink">GroundWork</span>
     </span>
   );

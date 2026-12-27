@@ -56,7 +56,7 @@ function FileRow({ doc, onDelete }: { doc: Document; onDelete: () => void }) {
         </div>
       )}
       {doc.status === "processing" && <Reading />}
-      <Button variant="icon" danger onClick={onDelete} aria-label={`Delete ${doc.title}`} title="Delete" className="!relative">
+      <Button variant="icon" danger onClick={onDelete} aria-label={`Delete ${doc.title}`} title="Delete" className="!relative -mr-4">
         <XIcon className="h-4 w-4" />
       </Button>
     </li>
@@ -206,7 +206,7 @@ export default function TopicPage() {
       <div className="pt-2 pb-6">
         {/* The same lines while loading, so nothing moves when the words arrive. */}
         <Link to={topic ? `/subjects/${topic.subject_id}` : "/subjects"} className="inline-flex items-center gap-1.5 text-ui font-medium text-quiet transition-colors hover:text-ink">
-          <ArrowLeftIcon className="h-4 w-4" />
+          <ArrowLeftIcon className="-ml-0.5 h-4 w-4" />
           {subject ?? "All topics"}
         </Link>
         <h1 className="mt-3 title">{topic?.name ?? <Skeleton inline className="h-[0.7em] w-64 max-w-full" />}</h1>

@@ -69,7 +69,7 @@ export default function QuizzesSection({ topicId }: { topicId: number }) {
                 {q.question_count} {q.question_count === 1 ? "question" : "questions"}
               </p>
             </Link>
-            <Button variant="icon" danger onClick={() => onDelete(q.id)} aria-label={`Delete ${q.title}`} title="Delete" className="!absolute top-3.5 right-3 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+            <Button variant="icon" danger onClick={() => onDelete(q.id)} aria-label={`Delete ${q.title}`} title="Delete" className="!absolute top-3.5 right-2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
               <XIcon className="h-4 w-4" />
             </Button>
           </li>

@@ -87,7 +87,7 @@ function Layout() {
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="-mr-2.5 ml-auto flex items-center gap-1 md:-mr-3">
           <a href="/" className="btn btn-sm btn-quiet mr-1 max-sm:!w-9 max-sm:!px-0" aria-label="Open a PDF without saving it">
             <FileIcon className="h-4 w-4 sm:-ml-0.5" />
             <span className="max-sm:hidden">Open a PDF</span>

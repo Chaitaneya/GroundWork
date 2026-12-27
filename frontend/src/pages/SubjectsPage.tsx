@@ -120,7 +120,7 @@ export default function SubjectsPage() {
                     {s.topic_count} {s.topic_count === 1 ? "topic" : "topics"}
                   </p>
                 </Link>
-                <div className="absolute top-3.5 right-3 flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+                <div className="absolute top-3.5 right-2 flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
                   <Button variant="icon" onClick={() => setDraft({ id: s.id, name: s.name, description: s.description })} aria-label={`Edit ${s.name}`} title="Edit">
                     <PencilIcon className="h-4 w-4" />
                   </Button>

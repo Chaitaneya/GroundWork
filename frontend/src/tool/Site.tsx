@@ -317,7 +317,7 @@ export default function Site({ info, article }: { info: PageInfo; article?: Reac
         {article ? (
           <main className="mx-auto w-full max-w-[42rem] flex-1 px-4 pt-7 sm:px-5 pb-16 sm:pt-12">
             {page.checked && (
-              <a href="/guides" className="mb-2 -ml-2 inline-flex h-9 items-center gap-1 rounded-lg px-2 text-ui font-medium text-quiet hover:text-ink">
+              <a href="/guides" className="mb-2 -ml-2.5 inline-flex h-9 items-center gap-1 rounded-lg px-2 text-ui font-medium text-quiet hover:text-ink">
                 <ArrowLeftIcon className="h-4 w-4" />
                 Guides
               </a>

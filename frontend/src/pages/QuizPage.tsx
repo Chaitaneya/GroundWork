@@ -154,7 +154,7 @@ function Take({ quiz, onDone, onQuit }: { quiz: QuizDetail; onDone: (answers: Re
         <p className="text-note font-medium text-quiet">
           {at + 1} of {quiz.questions.length}
         </p>
-        <button type="button" onClick={onQuit} className="btn-icon" aria-label="Leave the quiz" title="Leave the quiz">
+        <button type="button" onClick={onQuit} className="btn-icon -mr-3.5" aria-label="Leave the quiz" title="Leave the quiz">
           <XIcon className="h-5 w-5" />
         </button>
       </div>
@@ -263,7 +263,7 @@ export default function QuizPage() {
   const given = (q: Question) => (q.qtype === "short_answer" ? answers[q.id]?.trim() : q.options.find((o) => String(o.id) === answers[q.id])?.option_text) || "Nothing";
   const back = (
     <Link to={`/topics/${quiz.topic_id}?tab=quizzes`} className="inline-flex items-center gap-1.5 text-ui font-medium text-quiet transition-colors hover:text-ink">
-      <ArrowLeftIcon className="h-4 w-4" />
+      <ArrowLeftIcon className="-ml-0.5 h-4 w-4" />
       All quizzes
     </Link>
   );
@@ -349,7 +349,7 @@ export default function QuizPage() {
               <Button
                 variant="icon"
                 danger
-                className="!absolute top-3.5 right-3"
+                className="!absolute top-3.5 right-2"
                 aria-label="Delete this question"
                 title="Delete"
                 onClick={async () => {

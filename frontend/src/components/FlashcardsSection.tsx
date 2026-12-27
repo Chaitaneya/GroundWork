@@ -136,7 +136,7 @@ export default function FlashcardsSection({ topicId, topicName }: { topicId: num
                         {c.lapses > 0 && `, forgotten ${c.lapses === 1 ? "once" : `${c.lapses} times`}`}
                       </p>
                     </div>
-                    <div className="absolute right-3 bottom-3.5 flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+                    <div className="absolute right-2 bottom-3.5 flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
                       <Button variant="icon" onClick={() => setEditing({ id: c.id, front: c.front, back: c.back })} aria-label="Edit card" title="Edit">
                         <PencilIcon className="h-4 w-4" />
                       </Button>
