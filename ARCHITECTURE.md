@@ -196,7 +196,7 @@ executing it) before touching a real database.
 
 ### Foundation
 
-#### `app/config.py` (104 lines)
+#### `app/config.py` (108 lines)
 Every setting the app has, as one typed class.
 
 ```python
@@ -286,7 +286,7 @@ Used by the dashboard, which needs ~7 unrelated aggregates. Serially against
 Neon that's ~7 × 200ms. In parallel it's roughly one round trip. This is the
 file that makes the dashboard feel instant, and it's why `pool_size=8` exists.
 
-#### `app/main.py` (123 lines)
+#### `app/main.py` (130 lines)
 Wires everything: logging, rate limiting, routers, CORS, startup warmup, and
 two unauthenticated health endpoints (`/api/health`, `/api/db-check`) that the
 frontend's status page reads.
@@ -308,7 +308,7 @@ dead backend and sends you debugging the wrong layer. Setting `CORS_ORIGINS`
 (as production does) is treated as configuring origins deliberately and drops
 the wildcard.
 
-#### `app/models.py` (374 lines) — 18 tables
+#### `app/models.py` (379 lines) — 18 tables
 
 | Group | Tables |
 |---|---|
@@ -337,7 +337,7 @@ through to the parent `Document`. Convenient, but it means any code calling it
 on a lazily-loaded chunk triggers an N+1 query. `card_sources` in `topics.py`
 asks for the columns it needs in one query to avoid exactly that.
 
-#### `app/schemas.py` (365 lines)
+#### `app/schemas.py` (370 lines)
 Request/response schemas grouped by resource. Mostly mechanical; the two worth
 knowing are `ChunkOut` and `ChatSource`, which both carry `document_id` — that
 field is what makes citations clickable, and adding it was the blocker that had
@@ -345,7 +345,7 @@ to be cleared before the whole Phase 2 feature could exist.
 
 ### The interesting logic
 
-#### `app/ingestion.py` (293 lines)
+#### `app/ingestion.py` (283 lines)
 PDF/text/YouTube → cleaned pages → chunks. **No database access anywhere**,
 which means the entire chunking pipeline is unit-testable without
 infrastructure.
@@ -366,7 +366,7 @@ Token counts are estimated as `len(text) / 4` — approximate on purpose, since
 the exact tokenizer doesn't change chunk quality much and this avoids a
 dependency.
 
-#### `app/ai.py` (358 lines)
+#### `app/ai.py` (386 lines)
 All Gemini integration. The module docstring names the grounding layers, and
 the code follows them:
 
@@ -407,7 +407,7 @@ to do. Decision 37 in `decisions.md`.
 files, `timestamp 6:12` for video. Without it, the model gets told a video
 passage is on "page 372" and dutifully cites pages that don't exist.
 
-#### `app/generation.py` (162 lines)
+#### `app/generation.py` (175 lines)
 Runs one generation job end to end in a FastAPI background task: backfill any
 missing embeddings → retrieve → prompt → validate citations → insert survivors
 with their `*_sources` rows → mark the job done or failed.
@@ -426,7 +426,7 @@ Rating a new card "Good" four times in a row gives **1 day → 6 days → 15 day
 37.5 days**. "Again" resets the interval, returns the card in 10 minutes and
 drops its ease factor, so it grows more slowly in future.
 
-#### `app/analytics.py` (219 lines)
+#### `app/analytics.py` (229 lines)
 Per-topic weakness scoring, computed in SQL at read time:
 
 ```
@@ -447,9 +447,21 @@ Decides whether a typed quiz answer is the right one. It ignores capitals,
 punctuation and opening words, and takes a list in any order. Typos stay wrong,
 because one letter can change the meaning. Decision 39 in `decisions.md`.
 
-#### `app/stuck.py` (40 lines)
+#### `app/stuck.py` (55 lines)
 Background work lives inside the web server, so a restart cuts it off and its row
 would say "running" for good. This calls such rows failed after a while.
+
+#### `app/guard.py` (137 lines)
+Checks everything a visitor sends before the rest of the server sees it. It cuts
+off requests that are too big, removes characters Postgres can't store, and turns
+validation errors into a sentence the page can show. All request models build on
+its `Body` class. Decision 42 in `decisions.md`.
+
+#### `app/pdfreader.py` (97 lines)
+Reads a PDF in a process of its own, with limits on time and memory. The file is
+both sides: the server calls `read_apart()`, which runs this same file as a
+script. The script gets the PDF on stdin, no environment, and answers in JSON.
+Decision 41 in `decisions.md`.
 
 #### `app/crash.py` (34 lines)
 Turns an unhandled exception into a JSON reply *inside* the CORS layer. Without
@@ -489,10 +501,10 @@ resource exists. 404 reveals nothing.
 
 | Router | What it owns |
 |---|---|
-| `auth.py` (275) | register, login, Google sign-in, `/me`, password add/change/reset |
-| `subjects.py` (80) | subject CRUD |
-| `topics.py` (161) | topic CRUD, where each card came from, and a CSV for Anki |
-| `documents.py` (389) | upload, YouTube ingest, file serving, chunks, document & topic chat |
+| `auth.py` (289) | register, login, Google sign-in, `/me`, password add/change/reset |
+| `subjects.py` (83) | subject CRUD |
+| `topics.py` (164) | topic CRUD, where each card came from, and a CSV for Anki |
+| `documents.py` (415) | upload, YouTube ingest, file serving, chunks, document & topic chat |
 | `notes.py` (56) | note CRUD |
 | `flashcards.py` (150) | flashcard CRUD, SM-2 review, the review queue |
 | `quizzes.py` (254) | quiz/question CRUD and **server-side grading** |
@@ -522,7 +534,7 @@ biology, page 7". The browser builds the Anki deck from that. The older CSV expo
 is still here for the first version of the site. It writes `<br>`, not `\n`,
 because Anki renders fields as HTML and a bare newline would collapse.
 
-### Tests (`backend/tests/`, 100 passing)
+### Tests (`backend/tests/`, 275 passing)
 
 Two kinds. **Pure functions**, and **requests** against the real app on an
 in-memory SQLite database. None of them needs the network, a real database or a
@@ -539,6 +551,8 @@ key:
 | `test_stuck.py` | work a restart cut off, and days that start at your midnight |
 | `test_live_faults.py` | Google's real package against a stand-in server, and crash replies |
 | `test_email.py` | what Resend receives |
+| `test_guard.py` | every address as a stranger, without a login and with broken input |
+| `test_pdfreader.py` | PDFs built to hurt, and what the reader may use |
 | `test_ai_retry.py` | slow, busy, missing and broken replies, through Google's real library |
 
 This is the payoff for keeping `sm2.py`, `ingestion.py`, and the validation
@@ -574,14 +588,14 @@ it. The **library** is the React app described here. `main.tsx` looks at the
 address and loads one of them, so a visitor to the tool never downloads the
 library.
 
-#### `src/main.tsx` (33)
+#### `src/main.tsx` (36)
 Picks the half to load. Public pages arrive as finished HTML and get hydrated.
 The library mounts in `<StrictMode>`, which double-invokes effects in
 development to surface impure code. It stays **on**, with the async layers made
 idempotent instead (see `cache.ts`). That's the right answer to "why does my
 fetch fire twice."
 
-#### `src/api.ts` (494)
+#### `src/api.ts` (499)
 Every backend call, typed. One `request()` helper attaches the JWT, normalizes
 errors into `ApiError`, and handles one important case:
 
@@ -633,7 +647,7 @@ topic list while `invalidate("topics:3")` clears one. Writers explicitly name
 every derived view they dirty — adding a topic invalidates `topics:{id}`,
 `subjects` (the `topic_count` changed) and `dashboard` (the tile changed).
 
-#### `src/App.tsx` (182)
+#### `src/App.tsx` (180)
 Routing and the app shell. Every page is `React.lazy()`, so visiting `/login`
 doesn't download the quiz engine.
 
@@ -648,7 +662,7 @@ so auth-gating, the QuickAdd context, and the header/nav are declared exactly
 once. `/documents/:id` is the exception: it's behind `RequireAuth` but outside
 `Layout`, because a document fills the screen.
 
-#### `src/index.css` (964)
+#### `src/index.css` (1228)
 Tailwind v4, configured **entirely in CSS**. There is no `tailwind.config.js`.
 
 The comment at the top holds the four design rules. `@theme` defines the
@@ -669,28 +683,28 @@ with `linear()`. Things you can drag use the live version in
 
 | File | Notes |
 |---|---|
-| `DashboardPage.tsx` (156) | Cards due, weakness ranking, 7-day chart. Topics with no data are listed separately rather than shown as zero. Bars encode magnitude by **length only**, in one color, so they read the same for colorblind people. |
-| `SubjectsPage.tsx` (155) / `SubjectPage.tsx` (199) | Near-identical CRUD. `T[] \| null` state distinguishes "not loaded" (skeleton) from "genuinely empty" (empty state). Deletes are optimistic with rollback. |
-| `TopicPage.tsx` (297) | The workspace: five tabs. The tab lives in the address (`?tab=quizzes`), so Back from a quiz returns to the quizzes. A tab loads the first time you open it and then **stays mounted**, so it fetches once per visit. |
-| `DocumentPage.tsx` (207) | The open tool's PDF view and panel, fed from the library. A source from the server is a passage, so `QuoteChecker` finds it in the open document and `PdfPane` marks it. Text files get the same treatment, and videos jump to the second. |
-| `QuizPage.tsx` (376) | A four-mode state machine (`overview \| edit \| take \| result`) replacing a pile of booleans. Grading is server-side; the client only renders the result. |
-| `ReviewPage.tsx` (177) | The SM-2 loop. Space flips, 1–4 rate, a swipe means Good or Again. The card leaves at once and comes back if the server didn't save the rating. |
-| `SettingsPage.tsx` (128) | Profile, password, and deleting the account, which asks you to type your email. |
-| `StatusPage.tsx` (50) | Public health page. |
+| `DashboardPage.tsx` (158) | Cards due, weakness ranking, 7-day chart. Topics with no data are listed separately rather than shown as zero. Bars encode magnitude by **length only**, in one color, so they read the same for colorblind people. |
+| `SubjectsPage.tsx` (157) / `SubjectPage.tsx` (203) | Near-identical CRUD. `T[] \| null` state distinguishes "not loaded" (skeleton) from "genuinely empty" (empty state). Deletes are optimistic with rollback. |
+| `TopicPage.tsx` (299) | The workspace: five tabs. The tab lives in the address (`?tab=quizzes`), so Back from a quiz returns to the quizzes. A tab loads the first time you open it and then **stays mounted**, so it fetches once per visit. |
+| `DocumentPage.tsx` (205) | The open tool's PDF view and panel, fed from the library. A source from the server is a passage, so `QuoteChecker` finds it in the open document and `PdfPane` marks it. Text files get the same treatment, and videos jump to the second. |
+| `QuizPage.tsx` (406) | A four-mode state machine (`overview \| edit \| take \| result`) replacing a pile of booleans. Grading is server-side; the client only renders the result. |
+| `ReviewPage.tsx` (179) | The SM-2 loop. Space flips, 1–4 rate, a swipe means Good or Again. The card leaves at once and comes back if the server didn't save the rating. |
+| `SettingsPage.tsx` (137) | Profile, password, and deleting the account, which asks you to type your email. |
+| `StatusPage.tsx` (52) | Public health page. |
 | Auth pages (4) | All share `AuthShell`, so none of them is a dead end. |
 
 ### Components
 
 | File | Notes |
 |---|---|
-| `QuickAdd.tsx` (304) | Global "add material" dialog using native `<dialog>`: free focus trap, Escape handling, top-layer stacking, no dependency. Chains create-subject → create-topic → upload in one flow. |
+| `QuickAdd.tsx` (311) | Global "add material" dialog using native `<dialog>`: free focus trap, Escape handling, top-layer stacking, no dependency. Chains create-subject → create-topic → upload in one flow. |
 | `ComboBox.tsx` (173) | Generic `<T>` type-to-filter-or-create picker with full ARIA combobox semantics. The list is a `popover`, so the dialog around it can't clip it. Blur is handled on the wrapper with a `relatedTarget` containment check, the standard fix for "clicking an option closes the list first." The create row is a virtual last index, so keyboard nav is one flat index space. |
-| `GenerateBar.tsx` (104) | Generation progress. No real percentage exists, so it names the stages of the actual pipeline rather than inventing a number. |
+| `GenerateBar.tsx` (121) | Generation progress. No real percentage exists, so it names the stages of the actual pipeline rather than inventing a number. |
 | `SourcesView.tsx` (40) | "Where does this come from?" Each passage links to `/documents/{id}?page={n}` in a new tab, so checking one never discards a quiz. `find.ts` hands the words to the new tab through local storage, which keeps them out of the address bar. |
-| `ChatPanel.tsx` (183) | Shared by document chat and topic chat. The caller decides what a source link does: mark the page, seek the video, or open another file. |
+| `ChatPanel.tsx` (185) | Shared by document chat and topic chat. The caller decides what a source link does: mark the page, seek the video, or open another file. |
 | `Toast.tsx` (70) | Context + hook. The hook throws if the provider is missing, which is what makes the returned type non-nullable so call sites never write `toast?.success()`. The value is memoized: pages list it as an effect dependency, and a fresh object per toast made them load again. |
 | `AuthShell.tsx` (35) | Shared frame for signed-out pages. |
-| `icons.tsx` (158) | Hand-rolled inline SVG, `stroke="currentColor"` so icons inherit text colour. Zero third-party JS. |
+| `icons.tsx` (167) | Hand-rolled inline SVG, `stroke="currentColor"` so icons inherit text colour. Zero third-party JS. |
 | `Button`, `Field`, `EmptyState`, `Skeleton`, `PasswordInput` | Thin wrappers over the CSS component classes. |
 
 ---

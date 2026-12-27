@@ -219,7 +219,7 @@ in — check there first if something looks wrong. Interactive API docs are at
 |---|---|
 | "Continue with Google" | Create an OAuth client at [console.cloud.google.com](https://console.cloud.google.com/apis/credentials), add `http://localhost:5173` as an authorized JS origin, set `GOOGLE_CLIENT_ID` in both `backend/.env` and `frontend/.env` (as `VITE_GOOGLE_CLIENT_ID`) |
 | Password-reset emails | Set `SMTP_USER` / `SMTP_PASSWORD` in `backend/.env`. For Gmail, that's a [Google App Password](https://myaccount.google.com/apppasswords), not your account password. Leave them empty and the reset link is printed to the server log instead — the flow still works end to end |
-| Run the tests | `cd backend && .venv/bin/python -m pytest -q` (100 tests) and `cd frontend && npm run test` |
+| Run the tests | `cd backend && .venv/bin/python -m pytest -q` (275 tests) and `cd frontend && npm run test` |
 
 ---
 

@@ -562,6 +562,70 @@ All 30 cards named a real page.
 
 ---
 
+## December 2026: the second security check
+
+We attacked the library's server on a private copy: all 56 of its addresses as a stranger, without a login, and with broken input. The stranger got "not found" for everything that belonged to somebody else. Two things needed a decision.
+
+### 41. A PDF gets a reader of its own
+
+**The hole:** somebody can build a PDF to do harm. A file of 100 KB kept our reader busy for 36 seconds and took 670 MB of memory. Render's free machine has 512 MB, so that one upload could stop the library for everyone.
+
+**Decision:** a separate process reads each PDF. It gets 150 seconds of computing and 300 MB of memory. A file that needs more fails alone, and its owner reads why.
+
+**Details that matter:**
+- The reader gets the PDF and nothing else. It has no keys and no settings.
+- A book of 1,360 pages took 17 seconds, so real books fit.
+- The package that reads PDFs had 35 published holes in the version we used, and the one that checks logins had 15. We updated both.
+
+**Cost:** one file at a time. If ten people upload at once, the tenth waits.
+
+**Code:** `backend/app/pdfreader.py`
+
+### 42. Broken input gets a sentence
+
+**The fault:** we sent the server things that none of our pages send: an id with thirty digits, half an emoji, a name you already have. It crashed 142 times. A crash shows no secrets, but you read that something went wrong on our side, and had nothing to fix.
+
+**Decision:** one file checks what comes in before the rest of the server sees it. It answers in words, such as "The name can have up to 200 characters."
+
+**Details that matter:**
+- A request has a maximum size, because a big one fills the memory too.
+- Sign-in takes as long for an unknown address as for a known one. The difference used to tell a stranger who has an account.
+- One mailbox gets up to 5 reset emails an hour from us.
+
+**Code:** `backend/app/guard.py` and `backend/tests/test_guard.py`
+
+---
+
+## December 2026: the small things you notice
+
+### 43. Seventeen rules for the look
+
+**Where they come from:** a designer's list against sites that look machine-made. We measured 20 pages against it, on a laptop, a phone and a small phone, and then used the site on an iPhone.
+
+| Rule | Here |
+|---|---|
+| Line everything up | Text, boxes and icons share one left and one right edge. The X at the end of a row used to sit 16 px too far in |
+| Title and preview | Each page and each library tab has its own title, and a shared link shows a picture |
+| Smooth, or none | Cards and panels follow your finger. If your device asks for less motion, things only fade |
+| One kind of grey | Each grey has some of our blue in it |
+| Button on one line | Buttons don't break their text. A tab says "Cards" where "Flashcards" has no room |
+| Soft gradients | A fade eases out, so you can't see where it ends |
+| Slash the zeros | In code and keys, a 0 can't pass for an O |
+| Fade it together | A box and the dark behind it come and go in the same time |
+| Readable text | The faintest text has a contrast of 4.6 to 1. The usual minimum is 4.5 |
+| Use my colours | Selected text, the cursor, checkboxes and saved logins have our colours instead of the browser's |
+| Keep the outline | Someone on a keyboard sees where they are, also in Windows' high-contrast mode |
+| No side scroll | Nothing is wider than a 320 px screen. A wide table scrolls inside its own box |
+| No thin small text | 12 px is the smallest size, and no text is thinner than normal |
+| Say what's wrong | A message says what happened and what you can do |
+| No jumping page | Lists keep their place free while they load |
+| Coloured shadows | Shadows are dark blue ink instead of black |
+| Hang the quotes | Quote marks stand outside the edge, so the words line up |
+
+**Code:** `frontend/src/index.css`
+
+---
+
 ## What testing changed
 
 We used the whole tool with a small local model (qwen2 7B). It makes more mistakes than the ones we'll use, which made it a good test. Some rows come from the test in decision 27.
@@ -597,6 +661,13 @@ We used the whole tool with a small local model (qwen2 7B). It makes more mistak
 | A file over 25 MB uploaded to the end before the server refused it | The page refuses it at once |
 | A network got 10 free questions a day. On college Wi-Fi the sixth person had none, and read "You've used today's free questions" | 40 per network, and the message says it's the network |
 | In India, a review at 2 am counted for the day before | A day starts at your own midnight |
+| Swiping a card did nothing on an iPhone. A thumb drifts by a pixel, Safari scrolled with it and took the finger away | Once a finger heads sideways, it belongs to the card |
+| A long answer started above the edge of its card, and you couldn't scroll up to it | It starts at its first line |
+| On phones, a button you had tapped stayed dark | Looks for a mouse only show with a mouse |
+| Notes showed a table as rows of bars | Notes have real tables |
+| In a PDF table, the numbers of two columns stuck together | The newer PDF package keeps them apart |
+| Text files saved on Windows came out garbled, or stayed on "Reading it now" | The library knows the three ways Windows saves them |
+| Making cards right after an upload said that the topic had no files | It waits up to 45 seconds for the file |
 
 ---
 
@@ -615,8 +686,8 @@ We used the whole tool with a small local model (qwen2 7B). It makes more mistak
 
 1. **We haven't tried a real Groq key yet.** Gemma is tested for real. The Groq models ran on Cloudflare's copies, and the hand-over to Groq ran against a stand-in. We tested switching models with the companies' own error messages, copied from their docs, but not on their servers. The OpenRouter sign-in works with a real account.
 2. **Scans don't work.** They need text recognition.
-3. **The library doesn't confirm email addresses.** Sign-up can tell a stranger that an address has an account, so we limit it to 3 tries an hour. If somebody registers your Outlook address first, you need a reset email to get in.
-4. **Reset emails wait for a key.** Render's free plan blocks normal outgoing mail. The server can now send through Resend instead. That needs a free account there, its key, and three records at Cloudflare that show the domain is ours.
+3. **The library doesn't confirm email addresses.** Sign-up can tell a stranger that an address has an account, so we limit it to 3 tries an hour. If somebody registers your Outlook address first, a reset email gets you in.
+4. **Tests on a laptop reach the real library.** The server on your laptop and the one on Render use the same database. Neon's free plan includes copies for testing, which it calls branches.
 
 ## Still to decide
 
