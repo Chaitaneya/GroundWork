@@ -10,7 +10,7 @@ import { FREE_LIMITS } from "../src/tool/lib/limits";
 import { freeMessages, type FreeRequest } from "../src/tool/lib/prompt";
 import { firstToAnswer, Refusal, type Model } from "./answer";
 import { APP_HEADERS, LIBRARY } from "./headers";
-import { readRequest } from "./question";
+import { readRequest, readText } from "./question";
 import type { FreeQuota } from "./quota";
 import { addOne, isCounted } from "./totals";
 
@@ -29,7 +29,7 @@ export interface Env {
   STATS?: D1Database;
 }
 
-const MAX_BODY = 60_000; // characters
+const MAX_BODY = 200_000; // bytes. The longest summary has 34,000 characters, and Hindi takes three bytes for each
 
 const STUDY_APP = new RegExp(`^/(${LIBRARY.join("|")})(/|$)`);
 
@@ -106,8 +106,8 @@ async function ask(request: Request, env: Env): Promise<Response> {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) return fail("bad_request", 403);
 
-  const raw = await request.text();
-  if (raw.length > MAX_BODY) return fail("bad_request", 413);
+  const raw = await readText(request, MAX_BODY);
+  if (raw === null) return fail("bad_request", 413);
   let wanted: FreeRequest | null = null;
   try {
     wanted = readRequest(JSON.parse(raw));
@@ -148,8 +148,8 @@ async function count(request: Request, env: Env, ctx: ExecutionContext): Promise
   if (request.method !== "POST") return fail("bad_request", 405);
   // Browsers name the page they're on, and only ours may count.
   if (request.headers.get("origin") !== new URL(request.url).origin) return fail("bad_request", 403);
-  const word = Number(request.headers.get("content-length")) > 20 ? "" : await request.text();
-  if (!isCounted(word)) return fail("bad_request", 400);
+  const word = await readText(request, 20);
+  if (!word || !isCounted(word)) return fail("bad_request", 400);
   // Nobody has to wait for this, or notice when it fails.
   if (env.STATS) ctx.waitUntil(addOne(env.STATS, word).catch((err) => console.warn("not counted:", String(err))));
   return new Response(null, { status: 204 });

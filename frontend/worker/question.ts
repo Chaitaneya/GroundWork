@@ -7,6 +7,26 @@ import type { Passage } from "../src/tool/lib/search";
 
 const STUDY: readonly unknown[] = ["summary", "cards", "quiz"] satisfies StudyKind[];
 
+/** The text of a request, or null when it's too long. It stops reading there:
+ *  a Worker has 128 MB of memory, and a request can be 100 MB. */
+export async function readText(request: Request, maxBytes: number): Promise<string | null> {
+  if (Number(request.headers.get("content-length")) > maxBytes) return null;
+  const decoder = new TextDecoder();
+  let text = "";
+  let bytes = 0;
+  for (const reader = request.body?.getReader(); reader; ) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bytes += value.length;
+    if (bytes > maxBytes) {
+      reader.cancel().catch(() => {});
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
 /** Check and trim what the browser sent. The browser never sends a prompt, only
  *  a question and page text, so this can't be used as a free general chatbot
  *  with someone else's instructions. */

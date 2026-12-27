@@ -1,10 +1,25 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { FREE_LIMITS } from "../src/tool/lib/limits";
-import { readRequest, visitorId } from "./question";
+import { readRequest, readText, visitorId } from "./question";
 
 const good = { kind: "ask", question: "Why?", passages: [{ page: 1, text: "Because." }], whole: true, pageCount: 1 };
 const long = (n: number) => [{ page: 1, text: "x".repeat(n) }];
+
+describe("readText", () => {
+  const post = (body: BodyInit) => new Request("https://x.example", { method: "POST", body, duplex: "half" } as RequestInit);
+  it("reads a request, Hindi and emoji included", async () => {
+    expect(await readText(post("प्रकाश 😀"), 100)).toBe("प्रकाश 😀");
+    expect(await readText(new Request("https://x.example", { method: "POST" }), 100)).toBe("");
+  });
+  it("stops at the limit, also when nobody says how long it is", async () => {
+    expect(await readText(post("x".repeat(101)), 100)).toBeNull();
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({ pull: (c) => c.enqueue(new Uint8Array(1000).fill(120 + 0 * sent++)) });
+    expect(await readText(post(endless), 10_000)).toBeNull();
+    expect(sent).toBeLessThan(20);
+  });
+});
 
 describe("readRequest", () => {
   it("accepts a normal question", () => expect(readRequest(good)).toEqual(good));
